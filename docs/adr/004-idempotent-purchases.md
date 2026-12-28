@@ -64,7 +64,7 @@ It happens only if the reservation is still `hold`. When two processes try at th
 
 If the reservation has another status, that status tells us what to do:
 - **`confirmed`:** the work is done, so we do nothing.
-- **`released`:** the payment came too late. In one transaction, we mark it as `complete` and save a refund of the full amount.
+- **`released`:** the payment came too late. In one transaction, we mark the payment as `complete` and save a refund of the full amount.
 
 **The status decides, not the clock.** Tickets stay reserved until the status is `released`, so a payment that succeeds just after the expiry time can still get them. The expiry time only tells a background job which holds to release.
 
@@ -73,7 +73,7 @@ If the reservation has another status, that status tells us what to do:
 - **Still `open`:** the cancellation released its hold. If we learn later that the customer was charged, we find `released`, and refund.
 
 ## The Locks
-Steps that change the same order **lock its row first**, and then its payment, its reservation and the stock, always in that order. So they wait for each other instead of getting in each other's way. No lock stays open while we wait for the payment simulator.
+Steps that change the same order **lock its row first**, and then its payment, its reservation and the stock, always in that order. So they wait for each other, and can't end up in a deadlock. The lock keeps that order, and the conditional update of step 3 still guards the tickets if some code forgets the lock. No lock stays open while we wait for the payment simulator.
 
 ## After a Crash
 A background job looks for payment attempts that have been `open` for too long, and asks the simulator about each ID:
@@ -106,7 +106,7 @@ Job        confirms the hold and issues 2 tickets, once
 | **Store the key** | On the order, unique per `customerId` | **A separate table with saved responses:** works for any endpoint and repeats the exact answer, but adds a table and a cleanup job | Only placing an order is covered. Another endpoint needs its own solution |
 | **Order and hold** | One transaction | **One transaction per module:** easier to split later, but a crash can leave an order without a hold | Orders and Inventory are tied together more. One hold per order keeps a later split possible |
 | **Pay once** | An ID saved before the call | **Checking first if the order was paid:** simpler, but it has the race condition above | One more write before each payment |
-| **Issue once** | A conditional update | **Locking the hold, then checking it:** also correct, but takes an extra step and can keep others waiting longer | We have to find out why an update changed nothing |
+| **Issue once** | A conditional update of the status, after locking the order | **Only a lock, then a check in our code:** also correct, but only if no code ever forgets the lock | We have to find out why an update changed nothing |
 | **Recover** | A background job that asks | **A webhook,** where the simulator calls us: faster, but it can get lost, so we would still need the job | After a crash, a customer waits until the job's next run |
 
 ## What Follows
