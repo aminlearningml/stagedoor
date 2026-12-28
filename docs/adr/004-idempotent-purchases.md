@@ -31,6 +31,8 @@ We start with the common approach, and change it only if a problem asks for it.
 - A guest gets a user and a session before the order is sent. The order request itself never creates a user, because then a retry could come from a second guest and count as new.
 - A known key with the same content returns the existing order, in its current state. With different content, it is refused. We compare a fingerprint of the content, the `requestHash`.
 
+**Look for the key first.** Checks that are only for a new order come after that, such as whether sales are still open, or the pass of the waiting room (ADR-005). Otherwise a customer who retries could be refused, although their order exists. When two requests arrive together, both can miss the key, and then the database accepts only one.
+
 **The transaction** has a fixed order:
 1. Insert the order with its key. A retry stops here, and gets the existing order.
 2. Insert the hold.
@@ -86,7 +88,7 @@ A background job looks for payment attempts that have been `open` for too long, 
 
 If the backend crashes before a payment attempt is saved, nothing was charged. The hold expires, and its tickets are released.
 
-**Refunds follow the same rule as payments.** The ID of a refund is its key, and the job repeats a refund that is still `open` with the same ID. After a definite `failed`, it tries again as a new attempt with a new ID, because the provider may keep giving its stored answer to the old one.
+**Refunds follow the same rule as payments.** The key of a refund is its ID and the number of the attempt. The job repeats a refund that is still `open` with the same key. After a definite `failed`, it opens the refund again with the next number, because the provider may keep giving its stored answer to the old key.
 
 The job can run twice without harm, because everything it does is idempotent.
 
