@@ -15,7 +15,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 ### Phase 1: System design (now)
 **Goal:** go from *"We want a system to compete with Eventbrite"* to a tech stack, one decision at a time. No marketplace code yet.
 
-- [ ] **Check:** a script guards our rules for ADRs, before the first one is merged
+- [x] **Check:** a script guards our rules for ADRs, before the first one is merged
 - [ ] **ADR: What do we build first, and for how many people?** What customers and organisers can do, what we leave out, and how much load it must handle on a normal day and in a rush
 - [ ] **ADR: Which parts does it have?** What each part does, which data it keeps, and how the parts talk to each other
 - [ ] **ADR: Which tech stack?** Options compared against the two decisions above
