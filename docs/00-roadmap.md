@@ -18,6 +18,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 - [x] **Check:** a script guards our rules for ADRs, before the first one is merged
 - [x] **ADR: [What do we build first, and for how many people?](adr/001-first-scope-and-load.md)** What customers and organisers can do, what we leave out, and how much load it must handle on a normal day and in a rush
 - [x] **ADR: [Which parts does it have?](adr/002-parts-of-the-system.md)** What each part does, which data it keeps, and how the parts talk to each other
+- [x] **ADR: [Which data do we keep?](adr/003-data-model.md)** The tables, how they relate, and which rules the database guards
 - [ ] **ADR: Which tech stack?** Options compared against the two decisions above
 - [ ] **ADR: Where does it run, and how do we watch it?** Hosting, monitoring and a cost limit
 
@@ -35,7 +36,8 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 **Goal:** a marketplace complete enough to add MCP to.
 
 - Organisers can also offer tickets through an API.
-- Organisers can see and manage their sales in the dashboard.
+- Organisers can see and manage their sales in the dashboard, and give discount codes.
+- Everyone uses the same dashboard. It shows each user the parts that their role allows, also to the platform's own support and admins.
 - Whatever else the first ADR asks for.
 
 ## Stage 2: MCP
