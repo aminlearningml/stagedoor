@@ -12,7 +12,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 
 ## Stage 1: Marketplace
 
-### Phase 1: System design (now)
+### Phase 1: System design (all decisions made)
 **Goal:** go from *"We want a system to compete with Eventbrite"* to a tech stack, one decision at a time. No marketplace code yet.
 
 - [x] **Check:** a script guards our rules for ADRs, before the first one is merged
@@ -26,19 +26,42 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 
 **Done when** the Owner can explain, without help, how the request led to each choice.
 
-### Phase 2: One ticket, from start to finish
+### Phase 2: One ticket, from start to finish (now)
 **Goal:** the smallest marketplace that really runs.
 
-- An organiser puts a made-up event on sale in a dashboard.
-- A customer finds it and buys a ticket with a simulated payment.
-- It is online, monitored, and open to anyone without signing up.
-- The first post, next to the marketplace, tells how we got from the request to the stack.
+**The base**
+- [ ] **1. Everything starts with one command.** All programs run in containers, almost empty. A page shows whether each part works, and one command runs every test.
+- [ ] **2. Try the server on AWS.** The same page runs there. This tests what [ADR-007](adr/007-hosting-and-monitoring.md) left open: the memory, and the private connection to the server. *Needs 1.*
+
+**A customer buys**
+- [ ] **3. Find a concert.** Visitors browse made-up concerts, on a phone, on a laptop, and with only a keyboard. *Needs 1.*
+- [ ] **4. Hold tickets as a guest.** The tickets are held for a while, and go back when nobody pays. *Needs 3.*
+- [ ] **5. Pay and get the tickets.** The payment is simulated. A double click, a failed payment or a crash never charges or issues twice, as [ADR-004](adr/004-idempotent-purchases.md) asks. *Needs 4.*
+- [ ] **6. Get the confirmation email.** It arrives in a demo inbox, with a link that opens the order again. *Needs 5.*
+
+**Online**
+- [ ] **7. Watch it and keep it safe.** Dashboards, alerts, and a backup every night that is restored at once to test it. *Needs 2 and 5.*
+- [ ] **8. First version online.** The Owner presses Release, after a security review of guests and their links. We have tried every step in `docs/ops/`, and the demo data renews itself. *Needs 6 and 7.*
+- [ ] **9. Load test.** We measure the normal load of [ADR-001](adr/001-first-scope-and-load.md) on a separate copy, and check that nothing was oversold. *Needs 8.*
+
+**An organiser sells**
+- [ ] **10. Sign in to the dashboard.** There are demo accounts for an owner and for staff, and each sees what their role allows. Sign-in gets its own security review. *Needs 8.*
+- [ ] **11. Put a concert on sale.** An organiser creates a concert, publishes it, and sees how many tickets are sold. This is the second release. *Needs 10.*
+- [ ] **12. The first post.** Next to the marketplace, it tells how we got from the request to the stack. *Needs 3, and 9 if it uses those results.*
+
+**Why buying comes before the dashboard:** it is the hardest part, and every release ends with a test purchase.
+
+**Designs (RFCs) come first** for 3, for 4 and 5 together, and for 6, 10, 11 and 12. The others show customers and organisers nothing new. If one does after all, it gets an RFC too.
+
+**Done when** anyone can buy a ticket and put a made-up concert on sale, online and monitored, without signing up.
 
 ### Phase 3: Both sides
 **Goal:** a marketplace complete enough to add MCP to.
 
 - Organisers can also offer tickets through an API.
 - Organisers can see and manage their sales in the dashboard, and give discount codes.
+- An organiser can cancel or move a concert. Everyone with a ticket hears about it, and gets their money back if it is cancelled. [ADR-003](adr/003-data-model.md) counted its table, `MusicEventChange`, in Phase 2. We build that table here.
+- Visitors can create their own account with a made-up address, and reset their password.
 - Everyone uses the same dashboard. It shows each user the parts that their role allows, also to the platform's own support and admins.
 - Whatever else the first ADR asks for.
 
