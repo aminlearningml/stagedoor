@@ -5,8 +5,10 @@ WORKDIR /app
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
 FROM base AS manifests
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json .npmrc ./
 COPY apps/backend/package.json apps/backend/
+COPY apps/web/package.json apps/web/
 COPY apps/payment-simulator/package.json apps/payment-simulator/
 COPY apps/email-simulator/package.json apps/email-simulator/
 
@@ -34,7 +36,21 @@ USER node
 FROM production AS backend
 COPY apps/backend/schema.graphql apps/backend/
 COPY apps/backend/src apps/backend/src
+# The only queries it accepts are the ones the web app was built with.
+COPY --from=source /app/apps/web/generated/persisted-documents.json apps/backend/known-queries.json
+ENV KNOWN_QUERIES_FILE=apps/backend/known-queries.json
 CMD ["node", "apps/backend/src/main.ts"]
+
+FROM source AS web-build
+RUN npm run build --workspace apps/web
+
+# Next.js puts the server and the libraries it needs in one folder.
+FROM base AS web
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0
+COPY --from=web-build /app/apps/web/.next/standalone ./
+COPY --from=web-build /app/apps/web/.next/static apps/web/.next/static
+USER node
+CMD ["node", "apps/web/server.js"]
 
 FROM production AS payment-simulator
 COPY apps/payment-simulator/src apps/payment-simulator/src
@@ -43,3 +59,11 @@ CMD ["node", "apps/payment-simulator/src/main.ts"]
 FROM production AS email-simulator
 COPY apps/email-simulator/src apps/email-simulator/src
 CMD ["node", "apps/email-simulator/src/main.ts"]
+
+# The browser tests run in Playwright's own image, which holds the browsers.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 AS e2e
+WORKDIR /app
+COPY --from=all-libraries /app ./
+COPY tsconfig.base.json ./
+COPY e2e e2e
+CMD ["npx", "playwright", "test", "--config", "e2e/playwright.config.ts", "--trace", "off"]

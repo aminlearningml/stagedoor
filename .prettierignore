@@ -4,3 +4,5 @@ package-lock.json
 .claude/
 .github/
 **/generated/
+**/.next/
+next-env.d.ts

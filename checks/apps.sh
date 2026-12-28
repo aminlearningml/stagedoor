@@ -3,6 +3,7 @@
 # It uses its own copy, so it never touches the one you have running or its data.
 set -eu
 cd "$(dirname "$0")/.."
+export WEB_PORT=0 # Any free port, so it doesn't clash with your running copy.
 
 compose() { docker compose --project-name stagedoor-check "$@"; }
 trap 'compose --profile check down --volumes --remove-orphans > /dev/null 2>&1' EXIT
@@ -10,3 +11,7 @@ trap 'compose --profile check down --volumes --remove-orphans > /dev/null 2>&1' 
 compose --profile check build --quiet
 compose run --rm test
 compose up --detach --wait --wait-timeout 90
+compose run --rm e2e
+# The page must also say when something is wrong.
+compose stop payment-simulator
+compose run --rm --no-deps --env STOPPED_PART="Payment simulator" e2e

@@ -1,0 +1,14 @@
+# Types for our queries, and the list of the queries that the backend will accept (ADR-006).
+schema: ../backend/schema.graphql
+documents: ["lib/**/*.ts"]
+generates:
+  generated/:
+    preset: client
+    presetConfig:
+      fragmentMasking: false
+      persistedDocuments:
+        hashAlgorithm: sha256
+    config:
+      documentMode: string
+      useTypeImports: true
+      enumsAsTypes: true

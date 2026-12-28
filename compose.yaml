@@ -46,6 +46,29 @@ services:
           "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
         ]
 
+  web:
+    build: { <<: *build, target: web }
+    init: true
+    # The browser tests need a second name: Chromium insists on HTTPS for a host called "web".
+    networks:
+      default:
+        aliases: [stagedoor-web]
+    environment:
+      BACKEND_URL: http://backend:4000
+    # The only door to the outside, and only from your own computer.
+    ports: ["127.0.0.1:${WEB_PORT-3000}:3000"]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+
   # The same image as the backend, started with another command.
   worker:
     image: ${COMPOSE_PROJECT_NAME}-backend
@@ -102,6 +125,15 @@ services:
       DATABASE_URL: *database-url
     depends_on:
       database: { condition: service_healthy }
+
+  # Journeys in a browser, against everything that runs. Only checks/apps.sh starts it.
+  e2e:
+    profiles: [check]
+    build: { <<: *build, target: e2e }
+    environment:
+      STOPPED_PART:
+    depends_on:
+      web: { condition: service_healthy }
 
 volumes:
   database-data:
