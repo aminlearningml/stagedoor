@@ -6,7 +6,7 @@ Customers find and buy tickets. Organisers offer them through a dashboard or an 
 
 This repo shows how the system gets built as much as the system itself: the questions, the options, the decisions and the measured results.
 
-**Status:** just started. There is no code yet, and the tech stack is not chosen. Choosing it is part of the work.
+**Status:** the design [decisions](docs/adr/) are made, including the tech stack. There is no marketplace code yet. The [roadmap](docs/00-roadmap.md) shows the steps we take to build it.
 
 ## Check It
 You need Docker and Git.
