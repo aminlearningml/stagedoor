@@ -31,6 +31,21 @@ PostgreSQL was at hand. This isn't a choice of database. The tables for selling,
 | A disabled admin, and a user whose role was removed | Both lost their rights at once |
 | A new role, "finance", that may only see the sales | It worked with new rows only |
 
+## What Can Change After the Sale
+
+| What we tried | Result |
+| :--- | :--- |
+| Paying and expiring the same hold at once, for 600 orders | One of the two won, every time. The order always agreed with its reservation. |
+| Lowering the total below the number of tickets taken | The database refused it. Lowering it to exactly that number worked. |
+| 20 colleagues changing the same version of a concert at once | 1 change accepted |
+| A crash while emailing 4,500 paid orders about a new date, then two workers at once | Each order got exactly one email. The next change sent one more to each. |
+| A password reset behind 50,000 waiting emails | It was in the first batch of 10 |
+| An email worker that crashed with 10 emails | Nobody else took them at first. After the waiting time, all 10 were picked up again. |
+| Sending an email again | Refused with the same key. It worked as a new email that points to the first. |
+| A free order | Confirmed without a payment. The database refused a payment of zero. |
+
+These tests used smaller versions of the tables, with only the columns that matter here.
+
 ## Two Problems We Found
 
 | Problem | How often | Fix |
