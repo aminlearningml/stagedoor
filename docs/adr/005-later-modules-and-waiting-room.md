@@ -64,7 +64,7 @@ ADR-002 estimates 140 changes per second for one concert in a rush. That fits, b
 
 A retry of an order that already exists needs no new pass. Otherwise Ana could lose her order because her pass ran out.
 
-**Why a separate app:** it has to stay up when the backend is busy, so it can't share the backend's machine or database.
+**Why a separate app:** it has to stay up when the backend is busy, so it shares neither the backend's program nor its database.
 
 **We build it in the "sudden rush" lab,** as [ADR-001](001-first-scope-and-load.md) planned. We start small, and that lab measures whether we need it. The marketplace works without it, and it is off for a normal concert.
 
