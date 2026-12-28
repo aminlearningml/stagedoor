@@ -13,7 +13,8 @@
 | **Stage, phase, milestone** | A stage contains phases. A phase contains milestones. A milestone is one checkbox in the roadmap. |
 | **Increment** | One small part of a milestone. It becomes one pull request. |
 | **ADR** | One decision: the options, the choice and why. |
-| **RFC** | The design of one feature, written before its code. |
+| **RFC** | The design of one feature, written before its code. It starts with the user stories: what someone can do, and why. |
+| **Coder, tester, reviewer** | The roles Claude takes when it builds. The tester and the reviewer start without the coder's context, so they judge the work with a fresh view. A security reviewer checks everything before a release. |
 | **Feature** | A change in what a customer, an organiser, a visitor, an API client or an AI model can see or do. Repairing something so it does what its RFC says is not a feature. |
 | **Trial** | Throwaway code that helps us choose. It never enters `main`. What we learned does, as a result. |
 | **Release** | A version the Owner tested and made public. |
@@ -60,6 +61,7 @@ The higher one wins. We fix the lower one, or the Owner changes the higher one. 
 | `docs/ops/` | How we deploy, monitor and recover | Fix the page |
 | `posts/` | The story for visitors | Fix the post |
 | `CLAUDE.md` | A short start page for Claude, with links to the homes above | Fix the page |
+| `.claude/` | How Claude builds: the instructions for each role, and the steps from an RFC to a pull request | Fix the page |
 
 The status of a pull request or a check lives on GitHub.
 
