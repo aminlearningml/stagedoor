@@ -81,35 +81,50 @@ In schema.org a name with "date" can include a time, and ours always does. A dat
 | **Unknown or not there** | `null`, never an empty text or 0 | `"dateSent": null` |
 
 ## 4. API
+Our API uses GraphQL, as [ADR-006](adr/006-tech-stack.md) decides. The file `schema.graphql` is the contract.
 
-These rules hold for any style of API:
-- **Names and values are the same as in the data model.**
-- **Placing an order carries an idempotency key,** so that a retry is recognised.
-- **A long list comes in pages.** The answer contains a `nextCursor` for the next page. Page numbers would skip or repeat rows when something new is added.
-- **An error has a fixed code** that a program can act on, and a sentence for people. It never shows a password, a query or our code.
-
-If the tech stack decision chooses REST, these are added:
+**Names and values are the same as in the data model.**
 
 | What | Rule | Example |
 | :--- | :--- | :--- |
-| **Path** | Plural and camelCase, with a version in front | `/v1/musicEvents/{id}/offers` |
-| **Action that isn't a simple change** | A verb at the end, with POST | `POST /v1/musicEvents/{id}/cancel` |
-| **Error** | The standard format of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html), with our `code` added | `{"status": 409, "title": "Not enough tickets left", "code": "soldOut"}` |
+| **Type** | The name of the table | `MusicEvent` |
+| **Query for one thing** | The type in camelCase | `musicEvent(id: "…")` |
+| **Query for a list** | Its plural | `musicEvents(first: 20)` |
+| **Change** (a mutation) | A verb first, then what it changes | `placeOrder`, `cancelMusicEvent` |
+| **Input of a change** | One `input`, with a type that is named after the change | `PlaceOrderInput` |
+| **Value from a fixed list** | Spelled as in the database, not in capitals | `paid` |
+| **A moment** | The type `DateTime`, always in UTC | `"2027-07-10T18:00:00Z"` |
+| **Required** | An `!`. Without it, the answer can be `null` | `name: String!` |
 
-| Status code | When |
+- **Placing an order carries an idempotency key,** so that a retry is recognised.
+- **A long list comes in pages.** The answer contains a `nextCursor` for the next page. Page numbers would skip or repeat rows when something new is added.
+- **Every type says whether it may be cached,** and whether it is public or private.
+- **The API has no version number.** We add fields, and mark an old one as `@deprecated` before we remove it.
+
+### Errors
+An error has a fixed `code` that a program can act on, and a sentence for people. It never shows a password, a query or our code.
+
+```json
+{"message": "Not enough tickets left", "extensions": {"code": "soldOut"}}
+```
+
+| Code | When |
 | :--- | :--- |
-| **400** | We can't read the request, such as a time without a zone |
-| **401** | We don't know who you are |
-| **403** | We know who you are, but you may not do this |
-| **404** | It doesn't exist, or you may not know that it does |
-| **409** | It clashes with what is there, such as sold-out tickets |
-| **422** | We can read it, but a value is wrong, such as 11 tickets |
+| **`unauthenticated`** | We don't know who you are |
+| **`forbidden`** | We know who you are, but you may not do this |
+| **`notFound`** | It doesn't exist, or you may not know that it does |
+| **`invalidInput`** | We can read it, but a value is wrong, such as 11 tickets |
+| **`queryTooExpensive`** | The query asks for too much at once |
+| **`internal`** | Something broke on our side. The details are only in our logs |
+| **Its own code** | It clashes with what is there, such as `soldOut` |
+
+GraphQL usually answers with HTTP status 200, also when there is an error. So a program looks at the `code`, not at the HTTP status.
 
 ## 5. Files and Code
 
 - **Files and folders are in kebab-case:** `music-event.ts`, `one-page-brief.md`. This is the one exception to "spelled the same everywhere". A Mac sees `MusicEvent.ts` and `musicEvent.ts` as the same file, and Linux doesn't, so capitals can work on one and break on the other.
-- **Code follows the names above:** a type is `MusicEvent`, and a variable or function is `startDate`. If the language we choose has other rules, the tech stack decision says so.
-- **A formatter decides the layout,** with its standard settings, so nobody has to discuss it.
+- **Code follows the names above:** a type is `MusicEvent`, and a variable or function is `startDate`. TypeScript has the same habits, so it needs no other rules.
+- **A formatter decides the layout.** We use Prettier with its standard settings, so nobody has to discuss it.
 - **A comment says why,** when the code can't. What the code does should be clear from its names.
 - **The name of a test is a sentence** about behaviour: "refuses a time that doesn't exist".
 - **A log line is JSON** with the same field names. It has no names, email addresses, passwords or tokens, only IDs.
