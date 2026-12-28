@@ -20,8 +20,8 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 - [x] **ADR: [Which parts does it have?](adr/002-parts-of-the-system.md)** What each part does, which data it keeps, and how the parts talk to each other
 - [x] **ADR: [Which data do we keep?](adr/003-data-model.md)** The tables, how they relate, and which rules the database guards
 - [x] **ADR: [How does a retry never charge or issue twice?](adr/004-idempotent-purchases.md)** What happens after a double click, a lost response, or a crash halfway through a purchase
-- [ ] **ADR: Which tech stack?** Options compared against the two decisions above
 - [x] **ADR: [Which parts come later, and what happens in a rush?](adr/005-later-modules-and-waiting-room.md)** Three more modules, every channel for messages, and a waiting room
+- [ ] **ADR: Which tech stack?** Options compared against the two decisions above
 - [ ] **ADR: Where does it run, and how do we watch it?** Hosting, monitoring and a cost limit
 
 **Done when** the Owner can explain, without help, how the request led to each choice.

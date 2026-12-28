@@ -79,7 +79,7 @@ Two more steps wait for a measurement too: running more copies of the backend, a
 | **Data** | One database | **A database per module:** each scales alone, but an order and its hold are no longer saved together, so we must undo half-finished purchases | All modules share its capacity and its outages |
 
 ## What Follows
-- **ADR-003 (data) and ADR-004 (retries) stay valid.** Phase 2 needs only the first five modules, and an order and its hold are still saved in one transaction.
+- **[ADR-003](003-data-model.md) (data) and [ADR-004](004-idempotent-purchases.md) (retries) stay valid.** Phase 2 needs only the first five modules, and an order and its hold are still saved in one transaction.
 - **The RFC of the lab decides the details,** such as who goes first, how long a pass works, and how many people we let in.
 - **We look at this decision again when the "sudden rush" lab has its results,** or earlier if a measurement shows one of these:
 
