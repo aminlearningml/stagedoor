@@ -1,6 +1,6 @@
 # ADR-003: The Data Model
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 [ADR-001](001-first-scope-and-load.md) says what customers and organisers can do. [ADR-002](002-parts-of-the-system.md) splits the backend into five modules. Now we decide **which data each module keeps, how the tables relate, and which rules the database itself guards**.
@@ -97,7 +97,7 @@ Every table also has an ID and the time a row was created. We leave those out be
 | **Stock** | For one offer: the total, how many are available, and whether sales are open |
 | **Reservation** | Its order, `reservationStatus`, and when it expires |
 | **ReservationItem** | An offer and a quantity |
-| **Ticket** | Its reservation item, its position within that item, and `ticketToken`: the unique code for the entrance |
+| **Ticket** | Its reservation item, its position within that item, `ticketToken` (the unique code for the entrance), status |
 
 ### Orders: who is buying, and did they pay
 
@@ -127,6 +127,7 @@ Statuses in *italics* are ours, because schema.org has no match.
 | **Order** | OrderPaymentDue → *OrderPaid* → *OrderRefunded*, or OrderPaymentDue → OrderCancelled |
 | **Payment** | *PaymentOpen* → PaymentComplete, PaymentDeclined or *PaymentCancelled* |
 | **Refund** | *open → refunded* |
+| **Ticket** | *valid → cancelled* |
 | **Stock** | *open → stopped*, and open again when a concert gets a new date |
 | **EmailMessage** | *queued → sent → delivered or bounced*, or *queued → failed* |
 | **User** | Kind: *guest → registered*. Status: *active → disabled → active*, and either one → *deleted* |
@@ -136,7 +137,7 @@ Statuses in *italics* are ours, because schema.org has no match.
 - **PaymentOpen:** we asked for the money, but don't know the outcome yet. `PaymentDue` means that someone still has to pay.
 - **OrderPaid:** `OrderProcessing` and `OrderDelivered` are about preparing and delivering goods.
 
-**A ticket has no status of its own.** It is valid while its reservation is confirmed. So cancelling a reservation cancels all its tickets in one step.
+**A ticket and its reservation must agree.** Cancelling a reservation changes its status and the status of its tickets in one transaction, so nobody can see one without the other. Each ticket has its own status because later one ticket of a reservation can be refunded, or used at the entrance.
 
 **The status of a reservation decides, not the clock.** The expiry time only tells a background job which holds to release. A hold that is late but not yet released still has its tickets, so confirming it is safe.
 
@@ -157,6 +158,7 @@ A rule in the database holds even when our code has a bug or two requests arrive
 | :--- | :--- |
 | At most 100,000 tickets per concert, and 10 per order | The sum of several rows |
 | IDs that point to another module | No foreign keys there |
+| A ticket and its reservation agree | The statuses are in two tables |
 | An organiser always has an owner | The database can't easily say "at least one" |
 
 **Two rules for the code that places an order,** both found in [a trial](../research/data-model-trial.md):
@@ -169,7 +171,7 @@ A rule in the database holds even when our code has a bug or two requests arrive
 
 **A concert is cancelled.**
 1. Catalog marks the concert as cancelled and asks Inventory to stop its sales.
-2. A background job in Orders notices this. It asks Inventory to release the open holds and cancel the confirmed reservations.
+2. A background job in Orders notices this. It asks Inventory to release the open holds and cancel the confirmed reservations with their tickets.
 3. The job refunds every completed payment once and saves an email for each customer. It repeats until nothing is left, so a payment that was still under way is refunded too.
 
 The order of these steps matters. If the job looked for payments before it released the holds, an order confirmed in between could be missed.
