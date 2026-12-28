@@ -45,10 +45,11 @@ The higher one wins. We fix the lower one, or the Owner changes the higher one. 
 | :--- | :--- | :--- |
 | 1 | `docs/brief/` | Why Stagedoor exists, for whom, and what we don't claim |
 | 2 | `docs/glossary.md` | Our words and rules (this page) |
-| 3 | `docs/adr/` | Decisions |
-| 4 | `docs/00-roadmap.md` | What we do now, later, and not at all |
-| 5 | `docs/rfcs/` | Designs |
-| 6 | `apps/`, `labs/` | Code, with its tests and a README with its commands |
+| 3 | `docs/conventions.md` | How we [name, store and write things](conventions.md) |
+| 4 | `docs/adr/` | Decisions |
+| 5 | `docs/00-roadmap.md` | What we do now, later, and not at all |
+| 6 | `docs/rfcs/` | Designs |
+| 7 | `apps/`, `labs/` | Code, with its tests and a README with its commands |
 
 ### What describes, and never decides
 
