@@ -1,6 +1,6 @@
 # ADR-007: Where It Runs and How We Watch It
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 [ADR-006](006-tech-stack.md) chose the containers. Where do they run, how does a new version get there, and how do we know that everything works?
