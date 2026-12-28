@@ -1,0 +1,23 @@
+# Runs ./check.sh on every pull request into main.
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+# The checks may read the repo, and nothing else.
+permissions:
+  contents: read
+
+jobs:
+  all:
+    name: All checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # The long fingerprint pins the exact version, so it can't change without a pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Get every commit: a key that was deleted later is still in the history.
+          persist-credentials: false
+      - run: ./check.sh
