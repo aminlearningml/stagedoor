@@ -1,6 +1,6 @@
 # ADR-003: The Data Model
 
-**Status:** Accepted
+**Status:** Proposed
 
 ## The Question
 [ADR-001](001-first-scope-and-load.md) says what customers and organisers can do. [ADR-002](002-parts-of-the-system.md) splits the backend into five modules. Now we decide **which data each module keeps, how the tables relate, and which rules the database itself guards**.
@@ -9,12 +9,13 @@ A table is cheap to add later. Changing the shape of a table that already holds 
 
 ## The Decision
 1. **People:** everyone is a **user**. A guest is a user without a password. An organiser is a company with one or more users.
-2. **Orders:** every order belongs to one user, and can contain several ticket types.
-3. **Stock:** one counter for each ticket type.
-4. **Links:** foreign keys inside a module. Between modules, only the ID.
-5. **Refunds:** always the whole payment, for now.
-6. **Emails:** each one is saved, and we record whether it arrived.
-7. **Names:** tables, properties and statuses follow [schema.org](https://schema.org/), a shared vocabulary for things such as events, offers and orders. We use our own name only where schema.org has none, or means something else.
+2. **Rights:** role-based access control (**RBAC**). A user gets a role in an organisation, and a role has permissions.
+3. **Orders:** every order belongs to one user, and can contain several ticket types.
+4. **Stock:** one counter for each ticket type.
+5. **Links:** foreign keys inside a module. Between modules, only the ID.
+6. **Refunds:** always the whole payment, for now.
+7. **Emails:** each one is saved, and we record whether it arrived.
+8. **Names:** tables, properties and statuses follow [schema.org](https://schema.org/), a shared vocabulary for things such as events, offers and orders. We use our own name only where schema.org has none, or means something else.
 
 ## The Words
 In a text or on a screen we say what people say. In tables, code and the API we use the name on the right.
@@ -30,7 +31,7 @@ In a text or on a screen we say what people say. In tables, code and the API we 
 | Hold | **Reservation** |
 | Email | **EmailMessage** |
 
-Order, OrderItem and Ticket are already schema.org names. These are our own, because schema.org has no match: User, Credential, Session, OneTimeToken, AuditEntry, EventPerformer, Stock, ReservationItem, Payment, Refund and EmailEvent.
+Order, OrderItem and Ticket are already schema.org names. These are our own, because schema.org has no match: User, Credential, Session, OneTimeToken, AuditEntry, EventPerformer, Role, Permission, RolePermission, Stock, ReservationItem, Payment, Refund and EmailEvent.
 
 **Why User and not Person:** a user is an account that can sign in. schema.org's Person describes a human, and has no guests or sessions.
 
@@ -45,6 +46,9 @@ erDiagram
     User ||--o{ AuditEntry : causes
     User ||--o{ OrganizationRole : has
     Organization ||--|{ OrganizationRole : has
+    Role ||--o{ OrganizationRole : "given in"
+    Role ||--|{ RolePermission : has
+    Permission ||--o{ RolePermission : in
     Organization ||..o{ MusicEvent : organises
     Place ||--o{ MusicEvent : hosts
     MusicEvent ||--o{ EventPerformer : has
@@ -76,8 +80,11 @@ Every table also has an ID and the time a row was created. We leave those out be
 | **Credential** | A way to sign in. First a hashed password, later others, such as Google |
 | **Session** | A hashed token, when it expires, when it was revoked |
 | **OneTimeToken** | A hashed token that works once: to verify an address, reset a password, or open a guest's order |
-| **Organization** | The company's `name` |
-| **OrganizationRole** | Which user works for which organisation, and the `roleName`: owner or staff |
+| **Organization** | `name`, and its kind: an organiser, or the platform (Stagedoor itself) |
+| **OrganizationRole** | Which user has which role in which organisation |
+| **Role** | `roleName`, and the kind of organisation it is for |
+| **Permission** | One thing that someone may do, such as `event.cancel` |
+| **RolePermission** | Which permissions a role has |
 | **AuditEntry** | Who did what, such as changing a price. We can't recreate this later, so we keep it from the start |
 
 ### Catalog: what is for sale
@@ -117,6 +124,25 @@ Every table also has an ID and the time a row was created. We leave those out be
 
 We don't track whether someone opens an email or clicks in it, for their privacy.
 
+## Who May Do What
+**A role is a set of permissions, and the code checks the permission, never the role.** So a new role, such as "finance", needs new rows and no new code.
+
+| Dashboard | Role | What it may do |
+| :--- | :--- | :--- |
+| **Customer** | None needed | See their own orders and tickets |
+| **Organiser** | Staff | Create and change concerts and prices, see the sales |
+| **Organiser** | Owner | The same, and cancel a concert and manage the staff |
+| **Platform** | Support | Find any order, and send an email again |
+| **Platform** | Admin | The same, and cancel any concert, disable a user and give platform roles |
+
+- **A role counts only in its own organisation.** An owner of one company can do nothing at another. Only a platform role counts everywhere.
+- **Buying needs no role.** Every user can do it, also a guest, an owner or an admin. Seeing an order depends on whose order it is, not on a role.
+- **A dashboard only hides what you can't use.** The backend checks the permission on every request, because a caller can skip the web app.
+- **Rights are looked up on every request, not stored in the session.** So someone who loses a role loses its rights at once.
+- **No permission means no.** Something we forgot to allow is refused.
+
+Which phase builds the platform dashboard is a choice for the roadmap. The tables are ready for it.
+
 ## How Each Status May Change
 Statuses in *italics* are ours, because schema.org has no match.
 
@@ -153,6 +179,7 @@ A rule in the database holds even when our code has a bug or two requests arrive
 | A payment is refunded at most once | The refund's payment ID is unique |
 | A registered email address is used once | A unique constraint on only registered users |
 | An email is saved once, and its events count once | Unique keys |
+| An organiser's user never gets a platform role | A role and its organisation must be of the same kind, through foreign keys that include the kind |
 
 | Our code and tests guard | Why not the database |
 | :--- | :--- |
@@ -187,7 +214,8 @@ Catalog never calls Orders, because Orders already calls Catalog. Calls in both 
 | Choice | We chose | Instead of | What our choice costs |
 | :--- | :--- | :--- | :--- |
 | **Guests** | A user without a password: every order works the same | **An order without a user:** fewer rows, but every feature handles two kinds of orders | Unused guests that we must clean up |
-| **Organisers** | A company with members: a colleague can take over | **A user who is an organiser:** one table less, but a company can't share an account safely | A membership check on every change |
+| **Organisers** | A company with members: a colleague can take over | **A user who is an organiser:** one table less, but a company can't share an account safely | Every change needs a check of the user's organisation |
+| **Rights** | Roles and permissions in tables: a new role is only new rows, and the database guards who can get it | **Roles in a table, their permissions in code:** three tables less, and each change is reviewed, but every new role needs a release | Three more tables, and a lookup on every request |
 | **Order contents** | Several ticket types: one payment, and one yes or no for everything | **One ticket type per order:** two tables less, but changing it later means migrating every order | More tables, and the fixed order above |
 | **Stock** | A counter per ticket type: simple, and one row for 50,000 tickets | **A row per ticket:** buyers rarely wait for each other, but there is far more data | Buyers of one ticket type change the same row one after another |
 | **Ticket status** | Each ticket has its own: later we can refund one ticket of an order, or mark it as used at the entrance | **Only the reservation has a status:** one fact in one place, but all its tickets are then always valid or cancelled together | Two statuses that must agree, so we change them in one transaction and test it |
@@ -197,7 +225,7 @@ Catalog never calls Orders, because Orders already calls Catalog. Calls in both 
 **Why IDs only is safe enough:** we never delete a row that another module points to. A concert becomes "cancelled", and a user loses only their personal data. A reservation item also has a foreign key to its stock, so an order for an unknown ticket type fails. If wrong IDs still turn up, we can add the foreign keys later, after cleaning up the wrong ones.
 
 ## What Follows
-- **We design all 22 tables now, but build them in small steps.** The RFC of each feature adds the exact columns and indexes.
+- **We design all 25 tables now, but build them in small steps.** The RFC of each feature adds the exact columns and indexes.
 - **The tech stack decision needs a database with transactions and with unique constraints on only some of the rows.** Not every database has the second.
 - **Added later:** numbered seats and API keys for organisers (Phase 3), access for AI apps (Stage 2), and partial refunds.
 - **Decided on its own:** how a retry or a crash never charges twice or issues a ticket twice (idempotency).

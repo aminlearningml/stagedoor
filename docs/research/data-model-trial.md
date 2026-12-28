@@ -22,6 +22,15 @@ PostgreSQL was at hand. This isn't a choice of database. The tables for selling,
 | The same provider event 20 times, and one reset link 20 times | Each counted once |
 | Two guests and an account with the same address | Allowed. A guest who then signs up with that address is refused. |
 
+## Roles and Permissions
+
+| What we tried | Result |
+| :--- | :--- |
+| Eight questions such as "may staff cancel this concert?", for an owner, staff, an admin, a customer and a guest | All eight answers were right |
+| Giving a platform role to a user of an organiser, in three ways | The database refused all three |
+| A disabled admin, and a user whose role was removed | Both lost their rights at once |
+| A new role, "finance", that may only see the sales | It worked with new rows only |
+
 ## Two Problems We Found
 
 | Problem | How often | Fix |
