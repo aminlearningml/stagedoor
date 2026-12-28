@@ -1,0 +1,45 @@
+# One file for every program. Each has its own target, and they share the steps above it.
+# The long fingerprint pins the exact image, so it can't change without a pull request.
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
+WORKDIR /app
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
+
+FROM base AS manifests
+COPY package.json package-lock.json .npmrc ./
+COPY apps/backend/package.json apps/backend/
+COPY apps/payment-simulator/package.json apps/payment-simulator/
+COPY apps/email-simulator/package.json apps/email-simulator/
+
+# A machine behind its own proxy can pass its certificate as the secret "ca". Others need nothing.
+FROM manifests AS all-libraries
+RUN --mount=type=secret,id=ca \
+  if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci
+
+FROM manifests AS production-libraries
+RUN --mount=type=secret,id=ca \
+  if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci --omit=dev
+
+FROM all-libraries AS source
+COPY . .
+RUN npm run generate
+
+# Everything that the checks need.
+FROM source AS test
+
+FROM base AS production
+ENV NODE_ENV=production
+COPY --from=production-libraries /app ./
+USER node
+
+FROM production AS backend
+COPY apps/backend/schema.graphql apps/backend/
+COPY apps/backend/src apps/backend/src
+CMD ["node", "apps/backend/src/main.ts"]
+
+FROM production AS payment-simulator
+COPY apps/payment-simulator/src apps/payment-simulator/src
+CMD ["node", "apps/payment-simulator/src/main.ts"]
+
+FROM production AS email-simulator
+COPY apps/email-simulator/src apps/email-simulator/src
+CMD ["node", "apps/email-simulator/src/main.ts"]

@@ -1,0 +1,8 @@
+# The types of the resolvers come from the contract, so they can't drift apart.
+schema: schema.graphql
+generates:
+  src/generated/graphql.ts:
+    plugins: [typescript, typescript-resolvers]
+    config:
+      useTypeImports: true
+      enumsAsTypes: true
