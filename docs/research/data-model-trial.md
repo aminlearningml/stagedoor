@@ -6,19 +6,19 @@
 | **On what** | PostgreSQL 16.16 on a cloud machine with 4 CPU cores, with the test program on the same machine |
 | **Test program** | Throwaway Python and SQL, 50 connections at once. It is not in this repo, as our rules say for a trial. |
 
-PostgreSQL was at hand. This isn't a choice of database.
+PostgreSQL was at hand. This isn't a choice of database. The tables for selling, paying and emailing had the names and statuses of [ADR-003](../adr/003-data-model.md). Three tests ran before we renamed them: the guests, the "sold out" problem, and the counter against rows.
 
 ## Correctness
 
 | What we tried | Result |
 | :--- | :--- |
-| 1,500 orders for 1 to 3 tickets each of two ticket types, with 1,000 tickets per type | 501 orders placed, 999 refused. No type was oversold. |
+| 1,500 orders for 1 to 3 tickets each of two ticket types, with 1,000 tickets per type | 499 orders placed, 1,001 refused. No type was oversold. |
 | 200 orders for the last 400 tickets, each sent 5 times | 200 orders placed. Every retry found the original order. |
 | Confirming and releasing the same hold at once, for 1,000 orders | One of the two won, every time. Exactly the confirmed orders got tickets and an email. |
 | A crash halfway through confirming | No tickets and no email were left behind. The retry created both once. |
-| A concert cancelled while 300 orders were being confirmed and 600 new ones arrived | No valid ticket and no open hold remained |
+| A concert cancelled while 300 orders were being confirmed and 600 new ones arrived | No confirmed reservation and no open hold remained |
 | 50 refunds of one payment at once | 1 refund |
-| 20 email workers at once, with 920 emails waiting | Each email was picked up once |
+| 20 email workers at once, with 932 emails waiting | Each email was picked up once |
 | The same provider event 20 times, and one reset link 20 times | Each counted once |
 | Two guests and an account with the same address | Allowed. A guest who then signs up with that address is refused. |
 
@@ -27,7 +27,7 @@ PostgreSQL was at hand. This isn't a choice of database.
 | Problem | How often | Fix |
 | :--- | :--- | :--- |
 | A retry heard "sold out" while that customer had the tickets | 224 of 800 retries | Save the order first, and lower the stock last |
-| Orders with two ticket types blocked each other (a deadlock) | 83 of 100 orders | Lower the stock in a fixed order of ticket types. After that, none of 1,500. |
+| Orders with two ticket types blocked each other (a deadlock) | 84 of 100 orders | Lower the stock in a fixed order of ticket types. After that, none of 1,500. |
 
 ## A Counter or a Row per Ticket?
 Each transaction held 2 tickets out of 100,000. We ran every case three times for 4 seconds with `pgbench`, and give the lowest and highest.
