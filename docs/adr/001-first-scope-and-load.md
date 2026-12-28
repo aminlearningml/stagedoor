@@ -1,6 +1,6 @@
 # ADR-001: What We Build First, and for How Much Load
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 *"We want a system to compete with Eventbrite"* doesn't say what to build, or how much load it must handle. We need both before we can choose the parts, the tech stack or the hosting.
