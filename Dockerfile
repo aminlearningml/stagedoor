@@ -15,11 +15,11 @@ COPY apps/email-simulator/package.json apps/email-simulator/
 # A machine behind its own proxy can pass its certificate as the secret "ca". Others need nothing.
 FROM manifests AS all-libraries
 RUN --mount=type=secret,id=ca \
-  if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci
+  if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci
 
 FROM manifests AS production-libraries
 RUN --mount=type=secret,id=ca \
-  if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci --omit=dev \
+  if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci --omit=dev \
     --workspace apps/backend --workspace apps/payment-simulator --workspace apps/email-simulator
 
 FROM all-libraries AS source
