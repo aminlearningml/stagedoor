@@ -37,7 +37,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 
 - Organisers can also offer tickets through an API.
 - Organisers can see and manage their sales in the dashboard, and give discount codes.
-- The platform has its own dashboard, to help customers and to step in when something goes wrong.
+- Everyone uses the same dashboard. It shows each user the parts that their role allows, also to the platform's own support and admins.
 - Whatever else the first ADR asks for.
 
 ## Stage 2: MCP
