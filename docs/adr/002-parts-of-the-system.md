@@ -1,6 +1,6 @@
 # ADR-002: Which Parts the System Has
 
-**Status:** Accepted
+**Status:** Proposed
 
 ## The Question
 [ADR-001](001-first-scope-and-load.md) says what we build first, and for how much load. Now we choose the parts: what each one does, which data it keeps, and how the parts talk to each other. The boundaries must keep rebuilding a part cheap, and must allow scaling out later without paying for it now.
@@ -8,8 +8,8 @@
 ## The Decision
 1. **Backend:** a **modular monolith**. It is one program that we deploy as a whole, split inside into modules that call each other only through a public interface.
 2. **Data:** one database. Each module owns its tables, and no module reads or writes another's.
-3. **Communication:** **synchronous calls**. The caller asks and waits for the answer.
-4. **Payment:** a separate program that simulates a payment provider, and that we can make slow or let fail.
+3. **Communication:** **synchronous calls**: the caller asks and waits for the answer. Emails are the exception, and are sent in the background.
+4. **Payment and email:** two small programs that simulate the outside providers, and that we can make slow or let fail.
 5. **Type safety:** one API contract is the source of truth for the types on both sides of the network.
 
 ## The Parts
@@ -19,29 +19,48 @@ Browser
    |
 Web app   (customer area + organiser dashboard)
    | HTTP API
-Backend   [ Catalog | Inventory | Orders ] --HTTP--> Payment simulator
-   |
+Backend   [ Identity | Catalog | Inventory | Orders | Notifications ]
+   |                                          | HTTP       | HTTP
+   |                                       Payment       Email
+   |                                       simulator     simulator
 Database  (each module owns its own tables)
 ```
 
 | Module | What it does | Data it keeps |
 | :--- | :--- | :--- |
-| **Catalog** | Creates, publishes and finds concerts | Organisers, concerts, prices |
+| **Identity** | Signs users in, and knows who is a customer or an organiser | Users, roles, credentials, sessions |
+| **Catalog** | Creates, publishes and finds concerts | Concerts, prices |
 | **Inventory** | Holds and issues tickets | Stock, holds, issued tickets |
 | **Orders** | Guides a purchase from hold to payment to ticket | Orders, payment status |
+| **Notifications** | Sends emails, such as an order confirmation, and tracks what happened to each one | Messages, delivery status, attempts |
 
 **Inventory alone guards the invariant** of ADR-001: the same ticket is never sold twice, and we never sell more tickets than there are. A rule with one home is easier to test and harder to break.
 
 The web app reaches the data only through the backend's API. The organiser API of Phase 3 and the MCP server of Stage 2 can use the same modules.
 
-### A Purchase in Three Steps
-1. Inventory holds the tickets, in a short transaction.
-2. Orders asks for the payment, with no transaction open.
-3. Inventory turns the hold into tickets, in a second short transaction.
+### Who May Do What
+- **Authentication** (who are you?) has one home: Identity.
+- **Authorisation** (may you do this?) is checked by the module that owns the data. For example, Catalog lets an organiser change only their own concerts.
 
-If the hold expires before the payment succeeds, we refund the payment.
+The [brief](../brief/one-page-brief.md) promises that a visitor can try everything without signing up, and the [roadmap](../00-roadmap.md) rules out real personal data. So visitors use **ready-made demo accounts** with made-up people. Signing in works for real, but nobody enters their own details.
+
+### A Purchase in Three Steps
+1. In one short transaction, Orders creates the order and Inventory holds the tickets.
+2. Orders asks for the payment, with no transaction open.
+3. In a second short transaction, Inventory turns the hold into tickets, Orders marks the order as paid, and Notifications saves the confirmation email.
+
+If the hold is gone by the time the payment succeeds, we refund the payment.
+
+A transaction may span several modules, but each module still changes only its own tables, through its public interface.
 
 **Why not one transaction:** all standing tickets of a concert share one stock row, so its updates run one after another. If we locked that row during a payment of 2 seconds, we could sell only one order every 2 seconds.
+
+### Emails in the Background
+A slow email must not slow down a purchase, and a paid order must not lose its email. So step 3 only **saves** the email, in the same transaction as the paid order. A background worker in the backend then sends it, tries again if that fails, and records what happened. This pattern is called a **transactional outbox**, and it needs no message broker.
+
+An email can arrive twice if the worker stops right after sending it. We accept that, because a second confirmation does no harm.
+
+The email simulator can accept, delay or bounce a message. Nothing is sent to a real address.
 
 ### Types Across the Network
 The compiler can't check what arrives over a network. So:
@@ -59,9 +78,11 @@ These are back-of-the-envelope estimates. **The inputs are assumptions, not meas
 | Orders | 100,000 visits per day × 3% that buy × 365 days | about 1.1 million |
 | Tickets | 1.1 million orders × 2 per order | about 2.2 million |
 | Numbered seats (Phase 3) | 100 concerts × 100,000 seats | 10 million |
-| **Total** | | **about 13 million** |
+| Users | At most one new user per order | about 1.1 million |
+| Emails | One per order | about 1.1 million |
+| **Total** | | **about 15.5 million** |
 
-At 1 KB per row, including indexes, that is about **13 GB per year**. It fits on one machine.
+At 1 KB per row, including indexes, that is about **16 GB per year**. It fits on one machine.
 
 ### Contention
 
@@ -78,13 +99,16 @@ On paper, even a rush on one concert fits. The "sudden rush" lab measures whethe
 | :--- | :--- | :--- | :--- |
 | **Backend** | Modular monolith: one deployment, and calls between modules stay inside one program | **Microservices:** each module is deployed and scaled separately, but every call between them can fail or be slow | We can't scale one module on its own |
 | **Data** | One database with table ownership: one thing to run and back up | **A database per module:** stronger isolation, but more to run | All modules share its capacity and its outages |
-| **Communication** | Synchronous calls: easy to follow and to debug | **Asynchronous events through a message broker:** absorbs peaks, but adds a part, and data is briefly out of date | A slow part slows down its caller |
-| **Payment** | A separate simulator: shows real network problems, such as a timeout | **A fake function in the backend:** simpler, but never fails the way a network does | One more small program to run |
+| **Communication** | Synchronous calls: easy to follow and to debug | **Asynchronous events through a message broker for everything:** absorbs peaks, but adds a part, and data is briefly out of date | A slow part slows down its caller |
+| **Emails** | A transactional outbox: the email is saved with the order, and sent in the background | **Sending it during the purchase:** simpler, but a slow or failed email delays or breaks the purchase | A background worker, and sometimes a second copy |
+| **Payment and email** | Separate simulators: they show real network problems, such as a timeout | **Fake functions in the backend:** simpler, but they never fail the way a network does | Two more small programs to run |
+| **Users** | Identity as its own module, from the start | **Orders without accounts, opened with a secret code:** less to build, but adding users later changes every module | More to build before the first ticket is sold |
 | **Types** | Generated from the contract, and validated at runtime | **Types written by hand on both sides:** no extra step, but they drift apart unnoticed | A generation step in the build |
 
 ## What Follows
 - **A check must guard the module boundaries,** because nothing else stops one module from using another's tables. We build it together with the first modules.
-- **We can split off a module later,** because its data and interface are already separate. A measurement has to show the need first.
+- **We can split off a module later,** because its data and interface are already separate. The transactions it shares with other modules would need a new design, and that is the main cost. A measurement has to show the need first.
+- **Passwords and sessions need care.** The tech stack decision compares building sign-in ourselves with using an existing product.
 - **Still open, each to be decided on its own:**
   - the entities and their relationships (the ERD)
   - how a retry never charges a customer or issues a ticket twice (**idempotency**)
