@@ -1,6 +1,6 @@
 # ADR-002: Which Parts the System Has
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 [ADR-001](001-first-scope-and-load.md) says what we build first, and for how much load. Now we choose the parts: what each one does, which data it keeps, and how the parts talk to each other. The boundaries must keep rebuilding a part cheap, and must allow scaling out later without paying for it now.
