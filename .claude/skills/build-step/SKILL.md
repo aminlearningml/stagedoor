@@ -26,6 +26,9 @@ Ask for everything the whole step needs in one go, so the Owner can approve it a
 
 If something still turns out to be missing later, ask at once and go on with work that doesn't need it.
 
+## When you build a screen
+Build it from shared components, so a later change of the look happens in one place and not on every page. Follow `docs/design/design-guide.md`. A new component is made to be used again.
+
 ## For each pull request
 
 1. **Start from what is approved:** the Approved RFC with its user stories, or the roadmap step and its ADRs if the step needs no RFC. Read those, the conventions, and the module you change.
