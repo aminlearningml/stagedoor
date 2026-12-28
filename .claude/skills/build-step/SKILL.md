@@ -17,6 +17,15 @@ You are the **coder**. You build one step of the roadmap as a few small pull req
 
 Not sure which row? Take the lower one. For a risky pull request the coder runs on Opus too. If you don't, tell the Owner before you start.
 
+## Before you start a step
+Ask for everything the whole step needs in one go, so the Owner can approve it and the work doesn't stop halfway.
+
+1. **List what the step needs from outside:** websites, container images, libraries that no ADR names, accounts and keys. Think of the tester and the checks too.
+2. **Test each website from your machine.** Leave out what already works, or what an allowed site offers officially as well.
+3. **Ask once,** with one line per item on why the step needs it. For websites, use the card that adds them to the environment, if you have it. Nothing missing? Say so in one line and start.
+
+If something still turns out to be missing later, ask at once and go on with work that doesn't need it.
+
 ## For each pull request
 
 1. **Start from what is approved:** the Approved RFC with its user stories, or the roadmap step and its ADRs if the step needs no RFC. Read those, the conventions, and the module you change.
