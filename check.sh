@@ -1,0 +1,10 @@
+#!/bin/sh
+# Every check of this repo (rule T1). The Owner, Claude and GitHub all run this same file.
+# It needs only Docker and Git.
+set -e # Stop at the first problem.
+cd "$(dirname "$0")"
+
+checks/secrets-test.sh # Does the scanner still catch a key?
+checks/secrets.sh      # Is there a password or key in any commit?
+
+echo "All checks passed."

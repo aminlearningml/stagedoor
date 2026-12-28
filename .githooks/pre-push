@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs before every push, so a key is stopped before it becomes public (rule W2).
+# Turn it on once per clone: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/checks/secrets.sh"
