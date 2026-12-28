@@ -1,0 +1,41 @@
+/* Every value of the look, from docs/design/design-guide.md (rule D1). */
+:root {
+  color-scheme: light dark;
+
+  --background: light-dark(#ffffff, #0b141b);
+  --surface: light-dark(#f3f6f8, #14212b);
+  --text: light-dark(#0f1c26, #e8eff3);
+  --text-quiet: light-dark(#4c5d69, #a3b4bf);
+  --action: light-dark(#0b6075, #7cd0e3);
+  --on-action: light-dark(#ffffff, #06222b);
+  --line: light-dark(#dbe2e7, #283843);
+  --border: light-dark(#788a96, #6f8391);
+  --good: light-dark(#0f6b3c, #7fdba5);
+  --warning: light-dark(#7d4b00, #f2c66d);
+  --bad: light-dark(#b0201a, #ffa198);
+
+  --size-14: 0.875rem;
+  --size-16: 1rem;
+  --size-18: 1.125rem;
+  --size-21: 1.3125rem;
+  --size-28: 1.75rem;
+  --size-34: 2.125rem;
+  --size-52: 3.25rem;
+  --weight-text: 400;
+  --weight-title: 650;
+  --weight-strong: 700;
+  --title-tracking: -0.03em;
+
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-36: 2.25rem;
+  --space-56: 3.5rem;
+  --space-84: 5.25rem;
+
+  --corner: 0.5rem;
+  --focus-ring: 3px;
+  --page-width: 40rem;
+}

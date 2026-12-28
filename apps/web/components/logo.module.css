@@ -1,0 +1,12 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--size-18);
+  font-weight: var(--weight-title);
+}
+
+.picture {
+  width: var(--space-36);
+  height: var(--space-36);
+}

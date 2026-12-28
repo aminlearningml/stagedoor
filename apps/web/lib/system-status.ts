@@ -1,5 +1,6 @@
 import { graphql } from "../generated/index.ts";
 import type { SystemPartName, SystemPartsQuery } from "../generated/graphql.ts";
+import { logError } from "./log.ts";
 
 const query = graphql(`
   query SystemParts {
@@ -45,16 +46,23 @@ async function askBackend(backendUrl: string) {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
-    const body = (await response.json()) as { data?: SystemPartsQuery | null };
+    const body = (await response.json()) as {
+      data?: SystemPartsQuery | null;
+      errors?: { extensions?: { code?: string } }[];
+    };
+    if (!body.data) {
+      // Such as "Unknown query", when the two apps come from different builds.
+      const code = body.errors?.[0]?.extensions?.code;
+      logError("the backend refused the question", {
+        status: response.status,
+        code,
+      });
+    }
     return body.data?.systemParts;
   } catch (error) {
-    console.log(
-      JSON.stringify({
-        level: "error",
-        message: "no answer from the backend",
-        error: String(error),
-      }),
-    );
+    // A failed fetch says why only in its cause.
+    const cause = error instanceof Error ? String(error.cause) : undefined;
+    logError("no answer from the backend", { error: String(error), cause });
     return undefined;
   }
 }

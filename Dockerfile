@@ -19,7 +19,8 @@ RUN --mount=type=secret,id=ca \
 
 FROM manifests AS production-libraries
 RUN --mount=type=secret,id=ca \
-  if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci --omit=dev
+  if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; npm ci --omit=dev \
+    --workspace apps/backend --workspace apps/payment-simulator --workspace apps/email-simulator
 
 FROM all-libraries AS source
 COPY . .

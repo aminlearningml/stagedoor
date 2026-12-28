@@ -1,0 +1,30 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: var(--weight-strong);
+}
+
+.icon {
+  width: var(--space-16);
+  height: var(--space-16);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+.good {
+  color: var(--good);
+}
+
+.warning {
+  color: var(--warning);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.quiet {
+  color: var(--text-quiet);
+}

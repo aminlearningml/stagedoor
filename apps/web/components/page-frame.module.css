@@ -1,0 +1,11 @@
+.frame {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--space-16);
+}
+
+.footer {
+  margin-top: var(--space-36);
+  color: var(--text-quiet);
+  font-size: var(--size-14);
+}

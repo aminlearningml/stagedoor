@@ -15,6 +15,7 @@ const stopped = process.env["STOPPED_PART"];
 
 test("says for each part whether it works", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByText("This is a demo.")).toBeVisible();
   for (const label of labels) {
     const words = label === stopped ? "Doesn't work" : "Works";
     await expect(
@@ -23,12 +24,25 @@ test("says for each part whether it works", async ({ page }) => {
   }
 });
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`has no accessibility mistakes that axe finds, in ${colorScheme}`, async ({
+for (const path of ["/", "/components"]) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`${path} has no mistakes that axe finds, in ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(path);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    });
+  }
+
+  test(`${path} fits a phone of 360 pixels without scrolling sideways`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.goto("/");
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto(path);
+    const width = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(width).toBeLessThanOrEqual(360);
   });
 }
