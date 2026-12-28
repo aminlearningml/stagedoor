@@ -46,3 +46,15 @@ for (const path of ["/", "/components"]) {
     expect(width).toBeLessThanOrEqual(360);
   });
 }
+
+test("shows the components in light and in dark, on any device", async ({
+  page,
+}) => {
+  await page.goto("/components");
+  const background = (theme: string) =>
+    page
+      .locator(`[data-theme="${theme}"]`)
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await background("light")).toBe("rgb(255, 255, 255)");
+  expect(await background("dark")).toBe("rgb(11, 20, 27)");
+});

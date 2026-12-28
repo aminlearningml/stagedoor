@@ -1,5 +1,4 @@
 .sample {
-  margin-bottom: var(--space-16);
   padding: var(--space-16);
   border: 1px solid var(--line);
   border-radius: var(--corner);

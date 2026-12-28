@@ -61,7 +61,10 @@ async function askBackend(backendUrl: string) {
     return body.data?.systemParts;
   } catch (error) {
     // A failed fetch says why only in its cause.
-    const cause = error instanceof Error ? String(error.cause) : undefined;
+    const cause =
+      error instanceof Error && error.cause instanceof Error
+        ? error.cause.message
+        : undefined;
     logError("no answer from the backend", { error: String(error), cause });
     return undefined;
   }

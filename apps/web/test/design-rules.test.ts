@@ -9,7 +9,8 @@ const tokens = join("styles", "tokens.css");
 
 const colour =
   /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
-const size = /(?<![\w-])(?!1px\b)\d*\.?\d+(?:px|rem|em|pt|ch|vh|vw)\b/i;
+const size =
+  /(?<![\w.])(?<![a-z]-)(?!1px\b)\d*\.?\d+(?:px|rem|em|pt|ch|vh|vw)\b/i;
 
 export function problems(file: string, text: string): string[] {
   const found: string[] = [];
@@ -20,7 +21,7 @@ export function problems(file: string, text: string): string[] {
   }
   if (
     !file.startsWith("components") &&
-    /["']react-aria(-components)?["'/]/.test(text)
+    /["'](@react-aria\/|react-aria(-components)?)["'/]/.test(text)
   ) {
     found.push(`D3: ${file} imports React Aria`);
   }
@@ -46,6 +47,7 @@ describe("the design rules", () => {
 
   it.each([
     ["a colour code", "components/a.module.css", "color: #fff;"],
+    ["a negative size", "components/a.module.css", "margin: -4px;"],
     ["a size", "components/a.module.css", "padding: 12px;"],
     ["React Aria in a page", "app/page.tsx", 'from "react-aria-components";'],
   ])("catch %s", (_what, file, text) => {

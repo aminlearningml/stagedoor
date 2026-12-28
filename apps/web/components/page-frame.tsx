@@ -17,7 +17,7 @@ export function PageFrame({
       </header>
       <main>
         <h1>{title}</h1>
-        {children}
+        <div className={styles.content}>{children}</div>
       </main>
       <footer className={styles.footer}>
         This is a demo. Nothing is really sold.

@@ -1,5 +1,7 @@
 /* Every value of the look, from docs/design/design-guide.md (rule D1). */
-:root {
+/* A sample of one theme declares them again, so they follow its own colour scheme. */
+:root,
+[data-theme] {
   color-scheme: light dark;
 
   --background: light-dark(#ffffff, #0b141b);

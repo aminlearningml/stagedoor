@@ -10,7 +10,7 @@ export function ThemeSample({
   children: ReactNode;
 }) {
   return (
-    <section className={`${styles.sample} ${styles[theme]}`}>
+    <section data-theme={theme} className={`${styles.sample} ${styles[theme]}`}>
       <h2>{theme === "light" ? "Light" : "Dark"}</h2>
       {children}
     </section>

@@ -1,8 +1,11 @@
+import { productName } from "../../lib/product.ts";
 import { Logo } from "../../components/logo.tsx";
 import { PageFrame } from "../../components/page-frame.tsx";
 import { RowList } from "../../components/row-list.tsx";
 import { Status } from "../../components/status.tsx";
 import { ThemeSample } from "../../components/theme-sample.tsx";
+
+export const metadata = { title: `Components · ${productName}` };
 
 // Every component in all its variants (rule D9).
 export default function ComponentsPage() {
