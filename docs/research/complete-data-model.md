@@ -9,10 +9,12 @@ This page describes, and doesn't decide. [ADR-003](../adr/003-data-model.md) dec
 | **Phase 2** | 28 |
 | **Phase 3,** at the earliest | 36 |
 | **MCP** | 5 |
-| **Later** | 10 |
-| **Total** | 79 |
+| **Later** | 11 |
+| **Total** | 80 |
 
-The fees, and the rules for refunds with merch, are still being discussed. The modules Files, Billing and Support need their own ADR first.
+The modules Files, Billing and Support come from [ADR-005](../adr/005-later-modules-and-waiting-room.md).
+
+The table Promotion and the fields for fees and payment costs came after ADR-003 and the [trial](data-model-trial.md), which both count 79 tables. They don't change Phase 2.
 
 ## The Tables of Phase 2
 
@@ -85,7 +87,7 @@ A solid line is a foreign key. A dotted line crosses a module border, so only th
 | **OrganizationInvitation** | Phase 3 | Asks someone to join, before they have an account | `organizationId` → Organization; `roleId` → Role; `kind`: organizer / platform; `email`?; `tokenHash`, unique; `invitedByUserId` → User; `invitationStatus`: pending / accepted / declined / revoked / expired; `expires` |
 | **OrganizationVerification** | Phase 3 | One attempt to prove who an organiser is (KYC, simulated) | `organizationId` → Organization; `legalName`; `streetAddress`; `addressCountry`; `registrationNumber`; `verificationStatus`: submitted / approved / rejected / withdrawn; `submittedByUserId` → User; `decidedByUserId`? → User; `reason`?; `dateDecided`? |
 | **OrganizationVerificationDocument** | Phase 3 | A sample document that belongs to that attempt | `organizationVerificationId` → OrganizationVerification; `kind`; `fileId` ⇢ File |
-| **OrganizationTerms** | Phase 3 | What we agreed with an organiser: our fees, and when we pay out | `organizationId` → Organization; `ticketFeePercentage`; `ticketFeeInCents`; `priceCurrency`; `productFeePercentage`; `payoutDelayInDays`; `validFrom`; `acceptedByUserId`? → User; `dateAccepted`? |
+| **OrganizationTerms** | Phase 3 | What we agreed with an organiser: our fees, and when we pay out | `organizationId` → Organization; `kind`: starter / standard; `ticketFeePercentage`; `ticketFeeInCents`; `priceCurrency`; `productFeePercentage`; `productFeeInCents`; `payoutDelayInDays`; `validFrom`; `acceptedByUserId`? → User; `dateAccepted`? |
 | **PrivacyRequest** | Phase 3 | Export or erase my data, now or after the concert | `userId` → User; `kind`: export / erasure; `requestStatus`: received / waiting / running / complete / refused / cancelled; `waitDate`?; `dueDate`; `fileId`? ⇢ File |
 | **ConsentEntry** | Phase 3 | Proof that someone allowed or stopped marketing | `userId` → User; `organizationId`? → Organization; `purpose`: terms / marketing; `textVersion`; `action`: given / withdrawn |
 | **ApiClient** | Phase 3 | A program: an organiser's own system, or an AI app | `kind`: organizer / app; `organizationId`? → Organization; `name`; `clientStatus`: active / suspended / revoked |
@@ -144,11 +146,11 @@ A solid line is a foreign key. A dotted line crosses a module border, so only th
 | **ShippingRate** | Later | What posting costs, per country | `organizationId` ⇢ Organization; `addressCountry`; `priceInCents`; `priceCurrency` |
 | **TrackingLink** | Phase 3 | A link that shows an organiser which poster or post sells | `musicEventId` ⇢ MusicEvent; `code`; `name` |
 | **DiscountCode** | Phase 3 | Lowers the price of an order for one concert | `musicEventId` ⇢ MusicEvent; `code`; `kind`: percentage / amount; `appliesTo`: tickets / products / all; `value`; `validFrom`; `validThrough`; `maximumUses`; `uses`; `discountStatus`: active / paused |
-| **Payment** | Phase 2 | One attempt to pay one part of an order. Its ID is the key at the provider | `orderId` → Order; `part`; `paymentShareId`? → PaymentShare (Later); `giftVoucherId`? → GiftVoucher (Later); `amountInCents`; `priceCurrency`; `paymentStatus`: open / complete / declined / cancelled; `providerReference`?; `declineReason`?; `amountRefundedInCents`; `dateCompleted`? |
+| **Payment** | Phase 2 | One attempt to pay one part of an order. Its ID is the key at the provider | `orderId` → Order; `part`; `paymentShareId`? → PaymentShare (Later); `giftVoucherId`? → GiftVoucher (Later); `amountInCents`; `priceCurrency`; `paymentStatus`: open / complete / declined / cancelled; `providerReference`?; `declineReason`?; `amountRefundedInCents`; `providerFeeInCents` (Phase 3); `dateCompleted`? |
 | **PaymentShare** | Later | What one friend pays: exactly one ticket | `orderId` → Order; `part`; `orderItemId` → OrderItem; `position`; `amountInCents`; `payerId`? ⇢ User; `tokenHash`, unique |
 | **GiftVoucher** | Later | Money with a balance, to pay with | `codeHash`, unique; `initialAmountInCents`; `balanceInCents`; `priceCurrency`; `voucherStatus`: active / blocked; `purchaseOrderId`? → Order, unique |
 | **GiftVoucherEntry** | Later | Every change of that balance. Only added | `giftVoucherId` → GiftVoucher; `kind`: issue / spend / return; `amountInCents`; `paymentId`? → Payment, unique; `refundId`? → Refund, unique |
-| **Refund** | Phase 2 | Money back for one payment, whole or in part | `paymentId` → Payment; `amountInCents`; `feeInCents` (Phase 3); `shippingInCents` (Later); `reason`: latePayment / eventCancelled / eventMoved / requested / upgraded; `refundStatus`: open / complete / failed; `attemptNumber`; `requestedByUserId`? ⇢ User; `refundRequestId`? → RefundRequest, unique (Phase 3); `refundBatchId`? → RefundBatch (Later); `failureReason`?; `dateCompleted`? |
+| **Refund** | Phase 2 | Money back for one payment, whole or in part | `paymentId` → Payment; `amountInCents`; `feeInCents` (Phase 3); `shippingInCents` (Later); `providerFeeInCents` (Phase 3); `reason`: latePayment / eventCancelled / eventMoved / requested / upgraded; `refundStatus`: open / complete / failed; `attemptNumber`; `requestedByUserId`? ⇢ User; `refundRequestId`? → RefundRequest, unique (Phase 3); `refundBatchId`? → RefundBatch (Later); `failureReason`?; `dateCompleted`? |
 | **RefundItem** | Phase 3 | Which tickets or pieces of merch were refunded. No rows only when the whole payment goes back | `refundId` → Refund; `ticketId`? ⇢ Ticket; `productUnitId`? ⇢ ProductUnit; `priceInCents`; `feeInCents` |
 | **RefundRequest** | Phase 3 | A customer asks for their money back | `orderId` → Order; `requestedByUserId` ⇢ User; `reason`: cannotAttend / eventMoved / withdrawal / defective / other; `musicEventChangeId`? ⇢ MusicEventChange; `requestStatus`: open / approved / declined / withdrawn; `decidedByUserId`? ⇢ User; `dateDecided`? |
 | **RefundRequestItem** | Phase 3 | Which tickets or pieces of merch. No rows means the whole order | `refundRequestId` → RefundRequest; `ticketId`? ⇢ Ticket; `productUnitId`? ⇢ ProductUnit |
@@ -177,7 +179,8 @@ A solid line is a foreign key. A dotted line crosses a module border, so only th
 | Table | When | What it is | Fields |
 | :--- | :--- | :--- | :--- |
 | **PayoutAccount** | Phase 3 | Where an organiser gets paid (simulated) | `organizationId` ⇢ Organization; `holderName`; `maskedNumber`; `providerReference`; `accountStatus`: pending / verified / closed |
-| **BalanceEntry** | Phase 3 | One amount an organiser earned or owes. Only added | `organizationId` ⇢ Organization; `musicEventId` ⇢ MusicEvent; `kind`: sale / organizerFee / refund / feeReturned / correction; `amountInCents`; `priceCurrency`; `sourceId`; `payoutId`? → Payout |
+| **Promotion** | Later | An organiser pays for a marked place in the search results | `organizationId` ⇢ Organization; `musicEventId` ⇢ MusicEvent; `priceInCents`; `priceCurrency`; `validFrom`; `validThrough`; `promotionStatus`: scheduled / active / ended / cancelled |
+| **BalanceEntry** | Phase 3 | One amount an organiser earned or owes. Only added | `organizationId` ⇢ Organization; `musicEventId` ⇢ MusicEvent; `kind`: sale / organizerFee / refund / feeReturned / paymentCost / promotion / correction; `amountInCents`; `priceCurrency`; `sourceId`; `payoutId`? → Payout |
 | **Payout** | Phase 3 | One transfer to an organiser, after the concert | `organizationId` ⇢ Organization; `payoutAccountId` → PayoutAccount; `amountInCents`; `priceCurrency`; `payoutStatus`: open / complete / failed; `attemptNumber`; `dateCompleted`? |
 
 ### Support: questions of customers, and our answers
@@ -186,6 +189,30 @@ A solid line is a foreign key. A dotted line crosses a module border, so only th
 | :--- | :--- | :--- | :--- |
 | **SupportCase** | Phase 3 | A question, about an order or not | `caseNumber`, unique; `userId` ⇢ User; `orderId`? ⇢ Order; `topic`; `caseStatus`: open / waitingForCustomer / closed; `assignedUserId`? ⇢ User; `dateClosed`? |
 | **SupportCaseMessage** | Phase 3 | What was said, or a note for colleagues only | `supportCaseId` → SupportCase; `authorUserId` ⇢ User; `visibility`: customer / internal; `text` |
+
+## Fees and Refunds
+These rules shaped the later tables. All money is simulated. The RFCs of Phase 3 work them out.
+
+**Fees**
+- An organiser starts with a low fee: 2% and €0.49 per ticket, for its first three concerts of up to 1,000 tickets each. After that it is 4% and €0.99.
+- A concert keeps the fee that was agreed when it was published.
+- The customer pays the fee, unless the organiser takes it over.
+- Merch follows the same rule. Free merch has no fee.
+- Later, an organiser can pay for a place in the search results. It is always marked as paid.
+
+**Refunds**
+
+| What happens | What goes back |
+| :--- | :--- |
+| **A concert is cancelled, or it moves and the customer can't come** | Everything, including our fee. The organiser pays what the payments really cost |
+| **The customer is ill, and the owner agrees** | The price. Our fee stays |
+| **The customer upgrades a ticket** | The price and the fee of the first ticket |
+| **A ticket comes with a free shirt that was already collected** | The full price of the ticket, paid by the organiser |
+| **A ticket comes with a free shirt that wasn't collected** | The price of the ticket. The shirt is cancelled too |
+| **The order was paid with a gift voucher and a card** | First to the card, the rest to the voucher |
+| **Friends split the payment** | To the friend who paid for that ticket |
+
+**To check first:** what the law says about merch that someone sends back, such as whether our fee and the shipping costs must go back too.
 
 ## What We Left Out
 Nobody asked for these yet, and they can be added without changing the tables of Phase 2:
