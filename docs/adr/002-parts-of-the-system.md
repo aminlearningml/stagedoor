@@ -28,28 +28,31 @@ Database  (each module owns its own tables)
 
 | Module | What it does | Data it keeps |
 | :--- | :--- | :--- |
-| **Identity** | Signs users in, and knows who is a customer or an organiser | Users, roles, credentials, sessions |
+| **Identity** | Signs users in, and knows which organiser they work for | Users, organisers and their staff, credentials, sessions |
 | **Catalog** | Creates, publishes and finds concerts | Concerts, prices |
 | **Inventory** | Holds and issues tickets | Stock, holds, issued tickets |
-| **Orders** | Guides a purchase from hold to payment to ticket | Orders, payment status |
-| **Notifications** | Sends emails, such as an order confirmation, and tracks what happened to each one | Messages, delivery status, attempts |
+| **Orders** | Guides a purchase from hold to payment to ticket | Orders, payments, refunds |
+| **Notifications** | Sends emails, such as an order confirmation, and tracks each one: sent, delivered, bounced or failed | Messages, delivery status, attempts |
 
 **Inventory alone guards the invariant** of ADR-001: the same ticket is never sold twice, and we never sell more tickets than there are. A rule with one home is easier to test and harder to break.
 
 The web app reaches the data only through the backend's API. The organiser API of Phase 3 and the MCP server of Stage 2 can use the same modules.
 
-### Who May Do What
-- **Authentication** (who are you?) has one home: Identity.
-- **Authorisation** (may you do this?) is checked by the module that owns the data. For example, Catalog lets an organiser change only their own concerts.
+### Users
+- **Anyone can buy a ticket,** also as a **guest**, without signing up.
+- **An organiser is a company.** Several users can work for it, each as an owner or as staff.
+- **Signing in** works with a password first. Other ways can follow later.
 
-The [brief](../brief/one-page-brief.md) promises that a visitor can try everything without signing up, and the [roadmap](../00-roadmap.md) rules out real personal data. So visitors use **ready-made demo accounts** with made-up people. Signing in works for real, but nobody enters their own details.
+**Authentication** (who are you?) has one home: Identity. **Authorisation** (may you do this?) is checked by the module that owns the data. For example, Catalog lets users change only the concerts of the organiser they work for.
+
+The [brief](../brief/one-page-brief.md) promises that a visitor can try everything without signing up, and the [roadmap](../00-roadmap.md) rules out real personal data. So there are **ready-made demo accounts**, for organisers too. A visitor who wants to try signing up uses a made-up address. The emails to verify it or to reset a password go to our email simulator.
 
 ### A Purchase in Three Steps
 1. In one short transaction, Orders creates the order and Inventory holds the tickets.
 2. Orders asks for the payment, with no transaction open.
 3. In a second short transaction, Inventory turns the hold into tickets, Orders marks the order as paid, and Notifications saves the confirmation email.
 
-If the hold is gone by the time the payment succeeds, we refund the payment.
+**Refunds** are always for the full amount. We refund when the hold is gone by the time the payment succeeds, and when a concert is cancelled. Partial refunds can follow later.
 
 A transaction may span several modules, but each module still changes only its own tables, through its public interface.
 
@@ -79,7 +82,7 @@ These are back-of-the-envelope estimates. **The inputs are assumptions, not meas
 | Tickets | 1.1 million orders × 2 per order | about 2.2 million |
 | Numbered seats (Phase 3) | 100 concerts × 100,000 seats | 10 million |
 | Users | At most one new user per order | about 1.1 million |
-| Emails | One per order | about 1.1 million |
+| Emails | About one per order | about 1.1 million |
 | **Total** | | **about 15.5 million** |
 
 At 1 KB per row, including indexes, that is about **16 GB per year**. It fits on one machine.
@@ -102,7 +105,7 @@ On paper, even a rush on one concert fits. The "sudden rush" lab measures whethe
 | **Communication** | Synchronous calls: easy to follow and to debug | **Asynchronous events through a message broker for everything:** absorbs peaks, but adds a part, and data is briefly out of date | A slow part slows down its caller |
 | **Emails** | A transactional outbox: the email is saved with the order, and sent in the background | **Sending it during the purchase:** simpler, but a slow or failed email delays or breaks the purchase | A background worker, and sometimes a second copy |
 | **Payment and email** | Separate simulators: they show real network problems, such as a timeout | **Fake functions in the backend:** simpler, but they never fail the way a network does | Two more small programs to run |
-| **Users** | Identity as its own module, from the start | **Orders without accounts, opened with a secret code:** less to build, but adding users later changes every module | More to build before the first ticket is sold |
+| **Users** | Identity as its own module, from the start | **No users, only orders that open with a secret code:** less to build, but adding users later changes every module | More to build before the first ticket is sold |
 | **Types** | Generated from the contract, and validated at runtime | **Types written by hand on both sides:** no extra step, but they drift apart unnoticed | A generation step in the build |
 
 ## What Follows
@@ -110,7 +113,7 @@ On paper, even a rush on one concert fits. The "sudden rush" lab measures whethe
 - **We can split off a module later,** because its data and interface are already separate. The transactions it shares with other modules would need a new design, and that is the main cost. A measurement has to show the need first.
 - **Passwords and sessions need care.** The tech stack decision compares building sign-in ourselves with using an existing product.
 - **Still open, each to be decided on its own:**
-  - the entities and their relationships (the ERD)
+  - the entities and their relationships (the ERD), including how we store a guest
   - how a retry never charges a customer or issues a ticket twice (**idempotency**)
   - the API style, such as REST or GraphQL. The rule about types needs a contract, and both can have one.
 - **The tech stack decision** picks the database product and the tools, and decides whether the web app gets its own server layer (a backend-for-frontend).
