@@ -1,6 +1,6 @@
 # ADR-003: The Data Model
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 [ADR-001](001-first-scope-and-load.md) says what customers and organisers can do. [ADR-002](002-parts-of-the-system.md) splits the backend into five modules. Now we decide **which data we keep, how it hangs together, and which rules the database itself guards**.
