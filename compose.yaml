@@ -9,7 +9,8 @@ x-health: &health
 
 x-database-url: &database-url postgres://postgres@database/postgres
 
-# A certificate for a machine behind its own proxy. Without one, this is an empty file.
+# A certificate for a machine behind its own proxy. Without one, it is the empty file
+# no-extra-ca.crt: Docker asks for permission to read a file outside the repo.
 x-build: &build
   context: .
   secrets: [ca]
@@ -108,4 +109,4 @@ volumes:
 
 secrets:
   ca:
-    file: ${BUILD_CA_FILE:-/dev/null}
+    file: ${BUILD_CA_FILE:-./no-extra-ca.crt}
