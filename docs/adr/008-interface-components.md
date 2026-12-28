@@ -19,11 +19,12 @@
 | **Version 1.0 of this package** | December 2023 | December 2025 | Its parts are older than this package |
 | **Licence** | Apache 2.0 | MIT | MIT |
 | **Latest release** | December 2026 | December 2026 | December 2026 |
+| **Downloads in one week** | 8 million | 37 million | 33 million |
 | **Number stepper, for choosing tickets** | Yes | Yes | No |
 | **Date field and table, for the dashboard** | Yes | No | No |
 
 - **The core argument:** it is the only one of the three with every difficult part we need. With the others, we add a second library for dates and build the behaviour of tables ourselves. Adobe also [tests it](https://react-spectrum.adobe.com/react-aria/accessibility.html) with several screen readers, which we can't do as well.
-- **The weak spot:** fewer teams use it than Radix, so there are fewer examples. It also has more concepts to learn.
+- **The weak spot:** it is downloaded about four times less than the other two, so there are fewer examples. It also has more concepts to learn.
 
 In [our trial](../research/component-library-trial.md) it worked in Next.js with only a keyboard, and its download size was between the other two.
 

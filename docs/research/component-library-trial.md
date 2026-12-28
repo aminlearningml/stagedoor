@@ -34,3 +34,12 @@ We built one page with a number stepper, a select, a date field, a dialog and a 
 - [axe](https://github.com/dequelabs/axe-core), a tool that looks for accessibility mistakes, found none. Such a tool finds only a part of them.
 
 We did not test it with a screen reader, and did not build this page with the other two libraries.
+
+## 4. How Widely Is It Used?
+Downloads from npm between 21 and 27 December 2026, from `https://api.npmjs.org/downloads/point/last-week/` followed by the package name.
+
+| React Aria (`react-aria-components`) | Base UI (`@base-ui/react`) | Radix (`radix-ui`) |
+| :--- | :--- | :--- |
+| 8.4 million | 36.6 million | 32.8 million |
+
+Every automatic build counts too, so this is not the number of teams. It was also a holiday week. Many projects install the parts of Radix separately, which this number leaves out: its dialog alone had 105.1 million.
