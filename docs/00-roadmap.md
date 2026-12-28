@@ -36,7 +36,8 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 **Goal:** a marketplace complete enough to add MCP to.
 
 - Organisers can also offer tickets through an API.
-- Organisers can see and manage their sales in the dashboard.
+- Organisers can see and manage their sales in the dashboard, and give discount codes.
+- The platform has its own dashboard, to help customers and to step in when something goes wrong.
 - Whatever else the first ADR asks for.
 
 ## Stage 2: MCP

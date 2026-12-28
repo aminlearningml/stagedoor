@@ -42,7 +42,9 @@ PostgreSQL was at hand. This isn't a choice of database. The tables for selling,
 | A password reset behind 50,000 waiting emails | It was in the first batch of 10 |
 | An email worker that crashed with 10 emails | Nobody else took them at first. After the waiting time, all 10 were picked up again. |
 | Sending an email again | Refused with the same key. It worked as a new email that points to the first. |
-| A free order | Confirmed without a payment. The database refused a payment of zero. |
+| An order that costs nothing | Confirmed without a payment. The database refused a payment of zero. |
+| 1,000 customers sending an order twice with a code that works 100 times, while some orders expired | The code was used exactly 100 times. A retry never counted twice, and an expired order gave its use back. No deadlocks. |
+| A discount larger than the price | The order cost zero, never less |
 
 These tests used smaller versions of the tables, with only the columns that matter here.
 

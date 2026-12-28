@@ -14,8 +14,10 @@ A table is cheap to add later. Changing the shape of a table that already holds 
 4. **Stock:** one counter for each ticket type.
 5. **Links:** foreign keys inside a module. Between modules, only the ID.
 6. **Refunds:** always the whole payment, for now.
-7. **Emails:** each one is saved, and we record whether it arrived.
-8. **Names:** tables, properties and statuses follow [schema.org](https://schema.org/), a shared vocabulary for things such as events, offers and orders. We use our own name only where schema.org has none, or means something else.
+7. **Discounts:** a code lowers the price of a whole order. A ticket type itself is never free.
+8. **Emails:** each one is saved, and we record whether it arrived.
+9. **Personal data:** we keep as little as we can, in as few places as we can.
+10. **Names:** tables, properties and statuses follow [schema.org](https://schema.org/), a shared vocabulary for things such as events, offers and orders. We use our own name only where schema.org has none, or means something else.
 
 ## The Words
 In a text or on a screen we say what people say. In tables, code and the API we use the name on the right.
@@ -31,7 +33,7 @@ In a text or on a screen we say what people say. In tables, code and the API we 
 | Hold | **Reservation** |
 | Email | **EmailMessage** |
 
-Order, OrderItem and Ticket are already schema.org names. These are our own, because schema.org has no match: User, Credential, Session, OneTimeToken, AuditEntry, EventPerformer, EventChange, Role, Permission, RolePermission, Stock, ReservationItem, OrderHistory, Payment, Refund and EmailEvent.
+Order, OrderItem and Ticket are already schema.org names. These are our own, because schema.org has no match: User, Credential, Session, OneTimeToken, AuditEntry, EventPerformer, EventChange, Role, Permission, RolePermission, Stock, ReservationItem, DiscountCode, OrderHistory, Payment, Refund and EmailEvent.
 
 **Why User and not Person:** a user is an account that can sign in. schema.org's Person describes a human, and has no guests or sessions.
 
@@ -61,6 +63,8 @@ erDiagram
     Offer ||..o{ OrderItem : in
     User ||..o{ Order : places
     Order ||--|{ OrderItem : contains
+    MusicEvent ||..o{ DiscountCode : "is discounted by"
+    DiscountCode |o--o{ Order : "lowers the price of"
     Order ||--|{ OrderHistory : has
     Order ||--o{ Payment : "is paid by"
     Payment ||--o| Refund : "may get"
@@ -81,7 +85,7 @@ Every table also has an ID and the time a row was created. We leave those out be
 
 | Table | What it keeps |
 | :--- | :--- |
-| **User** | Kind (guest or registered), `name`, `email`, when the address was verified, status |
+| **User** | Kind (guest or registered), `name`, `email`, when the address was verified, status, and when deletion was asked for |
 | **Credential** | A way to sign in. First a hashed password, later others, such as Google |
 | **Session** | A hashed token, when it expires, when it was revoked |
 | **OneTimeToken** | A hashed token that works once: to verify an address, reset a password, open a guest's order, or accept an invitation. An invitation also has the organisation and the role |
@@ -116,11 +120,12 @@ Every table also has an ID and the time a row was created. We leave those out be
 
 | Table | What it keeps |
 | :--- | :--- |
-| **Order** | `orderNumber` (a short code that people can read out), `customer` (a user), its concert, idempotency key, `priceCurrency`, `orderStatus` |
+| **Order** | `orderNumber` (a short code that people can read out), `customer` (a user), its concert, idempotency key, `priceCurrency`, the discount code and the `discount` at that moment, `orderStatus` |
 | **OrderItem** | An offer, `orderQuantity`, and its `name` and `price` at that moment, because both can change |
+| **DiscountCode** | Its concert, `discountCode` (what the customer types), a percentage or an amount, when it is valid, how often it may be used, and how often it was |
 | **OrderHistory** | What happened to an order and when, such as placed, paid, expired or refunded |
 | **Payment** | One attempt to pay: amount, `paymentStatus`, and why it was declined |
-| **Refund** | Its payment, amount, reason, who asked for it, status |
+| **Refund** | Its payment, amount, reason (from a fixed list), who asked for it, status |
 
 ### Notifications: which email went out, and did it arrive
 
@@ -137,7 +142,7 @@ We don't track whether someone opens an email or clicks in it, for their privacy
 | Dashboard | Role | What it may do |
 | :--- | :--- | :--- |
 | **Customer** | None needed | See their own orders and tickets |
-| **Organiser** | Staff | Create and change concerts and prices, add a venue or an artist, see the sales and the orders without email addresses |
+| **Organiser** | Staff | Create and change concerts, prices and discount codes, add a venue or an artist, see the sales and the orders without email addresses |
 | **Organiser** | Owner | The same, and cancel a concert, refund an order and manage the staff |
 | **Platform** | Support | Find any order, correct a guest's email address, and send an email again |
 | **Platform** | Admin | The same, and cancel any concert, refund any order, correct a venue or an artist, suspend an organiser, disable a user and give platform roles |
@@ -148,7 +153,7 @@ We don't track whether someone opens an email or clicks in it, for their privacy
 - **Rights are looked up on every request, not stored in the session.** So someone who loses a role loses its rights at once.
 - **No permission means no.** Something we forgot to allow is refused.
 
-Which phase builds the platform dashboard is a choice for the roadmap. The tables are ready for it.
+We build the platform dashboard in Phase 3. The tables are ready for it from the start.
 
 ## How Each Status May Change
 Statuses in *italics* are ours, because schema.org has no match.
@@ -187,7 +192,8 @@ A rule in the database holds even when our code has a bug or two requests arrive
 | A payment is refunded at most once | The refund's payment ID is unique |
 | A registered email address is used once | A unique constraint on only registered users |
 | An email is saved once, and its events count once | Unique keys |
-| An amount to pay is more than zero, and an order number is unique | Rules on one table |
+| A price and an amount to pay are more than zero, and an order number is unique | Rules on one table |
+| A discount code isn't used too often, and a discount is never more than the price | Used stays between 0 and the maximum, and the discount between 0 and the order's total |
 | An organiser's user never gets a platform role | A role and its organisation must be of the same kind, through foreign keys that include the kind |
 
 | Our code and tests guard | Why not the database |
@@ -199,9 +205,9 @@ A rule in the database holds even when our code has a bug or two requests arrive
 | A ticket and its reservation agree | The statuses are in two tables |
 | An organiser always has an owner | The database can't easily say "at least one" |
 
-**Two rules for the code that places an order,** both found in [a trial](../research/data-model-trial.md):
-- **Save the order first, then the reservation, and lower the stock last.** Otherwise a retry can hear "sold out" while that customer has the tickets.
-- **Lower the stock of several ticket types in a fixed order.** Otherwise two orders can wait for each other forever, which is called a **deadlock**.
+**Two rules for the code that places or cancels an order,** both found in [a trial](../research/data-model-trial.md):
+- **Save the order first, then count the discount code, then save the reservation, and change the stock last.** Otherwise a retry can hear "sold out" while that customer has the tickets.
+- **Change the stock of several ticket types in a fixed order.** Otherwise two orders can wait for each other forever, which is called a **deadlock**.
 
 ## What Can Change After the Sale
 
@@ -211,14 +217,26 @@ A rule in the database holds even when our code has a bug or two requests arrive
 | **More or fewer tickets are for sale** | The total changes. The database refuses a total below what is already held or sold |
 | **A ticket type is no longer offered** | Its sales stop, but its row stays, because its tickets are still valid |
 | **Two colleagues change the same concert** | The version number shows that the second one started from an old copy, so that change is refused |
-| **One order is refunded** | The reservation and its tickets are cancelled and the stock goes up again, in one transaction. The refund follows |
+| **One order is refunded** | The reservation and its tickets are cancelled, and the stock goes up again, in one transaction. So does the number of times its discount code can be used. The refund follows, for what the customer really paid |
 | **A refund fails** | It stays visible as failed, and we try again with the same ID |
 | **An organiser is suspended** | Catalog stops offering its concerts. Tickets that were sold stay valid, unless an admin cancels the concert |
 | **An email bounces** | The customer sees it with their order and can correct the address. Support can do that too. Sending it again creates a new email that points to the first |
 | **The email worker crashes** | Its emails become available again after a short time |
 | **50,000 emails wait after a cancellation** | A password reset has a higher priority, so it goes first |
 
-A free ticket type has a price of zero. Its order is confirmed at once, without a payment.
+A discount code can lower an order to zero, for example for the press. That order is confirmed at once, without a payment.
+
+## Personal Data
+Stagedoor has no real customers, but we design it as if the GDPR, the European privacy law, applies.
+
+| Principle | What the model does |
+| :--- | :--- |
+| **Keep it in few places** | A name and an email address are only in User and EmailMessage. Other tables store the user's ID |
+| **Keep as little as possible** | We don't track who opens an email. The reason for a refund comes from a fixed list, so nobody writes down that a customer is ill |
+| **Show it only to who needs it** | An organiser sees its orders, but no email addresses |
+| **Let people see and take their data** | Everything about a user can be found through their ID |
+| **Erase it when asked** | See the last journey below |
+| **Don't keep it for longer than needed** | We clean up guests without orders, old sessions and tokens, and addresses in old emails. The RFCs set how long we keep each one |
 
 ## Five Journeys
 
@@ -237,7 +255,7 @@ Catalog never calls Orders, because Orders already calls Catalog. Calls in both 
 
 **A concert is postponed.** Catalog changes the status, saves an EventChange and asks Inventory to stop its sales. The same job in Orders sends the emails, one per order for each change, also when it crashes halfway. When there is a new date, we keep the earlier one next to it, and sales can open again. The tickets stay valid, and each customer gets an email both times. A new venue works the same way. A refund for someone who can't come on the new date follows later, together with partial refunds.
 
-**A user deletes their account.** We erase the name and the email address, also from the emails we saved, and end every session. The orders stay, because the organiser's sales must still add up. Two things come first: a customer with tickets for an upcoming concert waits until it is over, because we couldn't reach them if it is cancelled. And the last owner of an organiser hands it over.
+**A user deletes their account.** We erase the name and the email address, also from the emails we saved, and end every session. The orders stay, because the organiser's sales must still add up. If the user has tickets for an upcoming concert, we save the request now and erase the data automatically when that concert is over. Until then we need the address, in case the concert is cancelled. The last owner of an organiser hands it over first.
 
 ## The Options
 
@@ -252,14 +270,16 @@ Catalog never calls Orders, because Orders already calls Catalog. Calls in both 
 | **Stock** | A counter per ticket type: simple, and one row for 50,000 tickets | **A row per ticket:** buyers rarely wait for each other, but there is far more data | Buyers of one ticket type change the same row one after another |
 | **Ticket status** | Each ticket has its own: later we can refund one ticket of an order, or mark it as used at the entrance | **Only the reservation has a status:** one fact in one place, but all its tickets are then always valid or cancelled together | Two statuses that must agree, so we change them in one transaction and test it |
 | **Names** | schema.org's: they are defined and documented, and concert pages can describe themselves to search engines and AI apps | **Our own words everywhere:** "ticket type" is clearer than "offer", but we would define every name ourselves, and translate for others | We learn a few names that people don't say, and a table shows which word is which |
+| **Discounts** | A code with a limit, for one concert, and at most one per order: easy to explain and to check | **Free ticket types:** nothing extra to build, but anyone can take them, and a code can be given to a few people | One more table, and buyers with the same code change the same row one after another |
 | **Links between modules** | Only the ID: a module can change or move its tables alone | **Foreign keys everywhere:** the database refuses every wrong ID, but ties the modules together | A bug can save a wrong ID |
 
 **Why IDs only is safe enough:** we never delete a row that another module points to. A concert becomes "cancelled", and a user loses only their personal data. A reservation item also has a foreign key to its stock, so an order for an unknown ticket type fails. If wrong IDs still turn up, we can add the foreign keys later, after cleaning up the wrong ones.
 
 ## What Follows
-- **We design all 27 tables now, but build them in small steps.** The RFC of each feature adds the exact columns and indexes.
+- **We design all 28 tables now, but build them in small steps.** The RFC of each feature adds the exact columns and indexes.
 - **The tech stack decision needs a database with transactions and with unique constraints on only some of the rows.** Not every database has the second.
-- **Added later:** numbered seats and API keys for organisers (Phase 3), access for AI apps (Stage 2), and partial refunds.
-- **Left out on purpose:** scanning tickets at the entrance, giving a ticket to someone else, names on tickets, discount codes, service fees and tax, paying organisers out, newsletters, and a limit on how many holds one person can have. Each adds tables or columns, and none changes what an existing row means.
+- **Added later:** numbered seats and API keys for organisers (Phase 3), access for AI apps (Stage 2), partial refunds, refunding many orders in one action, and gift vouchers with a balance.
+- **Decided on its own later: how an organiser joins.** For now, a new organiser can start at once, and an admin can suspend it. Real marketplaces first check who a seller is, which is called **KYC** (know your customer). We would simulate that check, like we simulate payments, because we keep no real personal data.
+- **Left out on purpose:** scanning tickets at the entrance, giving a ticket to someone else, names on tickets, service fees and tax, paying organisers out, newsletters, and a limit on how many holds one person can have. Each adds tables or columns, and none changes what an existing row means.
 - **Decided on its own:** how a retry or a crash never charges twice or issues a ticket twice (idempotency).
 - **We look at the counter again** if the "sudden rush" lab shows that buyers wait too long for each other.
