@@ -57,6 +57,8 @@ The tables and fields below are examples. Which ones exist is decided in the ADR
 9. **One clock decides.** Whether a hold has expired is decided by the database's clock, because two servers can differ a little.
 10. **Code never asks the computer for the time directly.** It gets a clock, so a test can set it to any moment. The tests also run in a time zone far from ours, such as `Pacific/Auckland`, which shows where we forgot a rule.
 
+**The cost of storing a future concert in UTC:** if a country changes its rules, such as when the EU abolishes summer time, a concert at 20:00 would show 19:00. Then we correct the future concerts there once. Storing the local time would avoid that, but it needs a second field in UTC for sorting, and the two must always agree. We chose the simple way, because such a change is rare.
+
 ### Names
 
 | Kind | Rule | Example |
