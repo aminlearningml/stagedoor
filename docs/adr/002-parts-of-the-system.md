@@ -2,6 +2,8 @@
 
 **Status:** Accepted
 
+**Partly replaced:** ADR-005 adds three modules and a waiting room, and changes the organiser dashboard and the limit to email. Where the two differ, ADR-005 wins.
+
 ## The Question
 [ADR-001](001-first-scope-and-load.md) says what we build first, and for how much load. Now we choose the parts: what each one does, which data it keeps, and how the parts talk to each other. The boundaries must keep rebuilding a part cheap, and must allow scaling out later without paying for it now.
 
