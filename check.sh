@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 
 checks/secrets-test.sh # Does the scanner still catch a key?
 checks/secrets.sh      # Is there a password or key in any commit?
-checks/adrs-test.sh    # Does the ADR check still catch mistakes?
-checks/adrs.sh         # Do the ADRs follow the rules?
+checks/adrs-test.sh    # Does the check for ADRs and RFCs still catch mistakes?
+checks/adrs.sh         # Do the ADRs and RFCs follow the rules?
 checks/apps.sh         # Does the code pass its checks and tests, and does everything start?
 
 echo "All checks passed."
