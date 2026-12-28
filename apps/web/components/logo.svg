@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="An open door with light falling out">
+  <rect width="48" height="48" rx="10" fill="#0b6075"/>
+  <path d="M19 9h16v28H19z" fill="#c4ebf3"/>
+  <path d="M19 37h16l7 6H24z" fill="#c4ebf3" opacity=".45"/>
+  <path d="M19 9L9 13v30l10-6z" fill="#fff"/>
+  <circle cx="16" cy="26" r="1.5" fill="#0b6075"/>
+</svg>

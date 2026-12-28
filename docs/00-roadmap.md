@@ -30,7 +30,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 **Goal:** the smallest marketplace that really runs.
 
 **The base**
-- [ ] **1. Everything starts with one command.** All programs run in containers, almost empty. A page shows whether each part works, and one command runs every test.
+- [x] **1. Everything starts with one command.** All programs run in containers, almost empty. A page shows whether each part works, and one command runs every test.
 - [ ] **2. Try the server on AWS.** The same page runs there. This tests what [ADR-007](adr/007-hosting-and-monitoring.md) left open: the memory, and the private connection to the server. *Needs 1.*
 
 **A customer buys**

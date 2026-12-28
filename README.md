@@ -11,7 +11,7 @@ This repo shows how the system gets built as much as the system itself: the ques
 ## Start It
 You need Docker and Git.
 
-`docker compose up --build` starts the database, the backend, the worker and both simulators. `docker compose ps` shows which of them are healthy, and `docker compose down` stops them.
+`docker compose up --build` starts everything. Then open http://localhost:3000, which shows whether each part works. `docker compose down` stops it all.
 
 ## Check It
 
