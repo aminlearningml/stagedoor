@@ -7,7 +7,7 @@ A purchase crosses a network and three steps, and each of them can fail halfway.
 
 An operation is **idempotent** when doing it twice has the same effect as doing it once.
 
-This builds on two decisions. ADR-002 (the parts of the system) splits a purchase into three steps: hold, pay, confirm. ADR-003 (the data model) defines the tables, statuses and constraints that we rely on here.
+This builds on two decisions. [ADR-002](002-parts-of-the-system.md) splits a purchase into three steps: hold, pay, confirm. ADR-003 (the data model) defines the tables, statuses and constraints that we rely on here.
 
 ## The Decision
 We start with the common approach, and change it only if a problem asks for it.
@@ -34,11 +34,9 @@ We start with the common approach, and change it only if a problem asks for it.
 **The transaction** has a fixed order:
 1. Insert the order with its key. A retry stops here, and gets the existing order.
 2. Insert the hold.
-3. Reduce the stock last, one ticket type after the other, sorted by their ID. If there aren't enough tickets, everything is rolled back.
+3. Lower the stock last, for each ticket type in a fixed order. ADR-003 explains why this order matters.
 
-Checking the stock first would tell a retry "sold out" when it already holds the last tickets. Without the sorting, two orders with the same ticket types can wait for each other forever, which is called a **deadlock**.
-
-After "sold out", nothing is stored, the key included. So the customer can try again.
+If there aren't enough tickets, everything is rolled back, including the key. So the customer can try again.
 
 ```
 Browser  -- key K, 2 tickets -->  Backend creates order 17 and its hold
@@ -68,9 +66,11 @@ A background job looks for payment attempts that have been open for too long, an
 | :--- | :--- |
 | **Paid** | Runs step 3, which issues the tickets or starts a refund |
 | **Declined** | Closes the attempt, so the customer can try again |
-| **Never received** | Cancels the ID at the simulator, so that a late request can't charge, and closes the attempt |
+| **Never received** | Cancels the ID at the simulator, so that a late request can't charge, and closes the attempt. If the payment got in just before that, the job uses its result |
 
-It also repeats refunds that are still open, with the same ID. The job can run twice without harm, because everything it does is idempotent.
+If the backend crashes before a payment attempt is saved, nothing was charged. The hold expires, and its tickets are released.
+
+The job also repeats refunds that are still open, with the same ID. The job can run twice without harm, because everything it does is idempotent.
 
 ```
 Backend    saves attempt P1 as "open"
