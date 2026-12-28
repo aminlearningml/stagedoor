@@ -1,6 +1,6 @@
 # ADR-006: The Tech Stack
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 The earlier decisions say what the system must do. Which languages, products and libraries do we build it with?
