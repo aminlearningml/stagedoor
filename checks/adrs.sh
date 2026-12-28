@@ -86,8 +86,9 @@ check_links() {
   done
 
   # tsort puts things in order, and complains when a circle makes that impossible.
+  # The "(" before docs/adr is needed: without it, the older shell on a Mac can't read this part.
   circle=$(adr_links | while read -r link page; do
-    case $page in docs/adr/*) echo "${page##*/} ${link##*/}" ;; esac
+    case $page in (docs/adr/*) echo "${page##*/} ${link##*/}" ;; esac
   done | tsort 2>&1 > /dev/null || true)
   if [ -n "$circle" ]; then echo "W14: links between ADRs go in a circle: $circle"; fi
 }
