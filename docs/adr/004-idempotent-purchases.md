@@ -64,6 +64,8 @@ If the reservation has another status, that status tells us what to do:
 - **`ReservationReleased`:** the payment came too late. We mark it as `PaymentComplete` and refund it in full. The refund has its own ID as its key, so it also happens once.
 - **`ReservationCancelled`:** the tickets were issued, and then the concert was cancelled. That has its own refund, so we do nothing here.
 
+**No payment is missed when a concert is cancelled.** `ReservationCancelled` can only follow `ReservationConfirmed`, and that is saved in the same transaction as `PaymentComplete`. So the cancellation finds that payment and refunds it. If the payment was still `PaymentOpen`, the cancellation released the hold instead. When we learn later that the customer was charged, we find `ReservationReleased`, and refund.
+
 **The status decides, not the clock.** Tickets stay reserved until the status is `ReservationReleased`, so a payment that succeeds just after the expiry time can still get them. The expiry time only tells the background job which holds to release.
 
 ## After a Crash
