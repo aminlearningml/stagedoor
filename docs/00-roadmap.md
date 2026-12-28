@@ -19,6 +19,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 - [x] **ADR: [What do we build first, and for how many people?](adr/001-first-scope-and-load.md)** What customers and organisers can do, what we leave out, and how much load it must handle on a normal day and in a rush
 - [x] **ADR: [Which parts does it have?](adr/002-parts-of-the-system.md)** What each part does, which data it keeps, and how the parts talk to each other
 - [x] **ADR: [Which data do we keep?](adr/003-data-model.md)** The tables, how they relate, and which rules the database guards
+- [x] **ADR: [How does a retry never charge or issue twice?](adr/004-idempotent-purchases.md)** What happens after a double click, a lost response, or a crash halfway through a purchase
 - [ ] **ADR: Which tech stack?** Options compared against the two decisions above
 - [ ] **ADR: Where does it run, and how do we watch it?** Hosting, monitoring and a cost limit
 
