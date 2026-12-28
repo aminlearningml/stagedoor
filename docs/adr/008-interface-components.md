@@ -1,6 +1,6 @@
 # ADR-008: The Interface Components
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 [ADR-006](006-tech-stack.md) chose Next.js for the web app. A button is easy to make. A dialog, a menu or a date field is not: it must work with a keyboard, a finger and a screen reader. Where do we get those, and how do we give them our own look?
