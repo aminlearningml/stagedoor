@@ -1,0 +1,112 @@
+# `docker compose up --build` starts the whole marketplace on your computer (rule T1).
+# The names here are for that copy only. Production gets its own settings in step 2.
+
+# Asks a program on /health. Each program knows itself best whether it works.
+x-health: &health
+  interval: 2s
+  timeout: 3s
+  retries: 30
+
+x-database-url: &database-url postgres://postgres@database/postgres
+
+# A certificate for a machine behind its own proxy. Without one, it is the empty file
+# no-extra-ca.crt: Docker asks for permission to read a file outside the repo.
+x-build: &build
+  context: .
+  secrets: [ca]
+
+services:
+  database:
+    image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    environment:
+      # No password: only the programs in this file can reach it, as no port is published.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes: [database-data:/var/lib/postgresql]
+    healthcheck:
+      <<: *health
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+
+  backend:
+    build: { <<: *build, target: backend }
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    init: true
+    environment:
+      DATABASE_URL: *database-url
+      WORKER_URL: http://worker:4001
+      PAYMENT_SIMULATOR_URL: http://payment-simulator:4002
+      EMAIL_SIMULATOR_URL: http://email-simulator:4003
+    depends_on:
+      database: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+
+  # The same image as the backend, started with another command.
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    pull_policy: never
+    command: [node, apps/backend/src/worker.ts]
+    init: true
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      database: { condition: service_healthy }
+      backend: { condition: service_started }
+    healthcheck:
+      <<: *health
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4001/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+
+  payment-simulator:
+    build: { <<: *build, target: payment-simulator }
+    init: true
+    healthcheck:
+      <<: *health
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4002/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+
+  email-simulator:
+    build: { <<: *build, target: email-simulator }
+    init: true
+    healthcheck:
+      <<: *health
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4003/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+
+  # Runs the checks. Only checks/apps.sh starts it.
+  test:
+    profiles: [check]
+    build: { <<: *build, target: test }
+    command: [npm, run, check]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      database: { condition: service_healthy }
+
+volumes:
+  database-data:
+
+secrets:
+  ca:
+    file: ${BUILD_CA_FILE:-./no-extra-ca.crt}

@@ -1,0 +1,10 @@
+{
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-unsafe-type-assertion": "off",
+    "import/no-named-as-default-member": "off"
+  },
+  "ignorePatterns": ["**/generated/**"]
+}

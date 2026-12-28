@@ -1,0 +1,31 @@
+# The contract of the API (ADR-006). The rules are in docs/conventions.md, section 4.
+
+enum CacheControlScope {
+  PUBLIC
+  PRIVATE
+}
+
+"Every type says whether it may be cached, and whether it is public or private."
+directive @cacheControl(
+  maxAge: Int
+  scope: CacheControlScope!
+  inheritMaxAge: Boolean
+) on FIELD_DEFINITION | OBJECT | INTERFACE | UNION
+
+"A part of the system that the backend needs."
+enum SystemPartName {
+  database
+  worker
+  paymentSimulator
+  emailSimulator
+}
+
+type SystemPart @cacheControl(maxAge: 0, scope: PUBLIC) {
+  name: SystemPartName!
+  works: Boolean!
+}
+
+type Query {
+  "Asks each part now. An answer at all means that the backend itself works."
+  systemParts: [SystemPart!]!
+}

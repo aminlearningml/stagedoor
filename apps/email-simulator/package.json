@@ -1,0 +1,12 @@
+{
+  "name": "@stagedoor/email-simulator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:types": "tsc -p tsconfig.json",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "express": "5.3.0"
+  }
+}

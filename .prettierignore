@@ -1,0 +1,6 @@
+# Pages are written by hand, and keep their own layout.
+*.md
+package-lock.json
+.claude/
+.github/
+**/generated/
