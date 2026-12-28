@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks the rules for ADRs: W12, W13, W14 and W16 in docs/glossary.md.
+# Checks the rules for ADRs and RFCs: W12 to W16 in docs/glossary.md.
 # It checks this repo, or the folder you name: checks/adrs.sh /some/other/repo
 #
 # It expects every ADR to start like this:
@@ -10,6 +10,9 @@
 #
 # A replaced ADR says "Superseded by ADR-004", without a link. The new ADR can then link to
 # the old one, and the links still don't go in a circle.
+#
+# An RFC starts the same way, with RFC-001 and Draft, Approved, Implemented or
+# "Stopped: the reason". It relies on every ADR that it links to.
 set -eu
 export LC_ALL=C # Makes a-z mean the same letters on every machine.
 cd "${1:-$(dirname "$0")/..}"
@@ -17,19 +20,19 @@ cd "${1:-$(dirname "$0")/..}"
 # Each check below prints one line for every problem it finds, and nothing when all is well.
 
 # W12: the file name has a unique three-digit number, and the title has the same one.
-check_names() {
-  for file in docs/adr/*; do
-    [ -e "$file" ] || continue # There are no ADRs yet.
+check_names() { # ADR or RFC, its folder
+  for file in "$2"/*; do
+    [ -e "$file" ] || continue # There are none yet.
     if ! echo "${file##*/}" | grep -Eq '^[0-9]{3}-[a-z0-9-]+\.md$'; then
       echo "W12: $file needs a name like 001-short-name.md"
       continue
     fi
     number=$(number_of "$file")
-    if ! head -n 1 "$file" | grep -q "^# ADR-$number: ."; then
-      echo "W12: the first line of $file must be \"# ADR-$number: \" and a title"
+    if ! head -n 1 "$file" | grep -q "^# $1-$number: ."; then
+      echo "W12: the first line of $file must be \"# $1-$number: \" and a title"
     fi
-    set -- "docs/adr/$number-"*
-    if [ $# -gt 1 ]; then echo "W12: $file shares its number with another ADR"; fi
+    same_number=$(find "$2" -name "$number-*" | wc -l)
+    if [ "$same_number" -gt 1 ]; then echo "W12: $file shares its number with another $1"; fi
   done
 }
 
@@ -73,6 +76,43 @@ check_replacement() { # file, its number, the number of its replacement
       *) echo "W13: $1 is superseded by ADR-$3, which isn't Accepted" ;;
     esac
   fi
+}
+
+# W13 for RFCs: the status is one we know, and it only moved forward since this branch left main.
+check_rfc_statuses() {
+  for file in docs/rfcs/[0-9]*.md; do
+    [ -e "$file" ] || continue
+    new=$(status < "$file")
+    case $new in
+      Draft | Approved | Implemented | "Stopped: "?*) ;;
+      *)
+        echo "W13: $file needs one line \"**Status:** \" with Draft, Approved, Implemented or \"Stopped: the reason\""
+        continue
+        ;;
+    esac
+
+    old_file=$(git ls-tree --name-only "$base" docs/rfcs/ | grep "^docs/rfcs/$(number_of "$file")-" || true)
+    [ -n "$old_file" ] || continue # This RFC is new.
+    old=$(git show "$base:$old_file" | status)
+    case "${old%%:*} to ${new%%:*}" in
+      "Draft to Draft" | "Draft to Approved" | "Draft to Stopped") ;;
+      "Approved to Approved" | "Approved to Implemented" | "Approved to Stopped") ;;
+      "Implemented to Implemented" | "Stopped to Stopped") ;;
+      *) echo "W13: $file can't go from ${old%%:*} to ${new%%:*}" ;;
+    esac
+  done
+}
+
+# W15: an Approved RFC relies only on Accepted ADRs.
+check_rfc_adrs() {
+  adr_links | sort -u | while read -r link page; do
+    case $page in (docs/rfcs/*) ;; (*) continue ;; esac
+    [ "$(status < "$page")" = Approved ] || continue
+    [ -e "docs/rfcs/$link" ] || continue # W14 already reports it.
+    if [ "$(status < "docs/rfcs/$link")" != Accepted ]; then
+      echo "W15: $page is Approved, but $link isn't Accepted"
+    fi
+  done
 }
 
 # W14: every ADR that a page links to exists, and links between ADRs never go in a circle.
@@ -142,9 +182,17 @@ if ! base=$(git merge-base origin/main HEAD); then
   exit 2
 fi
 
-problems=$(check_names; check_statuses; check_links; check_roadmap)
+problems=$(
+  check_names ADR docs/adr
+  check_names RFC docs/rfcs
+  check_statuses
+  check_rfc_statuses
+  check_rfc_adrs
+  check_links
+  check_roadmap
+)
 if [ -n "$problems" ]; then
   echo "$problems"
   exit 1
 fi
-echo "The ADRs follow the rules."
+echo "The ADRs and RFCs follow the rules."
