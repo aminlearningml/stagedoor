@@ -7,7 +7,7 @@ A purchase crosses a network and three steps, and each of them can fail halfway.
 
 An operation is **idempotent** when doing it twice has the same effect as doing it once.
 
-This builds on two decisions. [ADR-002](002-parts-of-the-system.md) splits a purchase into three steps: hold, pay, confirm. ADR-003 (the data model) defines the tables, statuses and constraints that we rely on here. Words in `code style` are its names. A **hold** is a reservation with the status `hold`.
+This builds on two decisions. [ADR-002](002-parts-of-the-system.md) splits a purchase into three steps: hold, pay, confirm. [ADR-003](003-data-model.md) (the data model) defines the tables, statuses and constraints that we rely on here. Words in `code style` are its names. A **hold** is a reservation with the status `hold`.
 
 ## The Decision
 We start with the common approach, and change it only if a problem asks for it.
