@@ -1,6 +1,6 @@
 # ADR-004: How a Retry Never Charges or Issues Twice
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 A purchase crosses a network and three steps, and each of them can fail halfway. The customer clicks twice, a response gets lost, or the backend crashes. Then something tries again. How do we make sure that a second try never holds, charges or issues twice?
