@@ -146,7 +146,7 @@ A rule in the database holds even when our code has a bug or two requests arrive
 | The database guards | How |
 | :--- | :--- |
 | We never sell more tickets than there are | Available stays between 0 and the total |
-| An order is placed once, and has one reservation | The idempotency key is unique per user, and the reservation's order ID is unique |
+| An order is placed once, and has one reservation | The idempotency key is unique per customer, and the reservation's order ID is unique |
 | A reservation gets its tickets once | A ticket's position is unique within its reservation item |
 | An order has at most one payment that is open or complete | A unique constraint on only those rows |
 | A payment is refunded at most once | The refund's payment ID is unique |
@@ -170,7 +170,7 @@ A rule in the database holds even when our code has a bug or two requests arrive
 **A concert is cancelled.**
 1. Catalog marks the concert as cancelled and asks Inventory to stop its sales.
 2. A background job in Orders notices this. It asks Inventory to release the open holds and cancel the confirmed reservations.
-3. The job refunds each payment once and saves an email for each customer.
+3. The job refunds every completed payment once and saves an email for each customer. It repeats until nothing is left, so a payment that was still under way is refunded too.
 
 Catalog never calls Orders, because Orders already calls Catalog. Calls in both directions would tie the two together.
 
