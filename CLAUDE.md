@@ -9,7 +9,7 @@ Read only what your task needs.
 | :--- | :--- |
 | Our words, rules (W, T, S) and which page wins | [`docs/glossary.md`](docs/glossary.md) |
 | How to name, store and write things | [`docs/conventions.md`](docs/conventions.md) |
-| How it looks and sounds, and the rules for components | `docs/design/design-guide.md`, once it is there |
+| How it looks and sounds, and the rules for components | [`docs/design/design-guide.md`](docs/design/design-guide.md) |
 | What we do now | [`docs/00-roadmap.md`](docs/00-roadmap.md) |
 | Why something is the way it is | The ADR about it, in [`docs/adr/`](docs/adr/) |
 
