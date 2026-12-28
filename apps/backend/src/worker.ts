@@ -10,9 +10,10 @@ app.disable("x-powered-by");
 app.get("/health", (_request, response) => {
   response.sendStatus(jobs.works() ? 200 : 503);
 });
-const server = app.listen(4001, () =>
-  log("info", "worker is ready", { port: 4001 }),
-);
+const server = app.listen(4001, (error) => {
+  if (error) throw error;
+  log("info", "worker is ready", { port: 4001 });
+});
 
 process.once("SIGTERM", () => {
   server.close();

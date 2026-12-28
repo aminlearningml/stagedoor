@@ -63,6 +63,27 @@ describe("the backend", () => {
     expect(await response.json()).toHaveProperty("data.systemParts");
   });
 
+  it("answers broken JSON with a code, and logs nothing of what was sent", async () => {
+    vi.mocked(console.log).mockClear();
+    const response = await fetch(running.url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: '{"id":"parts","variables":{"email":"ana@example.com"',
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      errors: [
+        {
+          message: "The request is not valid",
+          extensions: { code: "invalidInput" },
+        },
+      ],
+    });
+    expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain(
+      "ana@",
+    );
+  });
+
   it.each([
     ["a query text", "?query=%7BsystemParts%7Bname%7D%7D"],
     ["an unknown ID", "?id=other"],

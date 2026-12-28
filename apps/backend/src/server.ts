@@ -4,7 +4,7 @@ import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/dis
 import { expressMiddleware } from "@as-integrations/express5";
 import express from "express";
 import { readFileSync } from "node:fs";
-import { formatError } from "./errors.ts";
+import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
@@ -45,5 +45,6 @@ export async function createServer(options: {
     onlyKnownQueries(options.knownQueries),
     expressMiddleware(apollo),
   );
+  app.use(requestError);
   return app;
 }

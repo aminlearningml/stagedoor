@@ -21,9 +21,10 @@ const app = await createServer({
   // Without the list, the backend refuses every query.
   knownQueries: queriesFile ? readKnownQueries(queriesFile) : {},
 });
-const server = app.listen(4000, () =>
-  log("info", "backend is listening", { port: 4000 }),
-);
+const server = app.listen(4000, (error) => {
+  if (error) throw error;
+  log("info", "backend is listening", { port: 4000 });
+});
 
 process.once("SIGTERM", () => {
   server.close(() => void database.close());
