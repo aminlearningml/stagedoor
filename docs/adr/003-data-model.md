@@ -172,6 +172,8 @@ A rule in the database holds even when our code has a bug or two requests arrive
 2. A background job in Orders notices this. It asks Inventory to release the open holds and cancel the confirmed reservations.
 3. The job refunds every completed payment once and saves an email for each customer. It repeats until nothing is left, so a payment that was still under way is refunded too.
 
+The order of these steps matters. If the job looked for payments before it released the holds, an order confirmed in between could be missed.
+
 Catalog never calls Orders, because Orders already calls Catalog. Calls in both directions would tie the two together.
 
 **A concert is postponed.** Catalog changes the status and asks Inventory to stop its sales. When there is a new date, we keep the earlier one next to it, and sales can open again. The tickets stay valid, and each customer gets an email both times. A refund for someone who can't come on the new date follows later, together with partial refunds.
