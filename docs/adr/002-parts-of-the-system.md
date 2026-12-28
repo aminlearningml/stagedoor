@@ -91,7 +91,9 @@ At 1 KB per row, including indexes, that is about **16 GB per year**. It fits on
 
 | Step | Calculation | Result |
 | :--- | :--- | :--- |
-| Updates needed in a rush | 28 orders per second × 2 (one to hold, one to confirm) | about 56 per second |
+| Updates for completed orders in a rush | 28 orders per second × 1 (to hold; confirming doesn't change the stock) | about 28 per second |
+| Updates for abandoned holds | 28 × 2 abandoned holds per order × 2 (one to hold, one to release) | about 112 per second |
+| **Updates needed** | 28 + 112 | **about 140 per second** |
 | Limit of one stock row | 1 second ÷ 5 ms that each update locks the row | about 200 per second |
 
 On paper, even a rush on one concert fits. The "sudden rush" lab measures whether that is true.
