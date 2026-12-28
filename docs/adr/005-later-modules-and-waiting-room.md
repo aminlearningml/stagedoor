@@ -1,6 +1,6 @@
 # ADR-005: Later Modules and a Waiting Room
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## The Question
 [ADR-002](002-parts-of-the-system.md) split the backend into five modules. While we designed the data, we found work that has no home yet: images, paying organisers, and questions from customers. We also asked what happens in a rush, when far more people arrive than we can serve. Which parts do we add, and when do we build them?
