@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startJobs } from "../src/jobs.ts";
-import { expireLateOrders } from "../src/modules/orders/index.ts";
 import { openBoxOffice } from "./box-office.ts";
 
 let office: Awaited<ReturnType<typeof openBoxOffice>>;
@@ -283,7 +282,7 @@ describe("a retry", () => {
       if (orderStatus === "cancelled") await office.cancel(guest, order!.id);
       else {
         await office.timeIsUp(concert);
-        await expireLateOrders(office.db);
+        await office.runJob();
       }
       const again = await office.place(guest, concert, [2], key);
       expect(again.order).toMatchObject({ id: order!.id, orderStatus });
@@ -378,7 +377,7 @@ describe("letting go", () => {
     await office.timeIsUp(concert);
     const { order: cancelled } = await office.cancel(guest, order!.id);
     expect(cancelled?.orderStatus).toBe("cancelled");
-    await expireLateOrders(office.db);
+    await office.runJob();
     const after = await office.ask("order", guest, { id: order!.id });
     expect(after.order?.orderStatus).toBe("cancelled");
     expect(await concert.left()).toEqual({ types: [5], pools: [5] });
@@ -419,13 +418,13 @@ describe("the job that releases late holds", () => {
       );
     // A counter that is already full can't take the tickets back.
     await setLeft(5);
-    await expireLateOrders(office.db);
+    await office.runJob();
     expect((await fine.left()).types).toEqual([5]);
     const late = await office.ask("order", guest, { id: stuck.order!.id });
     expect(late.order?.orderStatus).toBe("paymentDue");
     // Once it is repaired, the next run does the rest.
     await setLeft(3);
-    await expireLateOrders(office.db);
+    await office.runJob();
     expect(await broken.left()).toEqual({ types: [5], pools: [5] });
   });
 
@@ -443,10 +442,10 @@ describe("the job that releases late holds", () => {
           office.place(guest, index % 2 ? concert : reversed, [1, 1]),
         ),
       ),
-      expireLateOrders(office.db),
-      expireLateOrders(office.db),
+      office.runJob(),
+      office.runJob(),
     ]);
-    await expireLateOrders(office.db);
+    await office.runJob();
     const codes = answers.map((answer) => answer.code);
     const held = codes.filter((code) => code === undefined).length;
     expect(codes.filter((code) => code === "soldOut")).toHaveLength(30 - held);
@@ -458,7 +457,7 @@ describe("the job that releases late holds", () => {
     const concert = await office.concert([5]);
     const guest = await office.guest();
     const { order } = await office.place(guest, concert, [2]);
-    await expireLateOrders(office.db);
+    await office.runJob();
     expect((await concert.left()).types).toEqual([3]);
 
     await office.timeIsUp(concert);
@@ -467,7 +466,7 @@ describe("the job that releases late holds", () => {
       orderStatus: "paymentDue",
       isLate: true,
     });
-    await expireLateOrders(office.db);
+    await office.runJob();
     const expired = await office.ask("order", guest, { id: order!.id });
     expect(expired.order?.orderStatus).toBe("expired");
     expect((await concert.left()).types).toEqual([5]);
@@ -485,11 +484,11 @@ describe("the job that releases late holds", () => {
     expect((await concert.left()).pools).toEqual([10]);
     await office.timeIsUp(concert);
     await Promise.all([
-      expireLateOrders(office.db),
-      expireLateOrders(office.db),
+      office.runJob(),
+      office.runJob(),
       ...orders.map(({ guest, id }) => office.cancel(guest, id)),
     ]);
-    await expireLateOrders(office.db);
+    await office.runJob();
     expect(await concert.left()).toEqual({ types: [20, 20], pools: [30] });
     expect(await concert.mismatches()).toEqual([]);
   });
@@ -498,8 +497,13 @@ describe("the job that releases late holds", () => {
     const concert = await office.concert([5]);
     await office.place(await office.guest(), concert, [2]);
     await office.timeIsUp(concert);
+    // A job that the previous version had, and this one doesn't.
+    const old = await startJobs(office.url, {
+      everyMinute: { releaseLateHolds: async () => {} },
+    });
+    await old.stop();
     const jobs = await startJobs(office.url, {
-      everyMinute: { releaseLateHolds: () => expireLateOrders(office.db) },
+      everyMinute: { finishOrders: office.runJob },
     });
     try {
       await vi.waitFor(
@@ -507,9 +511,9 @@ describe("the job that releases late holds", () => {
         { timeout: 10_000, interval: 200 },
       );
       const { rows } = await office.sql.query(
-        `select cron from pgboss.schedule where name = 'releaseLateHolds'`,
+        `select name, cron from pgboss.schedule`,
       );
-      expect(rows).toEqual([{ cron: "* * * * *" }]);
+      expect(rows).toEqual([{ name: "finishOrders", cron: "* * * * *" }]);
     } finally {
       await jobs.stop();
     }
@@ -623,7 +627,7 @@ describe("whose order it is", () => {
     await office.cancel(guest, order!.id);
     await office.place(guest, other, [1]);
     await office.timeIsUp(other);
-    await expireLateOrders(office.db);
+    await office.runJob();
     // And when the database fails halfway.
     await office.sql.query(
       `alter table "Reservation" add constraint broken check (false) not valid`,

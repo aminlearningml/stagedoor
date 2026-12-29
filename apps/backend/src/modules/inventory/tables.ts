@@ -6,6 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -108,5 +109,33 @@ export const reservationItem = pgTable(
   (table) => [
     index("ReservationItem_reservationId").on(table.reservationId),
     check("ReservationItem_quantity", sql`${table.quantity} between 1 and 10`),
+  ],
+);
+
+/** Lets one person in. It exists only after the payment. */
+export const ticket = pgTable(
+  "Ticket",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    reservationItemId: uuid("reservationItemId")
+      .notNull()
+      .references(() => reservationItem.id),
+    /** The first, second and so on of its type in this order. */
+    position: integer("position").notNull(),
+    ticketStatus: text("ticketStatus", { enum: ["valid", "cancelled"] })
+      .notNull()
+      .default("valid"),
+  },
+  (table) => [
+    unique("Ticket_reservationItemId_position").on(
+      table.reservationItemId,
+      table.position,
+    ),
+    check("Ticket_position", sql`${table.position} between 1 and 10`),
+    check(
+      "Ticket_ticketStatus",
+      sql`${table.ticketStatus} in ('valid', 'cancelled')`,
+    ),
   ],
 );

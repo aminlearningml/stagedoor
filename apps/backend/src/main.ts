@@ -3,6 +3,7 @@ import { connectDatabase } from "./database.ts";
 import { answersHealth } from "./health.ts";
 import { readKnownQueries } from "./known-queries.ts";
 import { log } from "./log.ts";
+import { connectPaymentSimulator } from "./payment-simulator.ts";
 import { createServer } from "./server.ts";
 
 const database = connectDatabase(required("DATABASE_URL"));
@@ -14,6 +15,7 @@ const queriesFile = process.env["KNOWN_QUERIES_FILE"];
 const app = await createServer({
   appKey: required("WEB_APP_KEY"),
   db: database.db,
+  payments: connectPaymentSimulator(paymentUrl),
   checks: {
     database: () => database.ping(),
     worker: () => answersHealth(workerUrl),

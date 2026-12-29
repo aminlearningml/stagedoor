@@ -96,6 +96,7 @@ services:
     init: true
     environment:
       DATABASE_URL: *database-url
+      PAYMENT_SIMULATOR_URL: http://payment-simulator:4002
     depends_on:
       database: { condition: service_healthy }
       backend: { condition: service_started }

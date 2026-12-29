@@ -4,7 +4,11 @@ import { refusal } from "../../errors.ts";
 import { writeId } from "../../ids.ts";
 import { errorText, log } from "../../log.ts";
 import { findLateHolds, releaseHold } from "../inventory/index.ts";
+import { hasOpenPayment } from "./pay-order.ts";
 import { order } from "./tables.ts";
+
+/** How long a late hold waits for the answer about an open payment. */
+const extraMinutes = 5;
 
 /** Lets go of a hold: its tickets are back on sale at once. */
 export async function cancelOrder(
@@ -20,6 +24,11 @@ export async function cancelOrder(
       .where(and(eq(order.id, id), eq(order.customerId, customerId)))
       .for("update");
     if (!found) throw refusal("notFound", "We can't find this order");
+    if (
+      found.orderStatus === "paymentDue" &&
+      (await hasOpenPayment(transaction, id))
+    )
+      throw refusal("paymentOpen", "We're still checking your payment");
     if (
       found.orderStatus !== "paymentDue" ||
       !(await releaseHold(transaction, id))
@@ -61,10 +70,12 @@ const expire = (db: Db, id: string): Promise<boolean> =>
       .where(eq(order.id, id))
       // Someone is changing it right now. If it is still late, the next run finds it.
       .for("update", { skipLocked: true });
-    if (
-      found?.orderStatus !== "paymentDue" ||
-      !(await releaseHold(transaction, id, { onlyIfLate: true }))
-    )
+    if (found?.orderStatus !== "paymentDue") return false;
+    // Otherwise a slow answer could cost someone their tickets (RFC-002).
+    const ifLateForMinutes = (await hasOpenPayment(transaction, id))
+      ? extraMinutes
+      : 0;
+    if (!(await releaseHold(transaction, id, { ifLateForMinutes })))
       return false;
     await close(transaction, id, "expired");
     return true;

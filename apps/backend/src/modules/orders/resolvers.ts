@@ -6,10 +6,12 @@ import type {
   Order,
   QueryResolvers,
 } from "../../generated/graphql.ts";
+import type { PaymentProvider } from "../../payment-simulator.ts";
 import { readId, writeId } from "../../ids.ts";
 import { findSessionUser } from "../identity/index.ts";
 import { cancelOrder } from "./close-order.ts";
 import { placeOrder } from "./place-order.ts";
+import { payOrder } from "./pay-order.ts";
 import { findOrders, hasId, isOlderThan, isUnpaidFor } from "./queries.ts";
 
 const mostAtOnce = 50;
@@ -74,7 +76,8 @@ export function orderQueries(
 
 export function orderChanges(
   db: Db,
-): Pick<MutationResolvers, "placeOrder" | "cancelOrder"> {
+  provider: PaymentProvider,
+): Pick<MutationResolvers, "placeOrder" | "cancelOrder" | "payOrder"> {
   const read = async (customerId: string, id: string): Promise<Order> => {
     const [found] = await findOrders(db, customerId, {
       where: hasId(id),
@@ -94,6 +97,14 @@ export function orderChanges(
       if (!id) throw refusal("notFound", "We can't find this order");
       await cancelOrder(db, customerId, id);
       return read(customerId, id);
+    },
+
+    async payOrder(_parent, { input }, caller) {
+      const customerId = await customerOf(db, caller);
+      const orderId = readId("Order", input.orderId);
+      if (!orderId) throw refusal("notFound", "We can't find this order");
+      await payOrder(db, provider, customerId, { ...input, orderId });
+      return read(customerId, orderId);
     },
   };
 }

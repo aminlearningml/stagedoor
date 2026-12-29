@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -60,6 +61,84 @@ export const order = pgTable(
     check(
       "Order_dateClosed",
       sql`(${table.orderStatus} in ('expired', 'cancelled')) = (${table.dateClosed} is not null)`,
+    ),
+  ],
+);
+
+/** One attempt to pay for an order, in its currency. Its ID is the key at the provider (ADR-004). */
+export const payment = pgTable(
+  "Payment",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    orderId: uuid("orderId")
+      .notNull()
+      .references(() => order.id),
+    amountInCents: integer("amountInCents").notNull(),
+    /** Open means that we don't know yet, not that it failed. */
+    paymentStatus: text("paymentStatus", {
+      enum: ["open", "complete", "declined", "cancelled"],
+    })
+      .notNull()
+      .default("open"),
+    dateEnded: moment("dateEnded"),
+  },
+  (table) => [
+    index("Payment_orderId").on(table.orderId),
+    // Nobody pays twice for one order.
+    uniqueIndex("Payment_openOrComplete")
+      .on(table.orderId)
+      .where(sql`${table.paymentStatus} in ('open', 'complete')`),
+    // Only for the job that looks for open payments.
+    index("Payment_open")
+      .on(table.dateCreated)
+      .where(sql`${table.paymentStatus} = 'open'`),
+    // So that a refund can point at the amount too.
+    unique("Payment_id_amountInCents").on(table.id, table.amountInCents),
+    check(
+      "Payment_paymentStatus",
+      sql`${table.paymentStatus} in ('open', 'complete', 'declined', 'cancelled')`,
+    ),
+    check("Payment_amountInCents", sql`${table.amountInCents} > 0`),
+    check(
+      "Payment_dateEnded",
+      sql`(${table.paymentStatus} = 'open') = (${table.dateEnded} is null)`,
+    ),
+  ],
+);
+
+/** Money that goes back. Always the full amount of a payment, and once. */
+export const refund = pgTable(
+  "Refund",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    paymentId: uuid("paymentId").notNull().unique("Refund_paymentId"),
+    amountInCents: integer("amountInCents").notNull(),
+    refundStatus: text("refundStatus", { enum: ["open", "complete", "failed"] })
+      .notNull()
+      .default("open"),
+    /** Part of the key at the provider, which keeps its answer to an old key. */
+    attemptNumber: integer("attemptNumber").notNull().default(1),
+    dateCompleted: moment("dateCompleted"),
+  },
+  (table) => [
+    // Never more, or less, than was paid.
+    foreignKey({
+      name: "Refund_payment",
+      columns: [table.paymentId, table.amountInCents],
+      foreignColumns: [payment.id, payment.amountInCents],
+    }),
+    index("Refund_unfinished")
+      .on(table.id)
+      .where(sql`${table.refundStatus} <> 'complete'`),
+    check(
+      "Refund_refundStatus",
+      sql`${table.refundStatus} in ('open', 'complete', 'failed')`,
+    ),
+    check(
+      "Refund_dateCompleted",
+      sql`(${table.refundStatus} = 'complete') = (${table.dateCompleted} is not null)`,
     ),
   ],
 );

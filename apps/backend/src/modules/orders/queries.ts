@@ -3,8 +3,8 @@ import type { Db } from "../../database.ts";
 import type { Order } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
 import { findMusicEvents, price } from "../catalog/index.ts";
-import { findHoldEnds } from "../inventory/index.ts";
-import { order, orderItem } from "./tables.ts";
+import { findHoldEnds, findTickets } from "../inventory/index.ts";
+import { order, orderItem, payment, refund } from "./tables.ts";
 
 export const hasId = (id: string) => eq(order.id, id);
 
@@ -26,22 +26,39 @@ export async function findOrders(
   customerId: string,
   options: { where?: SQL | undefined; limit: number },
 ): Promise<Order[]> {
-  const rows = await db
-    .select()
-    .from(order)
-    .where(and(eq(order.customerId, customerId), options.where))
-    .orderBy(desc(order.id))
-    .limit(options.limit);
+  // All of it at one moment. Otherwise an order that is being paid right now could come back
+  // unpaid, but with its tickets.
+  const { rows, items, holdEnds, tickets, payments } = await db.transaction(
+    async (transaction) => {
+      const found = await transaction
+        .select()
+        .from(order)
+        .where(and(eq(order.customerId, customerId), options.where))
+        .orderBy(desc(order.id))
+        .limit(options.limit);
+      const ids = found.map((row) => row.id);
+      return {
+        rows: found,
+        items: await transaction
+          .select()
+          .from(orderItem)
+          .where(inArray(orderItem.orderId, ids))
+          .orderBy(asc(orderItem.id)),
+        holdEnds: await findHoldEnds(transaction, ids),
+        tickets: await findTickets(transaction, ids),
+        payments: await transaction
+          .select()
+          .from(payment)
+          .leftJoin(refund, eq(refund.paymentId, payment.id))
+          .where(inArray(payment.orderId, ids))
+          .orderBy(desc(payment.id)),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
   if (rows.length === 0) return [];
-  const ids = rows.map((row) => row.id);
-  const [items, holdEnds, musicEvents] = await Promise.all([
-    db
-      .select()
-      .from(orderItem)
-      .where(inArray(orderItem.orderId, ids))
-      .orderBy(asc(orderItem.id)),
-    findHoldEnds(db, ids),
-    findMusicEvents(db, [...new Set(rows.map((row) => row.musicEventId))]),
+  const musicEvents = await findMusicEvents(db, [
+    ...new Set(rows.map((row) => row.musicEventId)),
   ]);
   return rows.map((row) => {
     const musicEvent = musicEvents.find((one) => one.id === row.musicEventId);
@@ -51,6 +68,7 @@ export async function findOrders(
       throw new Error(
         `${writeId("Order", row.id)} misses its concert or its hold`,
       );
+    const last = payments.find((one) => one.Payment.orderId === row.id);
     return {
       id: row.id,
       dateCreated: row.dateCreated,
@@ -64,6 +82,7 @@ export async function findOrders(
           priceInCents: item.priceInCents,
           price: price(item.priceInCents),
           priceCurrency: row.priceCurrency,
+          tickets: tickets.filter((one) => one.orderItemId === item.id),
         })),
       ticketCount: row.ticketCount,
       totalInCents: row.totalInCents,
@@ -71,6 +90,19 @@ export async function findOrders(
       priceCurrency: row.priceCurrency,
       expires: hold.expires,
       isLate: hold.isLate,
+      payment: last
+        ? {
+            id: last.Payment.id,
+            paymentStatus: last.Payment.paymentStatus,
+            refund: last.Refund && {
+              id: last.Refund.id,
+              refundStatus: last.Refund.refundStatus,
+              amountInCents: last.Refund.amountInCents,
+              amount: price(last.Refund.amountInCents),
+              priceCurrency: row.priceCurrency,
+            },
+          }
+        : null,
     };
   });
 }

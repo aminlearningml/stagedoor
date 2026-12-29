@@ -13,6 +13,7 @@ const codes = [
   "notForSale",
   "alreadyHolding",
   "keyReused",
+  "paymentOpen",
   "orderClosed",
 ] as const;
 const ourCodes: ReadonlySet<string> = new Set(codes);
