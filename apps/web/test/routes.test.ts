@@ -87,14 +87,20 @@ it("doesn't take the link of an email for a guest", async () => {
 });
 
 it.each([
-  [ourSite, true],
-  ["http://stagedoor.example", false],
-])("keeps the session of a visitor on %s in a cookie", async (site, secure) => {
+  ["a new visitor", ourSite, undefined, true],
+  ["a visitor without HTTPS", "http://stagedoor.example", undefined, false],
+  // Whose 7 days start again, or whose session is over and gets a new token.
+  ["a guest who comes back", ourSite, "old", true],
+])("keeps the session of %s in a cookie", async (_who, site, token, secure) => {
+  if (token) cookies.set("session", token);
   const expires = "2027-07-17T18:00:00.000Z";
-  backendAnswers({
+  const asked = backendAnswers({
     StartGuestSession: { startGuestSession: { token: "new", expires } },
   });
   expect((await startSession(change(site))).status).toBe(200);
+  expect(asked[0]!.headers.get("authorization")).toBe(
+    token ? `Bearer ${token}` : null,
+  );
   expect(setCookies).toEqual([
     {
       name: "session",

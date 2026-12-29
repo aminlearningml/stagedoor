@@ -273,6 +273,8 @@ test.describe("on a phone", () => {
   test("a guest corrects an address that bounced and reads the email with only a keyboard, and axe finds no mistakes", async ({
     page,
   }) => {
+    // Two emails, and seven screens that axe looks at twice.
+    test.slow();
     const isFine = async () => {
       await isAccessible(page);
       await fitsAPhone(page);
