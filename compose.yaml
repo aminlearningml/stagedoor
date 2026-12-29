@@ -145,6 +145,8 @@ services:
     build: { <<: *build, target: e2e }
     environment:
       STOPPED_PART:
+      # To find the address of a demo concert.
+      DATABASE_URL: *database-url
     depends_on:
       web: { condition: service_healthy }
 

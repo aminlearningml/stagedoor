@@ -15,7 +15,9 @@ const stopped = process.env["STOPPED_PART"];
 
 test("says for each part whether it works", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("This is a demo.")).toBeVisible();
+  await expect(
+    page.getByText("This is a demo website for learning."),
+  ).toBeVisible();
   for (const label of labels) {
     const words = label === stopped ? "Doesn't work" : "Works";
     await expect(

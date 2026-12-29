@@ -9,6 +9,7 @@ body {
 
 h1,
 h2 {
+  overflow-wrap: anywhere;
   font-weight: var(--weight-title);
   letter-spacing: var(--title-tracking);
 }

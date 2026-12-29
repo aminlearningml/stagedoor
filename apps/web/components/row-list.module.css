@@ -10,4 +10,9 @@
   gap: var(--space-16);
   padding: var(--space-12) 0;
   border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.row > :last-child {
+  text-align: end;
 }
