@@ -1,0 +1,34 @@
+info:
+  name: Find my hold for this concert
+  type: graphql
+  seq: 7
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query OpenOrder($musicEventId: ID!) {
+        openOrder(musicEventId: $musicEventId) {
+          id
+          orderStatus
+          expires
+        }
+      }
+    variables: '{ "musicEventId": "{{concertId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("finds the order", () => {
+          expect(res.body.data.openOrder.id).to.equal(bru.getVar("orderId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

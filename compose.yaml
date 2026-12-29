@@ -9,8 +9,8 @@ x-health: &health
 
 x-database-url: &database-url postgres://postgres@database/postgres
 
-# Proves to the backend that the web app is calling (ADR-006). No secret: nobody else can
-# reach this backend.
+# Proves to the backend that the web app or Bruno is calling (ADR-006). No secret: only your
+# own computer can reach this backend.
 x-web-app-key: &web-app-key only-for-your-own-computer
 
 # Signs the reports of the email simulator (ADR-006). Also no secret: it says "only for your
@@ -45,9 +45,15 @@ services:
       PAYMENT_SIMULATOR_URL: http://payment-simulator:4002
       EMAIL_SIMULATOR_URL: http://email-simulator:4003
       EMAIL_WEBHOOK_SECRET: *email-webhook-secret
+      # The queries of the Bruno collection, next to those of the web app (ADR-010).
+      MORE_KNOWN_QUERIES_FILE: /bruno-queries/known-queries.json
+    volumes: [bruno-queries:/bruno-queries:ro]
+    # For Bruno, and only from your own computer.
+    ports: ["127.0.0.1:${BACKEND_PORT-4000}:4000"]
     depends_on:
       database: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+      bruno-queries: { condition: service_completed_successfully }
     healthcheck:
       <<: *health
       test:
@@ -68,7 +74,7 @@ services:
     environment:
       BACKEND_URL: http://backend:4000
       WEB_APP_KEY: *web-app-key
-    # The only door to the outside, and only from your own computer.
+    # Only from your own computer.
     ports: ["127.0.0.1:${WEB_PORT-3000}:3000"]
     depends_on:
       backend: { condition: service_healthy }
@@ -116,6 +122,49 @@ services:
           node,
           -e,
           "fetch('http://127.0.0.1:4001/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+
+  # Lists the queries of the Bruno collection for the backend, and stops (ADR-010).
+  bruno-queries:
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    pull_policy: never
+    command:
+      [
+        node,
+        apps/backend/local/list-queries.ts,
+        /bruno,
+        /bruno-queries/known-queries.json,
+      ]
+    # A new volume belongs to root.
+    user: root
+    volumes:
+      - ./apps/backend/local:/app/apps/backend/local:ro
+      - ./bruno:/bruno:ro
+      - bruno-queries:/bruno-queries
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Lets Bruno skip a wait of minutes. It exists only in this file, never in production.
+  time-skipper:
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    pull_policy: never
+    command: [node, apps/backend/local/skip-time.ts]
+    init: true
+    environment:
+      DATABASE_URL: *database-url
+      WEB_APP_KEY: *web-app-key
+    volumes: ["./apps/backend/local:/app/apps/backend/local:ro"]
+    ports: ["127.0.0.1:${TIME_SKIPPER_PORT-4010}:4010"]
+    depends_on:
+      worker: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:4010/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
         ]
 
   payment-simulator:
@@ -172,6 +221,7 @@ services:
 
 volumes:
   database-data:
+  bruno-queries:
   payment-data:
   email-data:
 

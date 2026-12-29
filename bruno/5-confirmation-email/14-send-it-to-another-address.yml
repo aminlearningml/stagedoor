@@ -1,0 +1,45 @@
+info:
+  name: Send it to another address
+  type: graphql
+  seq: 14
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation ResendConfirmation($input: ResendConfirmationInput!) {
+        resendConfirmation(input: $input) {
+          id
+          confirmation {
+            toRecipient
+            messageStatus
+            isResendable
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "orderId": "{{orderId}}",
+          "email": "other@example.com"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("has the new address", () => {
+          expect(res.body.data.resendConfirmation.confirmation.toRecipient).to.equal(
+            "other@example.com",
+          );
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

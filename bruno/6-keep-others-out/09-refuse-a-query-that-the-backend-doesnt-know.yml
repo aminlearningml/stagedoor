@@ -1,0 +1,31 @@
+info:
+  name: Refuse a query that the backend doesn't know
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    type: json
+    data: '{ "query": "{ __typename }" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("says no with 400", () => {
+          expect(res.status).to.equal(400);
+        });
+
+        test("says no with invalidInput", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("invalidInput");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,43 @@
+info:
+  name: Refuse to send a delivered email again
+  type: graphql
+  seq: 10
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation ResendConfirmation($input: ResendConfirmationInput!) {
+        resendConfirmation(input: $input) {
+          id
+          confirmation {
+            toRecipient
+            messageStatus
+            isResendable
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "orderId": "{{orderId}}",
+          "email": "other@example.com"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("says no with alreadySent", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("alreadySent");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

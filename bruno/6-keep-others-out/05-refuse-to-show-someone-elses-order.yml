@@ -1,0 +1,63 @@
+info:
+  name: Refuse to show someone else's order
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Order($id: ID!) {
+        order(id: $id) {
+          id
+          orderStatus
+          expires
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+          payment {
+            paymentStatus
+            refund {
+              refundStatus
+              amount
+            }
+          }
+          isLate
+          orderedItem {
+            name
+            orderQuantity
+            price
+            tickets {
+              id
+              position
+              ticketStatus
+            }
+          }
+          confirmation {
+            toRecipient
+            messageStatus
+            isResendable
+          }
+        }
+      }
+    variables: '{ "id": "{{orderId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("looks the same as an order that doesn't exist", () => {
+          expect(res.body.data.order).to.equal(null);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

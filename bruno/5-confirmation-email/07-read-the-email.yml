@@ -1,0 +1,41 @@
+info:
+  name: Read the email
+  type: graphql
+  seq: 7
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Message($id: ID!) {
+        message(id: $id) {
+          id
+          toRecipient
+          subject
+          html
+          text
+          dateReceived
+        }
+      }
+    variables: '{ "id": "{{messageId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const [, code] = /code=([\w-]+)/.exec(res.body.data.message.text);
+        bru.setVar("linkCode", code);
+    - type: tests
+      code: |-
+        test("has a link to the order", () => {
+          expect(bru.getVar("linkCode")).to.have.length(43);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

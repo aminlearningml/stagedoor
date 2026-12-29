@@ -1,0 +1,49 @@
+info:
+  name: Search in a city
+  type: graphql
+  seq: 4
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Concerts($search: String, $after: String) {
+        musicEvents(search: $search, after: $after) {
+          musicEvents {
+            id
+            name
+            eventStatus
+            startDate
+            availability
+            lowPrice
+            priceCurrency
+            location {
+              name
+              addressLocality
+              timeZone
+            }
+          }
+          nextCursor
+        }
+      }
+    variables: '{ "search": "london" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("finds only concerts in London", () => {
+          const cities = res.body.data.musicEvents.musicEvents.map(
+            (one) => one.location.addressLocality,
+          );
+          expect([...new Set(cities)]).to.deep.equal(["London"]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

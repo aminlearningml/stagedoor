@@ -1,0 +1,41 @@
+opencollection: 1.0.0
+
+info:
+  name: Stagedoor
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  headers:
+    - name: x-app-key
+      value: "{{appKey}}"
+  auth:
+    type: bearer
+    token: "{{token}}"
+  variables:
+    - name: backendUrl
+      value: http://127.0.0.1:4000
+    - name: timeSkipperUrl
+      value: http://127.0.0.1:4010
+    - name: appKey
+      value: only-for-your-own-computer
+  scripts:
+    - type: before-request
+      code: |-
+        const sendId = require("./scripts/send-id.js");
+        sendId(req);
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

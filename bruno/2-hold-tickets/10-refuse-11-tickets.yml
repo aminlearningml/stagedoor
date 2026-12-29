@@ -1,0 +1,56 @@
+info:
+  name: Refuse 11 tickets
+  type: graphql
+  seq: 10
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PlaceOrder($input: PlaceOrderInput!) {
+        placeOrder(input: $input) {
+          id
+          orderStatus
+          expires
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+          payment {
+            paymentStatus
+            refund {
+              refundStatus
+              amount
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "idempotencyKey": "{{key}}",
+          "musicEventId": "{{concertId}}",
+          "orderedItem": [{ "offerId": "{{offerId}}", "orderQuantity": 11 }]
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: bru.setVar("key", require("uuid").v4());
+    - type: tests
+      code: |-
+        test("says no with invalidInput", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("invalidInput");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

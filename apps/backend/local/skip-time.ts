@@ -1,0 +1,59 @@
+// Lets you see in seconds what normally takes minutes. It changes the times of one order in the
+// database, and asks the worker to do the work of every minute now. Only compose.yaml starts it.
+import express, { type ErrorRequestHandler } from "express";
+import pg from "pg";
+import { onlyWithAppKey } from "../src/app-key.ts";
+import { required } from "../src/config.ts";
+
+const database = new pg.Pool({
+  connectionString: required("DATABASE_URL"),
+  max: 2,
+});
+
+const changes = new Map([
+  // Even an order with an open payment loses its tickets, 5 minutes after its time is up.
+  [
+    "end-hold",
+    `update "Reservation" set expires = now() - interval '6 minutes'
+     where "orderId" = $1::uuid and "reservationStatus" = 'hold'`,
+  ],
+  // The worker asks what happened to a payment after 1 minute.
+  [
+    "age-payment",
+    `update "Payment" set "dateCreated" = now() - interval '2 minutes'
+     where "orderId" = $1::uuid and "paymentStatus" = 'open'`,
+  ],
+]);
+
+const app = express();
+app.disable("x-powered-by");
+app.get("/health", (_request, response) => {
+  response.send("ok");
+});
+// The key keeps out other websites that you have open: a browser doesn't let them send it.
+app.use(onlyWithAppKey(required("WEB_APP_KEY")));
+app.post("/orders/:id/:change", async (request, response) => {
+  const uuid = /^ord_([0-9a-f]{32})$/.exec(request.params.id)?.[1];
+  const change = changes.get(request.params.change);
+  if (!uuid || !change) {
+    response.status(404).json({ message: "Use end-hold or age-payment" });
+    return;
+  }
+  const { rowCount } = await database.query(change, [uuid]);
+  if (!rowCount) {
+    response.status(409).json({ message: "This order has nothing to skip" });
+    return;
+  }
+  await database.query(`insert into pgboss.job (name) values ('finishOrders')`);
+  response.json({ message: "Done. The worker looks at it now" });
+});
+const requestError: ErrorRequestHandler = (error, _request, response, _next) => {
+  console.error(error);
+  response.status(500).json({ message: "Something went wrong" });
+};
+app.use(requestError);
+
+const server = app.listen(4010, (error) => {
+  if (error) throw error;
+});
+process.once("SIGTERM", () => server.close(() => void database.end()));

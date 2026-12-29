@@ -1,0 +1,67 @@
+info:
+  name: See that the tickets are back on sale
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Order($id: ID!) {
+        order(id: $id) {
+          id
+          orderStatus
+          expires
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+          payment {
+            paymentStatus
+            refund {
+              refundStatus
+              amount
+            }
+          }
+          isLate
+          orderedItem {
+            name
+            orderQuantity
+            price
+            tickets {
+              id
+              position
+              ticketStatus
+            }
+          }
+          confirmation {
+            toRecipient
+            messageStatus
+            isResendable
+          }
+        }
+      }
+    variables: '{ "id": "{{orderId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        const waitUntil = require("./scripts/wait-until.js");
+        await waitUntil(req, (data) => data.order.orderStatus === "expired");
+    - type: tests
+      code: |-
+        test("the order has expired", () => {
+          expect(res.body.data.order.orderStatus).to.equal("expired");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

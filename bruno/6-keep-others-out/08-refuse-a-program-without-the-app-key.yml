@@ -1,0 +1,53 @@
+info:
+  name: Refuse a program without the app key
+  type: graphql
+  seq: 8
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  headers:
+    - name: x-app-key
+      value: wrong
+  body:
+    query: |-
+      query Concerts($search: String, $after: String) {
+        musicEvents(search: $search, after: $after) {
+          musicEvents {
+            id
+            name
+            eventStatus
+            startDate
+            availability
+            lowPrice
+            priceCurrency
+            location {
+              name
+              addressLocality
+              timeZone
+            }
+          }
+          nextCursor
+        }
+      }
+    variables: "{}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("says no with 401", () => {
+          expect(res.status).to.equal(401);
+        });
+
+        test("says no with unauthenticated", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("unauthenticated");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
