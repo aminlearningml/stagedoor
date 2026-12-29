@@ -198,10 +198,13 @@ export async function openBoxOffice() {
     sendNow: (id: string) => sendMessage(db, emails, writeEmail, id),
     sendDue: () => sendDueMessages(db, emails, writeEmail),
 
-    /** Lets every message that waits or is being sent be due. */
+    /**
+     * Lets every message that waits or is being sent be due. The column keeps whole
+     * milliseconds, and would round now() up to a moment that hasn't come yet.
+     */
     waitForNextAttempt: () =>
       sql.query(
-        `update "Message" set "nextAttemptDate" = now() where "nextAttemptDate" is not null`,
+        `update "Message" set "nextAttemptDate" = date_trunc('milliseconds', now()) where "nextAttemptDate" is not null`,
       ),
 
     /** A report as the email simulator sends it, signed with this secret at this time. */

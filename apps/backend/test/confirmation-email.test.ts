@@ -857,7 +857,7 @@ describe("the link", () => {
     );
     expect(rows).toEqual([{ days: 7 }]);
     await office.sql.query(
-      `update "GuestAccessToken" set expires = now() where "orderId" = $1`,
+      `update "GuestAccessToken" set expires = now() - interval '1 second' where "orderId" = $1`,
       [order.id.slice(4)],
     );
     expect(await linked(order.id, order.code())).toBeNull();

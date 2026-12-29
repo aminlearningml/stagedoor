@@ -558,7 +558,9 @@ describe("whose order it is", () => {
     const concert = await office.concert([5]);
     const guest = await office.guest();
     const { order } = await office.place(guest, concert, [1]);
-    await office.sql.query(`update "Session" set expires = now()`);
+    await office.sql.query(
+      `update "Session" set expires = now() - interval '1 second'`,
+    );
     const answers = await Promise.all([
       office.place(guest, concert, [1]),
       office.cancel(guest, order!.id),

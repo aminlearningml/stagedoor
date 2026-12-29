@@ -119,6 +119,8 @@ An error has a fixed `code` that a program can act on, and a sentence for people
 | **`internal`** | Something broke on our side. The details are only in our logs |
 | **Its own code** | It clashes with what is there, such as `soldOut` |
 
+**`invalidInput` can also name the `field`,** such as `offers.0.priceInCents`, so a screen can show the mistake next to it.
+
 GraphQL usually answers with HTTP status 200, also when there is an error. So a program looks at the `code`, not at the HTTP status.
 
 ## 5. Files and Code
