@@ -10,13 +10,14 @@ import { message, messageHistory, notification } from "./tables.ts";
 export type SendSoon = (db: Db, messageId: string) => Promise<void>;
 
 /**
- * Prepares the email about an order, in the transaction that takes the message, and gives a
- * function that writes it. Orders knows what is in it, and Orders already calls this module, so
- * the worker passes this in (RFC-003).
+ * Prepares an email, in the transaction that takes the message, and gives a
+ * function that writes it. Orders and Identity know what is in it, and they already call this
+ * module, so the worker passes this in (RFC-003). The subject is that of the template.
  */
 export type WriteEmail = (
   transaction: Db,
-  orderId: string,
+  subjectId: string,
+  template: (typeof notification.$inferSelect)["template"],
 ) => Promise<(db: Db) => Promise<Omit<Email, "to">>>;
 
 /** The wait after each attempt that failed. After the attempt that follows the last one, we stop. */
@@ -125,11 +126,7 @@ const take = (
       sendNumber,
       attempts,
       toRecipient,
-      write: await prepare(
-        transaction,
-        writeEmail,
-        found.Notification.subjectId,
-      ),
+      write: await prepare(transaction, writeEmail, found.Notification),
     };
   });
 
@@ -137,11 +134,13 @@ const take = (
 async function prepare(
   db: Db,
   writeEmail: WriteEmail,
-  orderId: string,
+  { subjectId, template }: typeof notification.$inferSelect,
 ): Promise<Taken["write"]> {
   try {
     // A transaction inside the other one: when it breaks, only its own work is undone.
-    return await db.transaction((inner) => writeEmail(inner, orderId));
+    return await db.transaction((inner) =>
+      writeEmail(inner, subjectId, template),
+    );
   } catch (error) {
     return () => Promise.reject(error);
   }

@@ -152,6 +152,7 @@ export async function completeForOrganizer(
     return {
       id: event.id,
       name: event.name,
+      isListed: event.isListed,
       version: event.version,
       eventStatus: event.eventStatus,
       datePublished: event.datePublished,

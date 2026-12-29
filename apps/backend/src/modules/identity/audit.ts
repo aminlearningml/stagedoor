@@ -3,14 +3,19 @@ import { auditEntry } from "./tables.ts";
 
 type Action =
   | `MusicEvent.${"created" | "updated" | "published" | "deleted"}`
-  | `Offer.${"paused" | "resumed"}`;
+  | `Offer.${"paused" | "resumed"}`
+  | `Organization.${"created" | "blocked" | "unblocked"}`
+  | `User.${"signedUp" | "passwordChanged" | "passwordReset" | "blocked" | "unblocked"}`;
 
 /** Call it in the transaction of the change itself, so neither exists without the other. */
 export async function saveAuditEntry(
   db: Db,
   entry: {
     userId: string;
-    organizerId: string;
+    /** None for what happens to an account. */
+    organizerId?: string;
+    /** Never an address or a password. */
+    reason?: string;
     action: Action;
     subjectId: string;
   },
@@ -18,9 +23,11 @@ export async function saveAuditEntry(
   await db.insert(auditEntry).values({
     actorKind: "user",
     actorUserId: entry.userId,
-    organizationId: entry.organizerId,
+    organizationId: entry.organizerId ?? null,
+    reason: entry.reason ?? null,
     action: entry.action,
-    subjectKind: entry.action.startsWith("Offer.") ? "Offer" : "MusicEvent",
+    subjectKind: entry.action.split(".")[0] as
+      "MusicEvent" | "Offer" | "Organization" | "User",
     subjectId: entry.subjectId,
   });
 }

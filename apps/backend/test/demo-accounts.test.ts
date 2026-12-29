@@ -102,13 +102,13 @@ it("show examples whose numbers add up", async () => {
   }
 });
 
-it("hide the concerts of the other two organisers from both accounts", async () => {
+it("hide the concerts of the other organisers from both accounts", async () => {
   const { rows } = await office.sql.query<{ id: string; concert: string }>(
     `select o.id, min(m.id::text) as concert from "Organization" o
      join "MusicEvent" m on m."organizerId" = o.id
      where o.name <> 'Lantaarn Live' group by o.id`,
   );
-  expect(rows).toHaveLength(2);
+  expect(rows).toHaveLength(3);
   for (const { email, passphrase } of await accounts()) {
     const { data } = await office.ask("signIn", undefined, {
       input: { email, passphrase },

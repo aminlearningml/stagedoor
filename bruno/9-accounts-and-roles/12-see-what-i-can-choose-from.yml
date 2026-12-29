@@ -1,0 +1,42 @@
+info:
+  name: See what I can choose from
+  type: graphql
+  seq: 12
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Choices {
+        places {
+          id
+          maximumAttendeeCapacity
+        }
+        musicGroups {
+          id
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("placeId", res.body.data.places[0].id);
+        bru.setVar("performerId", res.body.data.musicGroups[0].id);
+        const day = 86400000;
+        bru.setVar("startDate", new Date(Date.now() + 30 * day).toISOString());
+        bru.setVar("saleStart", new Date(Date.now() - day).toISOString());
+    - type: tests
+      code: |-
+        test("has venues and artists", () => {
+          expect(res.body.data.places).to.not.be.empty;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

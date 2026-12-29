@@ -1,0 +1,44 @@
+info:
+  name: Sign up and take the order along
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SignUp($input: SignUpInput!) {
+        signUp(input: $input) {
+          token
+          expires
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "name": "Ana Jansen",
+          "email": "{{anaEmail}}",
+          "passphrase": "a long and quiet passphrase",
+          "addsGuestOrders": true
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("accountToken", res.body.data.signUp.token);
+    - type: tests
+      code: |-
+        test("signs her in", () => {
+          expect(res.body.data.signUp.token).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -17,8 +17,16 @@ import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
 import { catalogChanges, catalogQueries } from "./modules/catalog/index.ts";
 import { identityChanges, identityQueries } from "./modules/identity/index.ts";
-import { inboxQueries, type SendSoon } from "./modules/notifications/index.ts";
-import { orderChanges, orderQueries } from "./modules/orders/index.ts";
+import {
+  inboxQueries,
+  savePasswordReset,
+  type SendSoon,
+} from "./modules/notifications/index.ts";
+import {
+  addGuestOrders,
+  orderChanges,
+  orderQueries,
+} from "./modules/orders/index.ts";
 import type { PaymentProvider } from "./payment-simulator.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
 
@@ -31,6 +39,8 @@ export async function createServer(options: {
   appKey: string;
   checks: PartChecks;
   db: Db;
+  /** The accounts that every visitor may use. */
+  demoLogins?: typeof demoAccounts;
   emails: EmailProvider;
   /** Signs the reports of the email simulator. */
   emailWebhookSecret: string;
@@ -38,17 +48,23 @@ export async function createServer(options: {
   payments: PaymentProvider;
   sendSoon: SendSoon;
 }) {
+  const demoLogins = options.demoLogins ?? demoAccounts;
   const resolvers: Resolvers = withReadableIds(typeDefs, {
     DateTime: dateTime,
     Mutation: {
-      ...identityChanges(options.db),
+      ...identityChanges(options.db, {
+        addGuestOrders,
+        saveResetEmail: (transaction, request) =>
+          savePasswordReset(transaction, options.sendSoon, request),
+        demoLogins,
+      }),
       ...catalogChanges(options.db),
       ...orderChanges(options.db, options.payments, options.sendSoon),
     },
     Query: {
       systemParts: () => systemParts(options.checks),
       ...catalogQueries(options.db),
-      ...identityQueries(options.db, demoAccounts),
+      ...identityQueries(options.db, demoLogins),
       ...orderQueries(options.db),
       ...inboxQueries(options.db, options.emails),
     },

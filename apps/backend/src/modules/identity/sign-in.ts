@@ -1,56 +1,73 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import type { Caller } from "../../caller.ts";
 import type { Db } from "../../database.ts";
 import { refusal } from "../../errors.ts";
 import type { SignInInput, UserSession } from "../../generated/graphql.ts";
+import {
+  countAttempt,
+  findPassword,
+  forgetAttempts,
+  signInFailed,
+  type InTurn,
+} from "./passphrase-checks.ts";
 import { hashOfNobody, isPassword } from "./passwords.ts";
-import { queue } from "./queue.ts";
-import { startUserSession } from "./sessions.ts";
-import { credential, isRegisteredEmail, user } from "./tables.ts";
+import { longestPassword } from "./rules.ts";
+import { findSessionUser, startUserSession } from "./sessions.ts";
+import { user } from "./tables.ts";
 
-const longestPassword = 128;
-
-export function signIn(db: Db): (input: SignInInput) => Promise<UserSession> {
-  // Each hash takes 19 MiB, so many at once could use up the memory of a small server.
-  const inTurn = queue({ atOnce: 2, waiting: 20 }, () =>
-    refusal("tooManyAttempts", "Too many people are signing in right now"),
-  );
-  return async ({ email, passphrase }) => {
+export function signIn(
+  db: Db,
+  inTurn: InTurn,
+): (input: SignInInput, caller: Caller) => Promise<UserSession> {
+  return async ({ email, passphrase }, caller) => {
     const length = Array.from(passphrase).length;
-    if (length < 1 || length > longestPassword) throw failed();
-    const userId = await inTurn(async () => {
-      const found = await findPassword(db, email);
+    if (length < 1 || length > longestPassword) throw signInFailed();
+    const account = await inTurn(async () => {
+      const found = await findPassword(db, { email });
+      // The shared demo accounts never wait: anybody could block them for everybody.
+      if (found && !found.isShared) await countAttempt(db, found.credentialId);
       // Also for an unknown address: a faster answer would tell which ones exist.
       const isRight = await isPassword(
         passphrase,
         found?.secretHash ?? hashOfNobody,
       );
-      return isRight ? found?.userId : undefined;
+      return isRight ? found : undefined;
     });
-    if (!userId) throw failed();
-    return startUserSession(db, userId);
+    if (!account) throw signInFailed();
+
+    return db.transaction(async (transaction) => {
+      // The user before the password, as a reset does, so the two can't wait for each other.
+      // A new password or a block that happens right now ends this session too.
+      const [current] = await transaction
+        .select({ userStatus: user.userStatus })
+        .from(user)
+        .where(eq(user.id, account.userId))
+        .for("share");
+      if (
+        !account.isShared &&
+        !(await forgetAttempts(transaction, account.credentialId))
+      )
+        throw signInFailed();
+      if (current?.userStatus !== "active")
+        throw refusal("accountBlocked", "This account is blocked");
+      if (!account.isShared)
+        await rememberAccount(transaction, caller, account.userId);
+      return startUserSession(transaction, account.userId);
+    });
   };
 }
 
-const failed = () =>
-  refusal(
-    "signInFailed",
-    "This email address and password don't belong together",
-  );
-
-async function findPassword(db: Db, email: string) {
-  // PostgreSQL can't hold the character 0.
-  if (email.includes("\0")) return undefined;
-  const [found] = await db
-    .select({ userId: user.id, secretHash: credential.secretHash })
-    .from(user)
-    .innerJoin(
-      credential,
-      and(
-        eq(credential.userId, user.id),
-        eq(credential.kind, "password"),
-        isNull(credential.dateEnded),
-      ),
-    )
-    .where(isRegisteredEmail(sql`${email}`));
-  return found;
+/** The browser knows one account: the last one that signed up or signed in as this guest. */
+export async function rememberAccount(
+  db: Db,
+  caller: Caller,
+  accountId: string,
+): Promise<void> {
+  const guest =
+    caller.sessionToken && (await findSessionUser(db, caller.sessionToken));
+  if (!guest || guest.kind !== "guest") return;
+  await db
+    .update(user)
+    .set({ accountUserId: accountId })
+    .where(and(eq(user.id, guest.id), eq(user.kind, "guest")));
 }

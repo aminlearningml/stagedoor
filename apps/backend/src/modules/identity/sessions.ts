@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Caller } from "../../caller.ts";
 import type { Db } from "../../database.ts";
 import { refusal } from "../../errors.ts";
@@ -16,8 +16,8 @@ const isCurrent = (token: string) =>
   );
 
 /**
- * A guest has a session for orders, and a registered user one for the dashboard. Neither can do
- * what the other does (RFC-004).
+ * A guest has a session, and so has a registered user. The session of a shared demo account is
+ * only for the dashboard (RFC-004), that of an own account also for orders (RFC-005).
  */
 const isOf = (db: Db, kind: SessionUser["kind"]) =>
   inArray(
@@ -33,7 +33,8 @@ export async function startGuestSession(
   if (token) {
     const [continued] = await db
       .update(session)
-      .set({ expires: inSevenDays })
+      // Never shorter: signing up made it last 90 days (RFC-005).
+      .set({ expires: sql`greatest(${session.expires}, ${inSevenDays})` })
       .where(and(isCurrent(token), isOf(db, "guest")))
       .returning({ expires: session.expires });
     if (continued) return { token, expires: continued.expires };
@@ -82,34 +83,89 @@ export async function endUserSession(db: Db, token: string): Promise<void> {
     .where(and(isCurrent(token), isOf(db, "registered")));
 }
 
+/** The guest keeps the emails for a new password, so the session must last (RFC-005). */
+export async function lengthenGuestSession(
+  db: Db,
+  token: string,
+): Promise<void> {
+  await db
+    .update(session)
+    .set({
+      expires: sql`greatest(${session.expires}, now() + interval '90 days')`,
+    })
+    .where(isCurrent(token));
+}
+
+/** Ends every session of this user, except that of the given token. */
+export async function revokeSessions(
+  db: Db,
+  userId: string,
+  exceptToken?: string,
+): Promise<void> {
+  await db
+    .update(session)
+    .set({ dateRevoked: sql`now()` })
+    .where(
+      and(
+        eq(session.userId, userId),
+        isNull(session.dateRevoked),
+        exceptToken ? ne(session.tokenHash, hashOf(exceptToken)) : undefined,
+      ),
+    );
+}
+
 interface SessionUser {
   id: string;
   kind: "guest" | "registered";
+  email: string | null;
+  isShared: boolean;
 }
 
-/** The user of a session that hasn't ended, or null. */
+/** The user of a session that hasn't ended, or null. A blocked account has none. */
 export async function findSessionUser(
   db: Db,
   token: string,
 ): Promise<SessionUser | null> {
   const [found] = await db
-    .select({ id: user.id, kind: user.kind })
+    .select({
+      id: user.id,
+      kind: user.kind,
+      email: user.email,
+      isShared: user.isShared,
+    })
     .from(session)
     .innerJoin(user, eq(user.id, session.userId))
-    .where(isCurrent(token));
+    .where(and(isCurrent(token), eq(user.userStatus, "active")));
   return found ?? null;
 }
 
 const noSession = () => refusal("unauthenticated", "There is no session");
 
-/** The guest who is calling. Whatever belongs to one guest starts here. */
+const findCaller = async (db: Db, caller: Caller) =>
+  caller.sessionToken ? findSessionUser(db, caller.sessionToken) : null;
+
+/** The guest who is calling. */
 export async function currentGuest(db: Db, caller: Caller): Promise<string> {
-  const found =
-    caller.sessionToken && (await findSessionUser(db, caller.sessionToken));
+  const found = await findCaller(db, caller);
   if (!found) throw noSession();
   if (found.kind !== "guest")
-    throw refusal("forbidden", "A dashboard session has no orders");
+    throw refusal("forbidden", "This needs the session of a visitor");
   return found.id;
+}
+
+/** Who is calling about orders: a guest, or an own account. Whatever belongs to one starts here. */
+export async function currentCustomer(
+  db: Db,
+  caller: Caller,
+): Promise<{ id: string; accountEmail: string | null }> {
+  const found = await findCaller(db, caller);
+  if (!found) throw noSession();
+  if (found.isShared)
+    throw refusal("forbidden", "A demo account has no orders");
+  return {
+    id: found.id,
+    accountEmail: found.kind === "registered" ? found.email : null,
+  };
 }
 
 /** The registered user who is calling, or null. A guest session counts as none. */
@@ -117,8 +173,7 @@ export async function findDashboardUser(
   db: Db,
   caller: Caller,
 ): Promise<string | null> {
-  const found =
-    caller.sessionToken && (await findSessionUser(db, caller.sessionToken));
+  const found = await findCaller(db, caller);
   return found && found.kind === "registered" ? found.id : null;
 }
 

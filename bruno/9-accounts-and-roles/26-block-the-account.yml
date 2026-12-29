@@ -1,0 +1,33 @@
+info:
+  name: Block the account
+  type: graphql
+  seq: 26
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation BlockUser($input: BlockUserInput!) {
+        blockUser(input: $input) {
+          isBlocked
+        }
+      }
+    variables: |-
+      { "input": { "userId": "{{anaId}}", "reason": "Trying a block" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("is blocked", () => {
+          expect(res.body.data.blockUser.isBlocked).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

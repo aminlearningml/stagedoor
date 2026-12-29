@@ -1,0 +1,33 @@
+info:
+  name: Refuse the blocked account
+  type: graphql
+  seq: 27
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SignIn($input: SignInInput!) {
+        signIn(input: $input) {
+          token
+        }
+      }
+    variables: |-
+      { "input": { "email": "{{anaEmail}}", "passphrase": "a brand new passphrase" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("says that the account is blocked", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("accountBlocked");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

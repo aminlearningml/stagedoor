@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { Webhook } from "standardwebhooks";
 import { connectDatabase } from "../src/database.ts";
+import { demoAccounts, platformAccounts } from "../src/demo/accounts.ts";
 import { writeId } from "../src/ids.ts";
 import {
   addMusicEvents,
@@ -20,11 +21,9 @@ import {
   sendMessage,
   type SendSoon,
 } from "../src/modules/notifications/index.ts";
-import {
-  finishOrders,
-  writeConfirmation,
-} from "../src/modules/orders/index.ts";
+import { finishOrders } from "../src/modules/orders/index.ts";
 import { createServer } from "../src/server.ts";
+import { writeEmails } from "../src/write-emails.ts";
 import { fakeEmails } from "./fake-emails.ts";
 import { emailWebhookSecret } from "./fake-outside.ts";
 import { fakePayments } from "./fake-payments.ts";
@@ -35,7 +34,28 @@ const fields =
 const emailFields = "id toRecipient subject html text dateReceived";
 const sales = "sales { capacity sold held left incomeInCents income }";
 const organizerFields = `id name version eventStatus datePublished isExample expires hasStarted doorTime startDate endDate location { name } organizer { id name } performer { name } priceCurrency offers { id name priceInCents price priceCurrency validFrom validThrough offerStatus availability ${sales} } ${sales}`;
+const platformUser = "id name email isBlocked organizer { id name isBlocked }";
+const platformOrganizer = "id name isBlocked";
 const knownQueries = {
+  signUp: "mutation($input: SignUpInput!) { signUp(input: $input) { token } }",
+  changePassphrase:
+    "mutation($input: ChangePasswordInput!) { changePassword(input: $input) }",
+  requestReset:
+    "mutation($input: RequestPasswordResetInput!) { requestPasswordReset(input: $input) }",
+  reset:
+    "mutation($input: ResetPasswordInput!) { resetPassword(input: $input) }",
+  createOrganizer:
+    "mutation($input: CreateOrganizerInput!) { createOrganizer(input: $input) { id name } }",
+  me: "{ currentUser { id isShared platformRole { roleName permissions } organizationRole { organizer { id } roleName } } }",
+  platformUser: `query($email: String!) { platformUser(email: $email) { ${platformUser} } }`,
+  platformOrder: `query($id: ID!) { platformOrder(id: $id) { order { id } customerEmail account { ${platformUser} } } }`,
+  platformOrganizers: `query($first: Int, $after: String) { platformOrganizers(first: $first, after: $after) { organizers { ${platformOrganizer} } nextCursor } }`,
+  blockUser: `mutation($input: BlockUserInput!) { blockUser(input: $input) { ${platformUser} } }`,
+  unblockUser: `mutation($input: UnblockUserInput!) { unblockUser(input: $input) { ${platformUser} } }`,
+  blockOrganizer: `mutation($input: BlockOrganizerInput!) { blockOrganizer(input: $input) { ${platformOrganizer} } }`,
+  unblockOrganizer: `mutation($input: UnblockOrganizerInput!) { unblockOrganizer(input: $input) { ${platformOrganizer} } }`,
+  listed:
+    "query($id: ID!) { organizerMusicEvent(id: $id) { id name isListed expires } }",
   signIn:
     "mutation($input: SignInInput!) { signIn(input: $input) { token expires } }",
   signOut: "mutation { signOut }",
@@ -165,12 +185,13 @@ export async function openBoxOffice() {
   const sendSoon: SendSoon = async (_transaction, id) => {
     requested.push(id);
   };
-  const writeEmail = writeConfirmation("https://stagedoor.example");
+  const writeEmail = writeEmails("https://stagedoor.example");
   const app = await createServer({
     payments,
     emails,
     emailWebhookSecret,
     sendSoon,
+    demoLogins: [...demoAccounts, ...platformAccounts],
     appKey: "test-app-key",
     db,
     checks: {
@@ -185,7 +206,9 @@ export async function openBoxOffice() {
   const root = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const url = `${root}/graphql`;
 
-  const [organizerId] = await addOrganizations(db, [{ name: "Night Owls" }]);
+  const [organizerId] = await addOrganizations(db, [
+    { name: "Night Owls", isListed: true },
+  ]);
   const [placeId] = await addPlaces(db, [
     {
       name: "The Hall",
@@ -247,7 +270,7 @@ export async function openBoxOffice() {
     placeId: placeId!,
 
     addOrganizer: async (name: string) =>
-      (await addOrganizations(db, [{ name }]))[0]!,
+      (await addOrganizations(db, [{ name, isListed: true }]))[0]!,
 
     /** Someone who works for an organiser, signed in. */
     async colleague(roleName: string, at: string = organizerId!) {
@@ -261,6 +284,8 @@ export async function openBoxOffice() {
         name: `Person ${people}`,
         roleName,
         organizerId: at,
+        // As the demo accounts of an organiser are: no orders, and no waiting after wrong passwords.
+        isShared: true,
       });
       const { data } = await ask("signIn", undefined, { input: login });
       const { token } = data!["signIn"] as { token: string };
@@ -362,6 +387,7 @@ export async function openBoxOffice() {
           name: "Paper Lanterns",
           startDate: inDays(30),
           datePublished: inDays(-1),
+          isListed: true,
           eventStatus: "scheduled",
           ...options.musicEvent,
         },

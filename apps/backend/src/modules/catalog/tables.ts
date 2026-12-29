@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -61,6 +62,8 @@ export const musicEvent = pgTable(
     version: integer("version").notNull().default(1),
     /** Null for one of our own examples. */
     createdByUserId: uuid("createdByUserId"),
+    /** Copied from its organiser. False: only someone with the link finds it. */
+    isListed: boolean("isListed").notNull().default(false),
     /** From then on it is gone from the site. Null for an example. */
     expires: moment("expires"),
   },

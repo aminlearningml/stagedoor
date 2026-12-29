@@ -3,7 +3,7 @@ import type { Db } from "../../database.ts";
 import type { EmailProvider } from "../../email-simulator.ts";
 import type { Message, QueryResolvers } from "../../generated/graphql.ts";
 import { readId } from "../../ids.ts";
-import { currentGuest } from "../identity/index.ts";
+import { currentCustomer } from "../identity/index.ts";
 import { emailIdOf } from "./send.ts";
 import { message, notification } from "./tables.ts";
 
@@ -11,7 +11,10 @@ const mostShown = 20;
 /** Some of the newest can still be on their way, and we only hear that from the provider. */
 const mostAsked = 2 * mostShown;
 
-/** The demo inbox: only the emails of this session, and never those of an address (RFC-003). */
+/**
+ * The demo inbox: only the emails of this session, and never those of an address (RFC-003). An
+ * account never gets one for a new password here: those go to the guest who signed up (RFC-005).
+ */
 export function inboxQueries(
   db: Db,
   provider: EmailProvider,
@@ -56,12 +59,15 @@ export function inboxQueries(
 
   return {
     async messages(_parent, _input, caller) {
-      return (await find(await currentGuest(db, caller))).slice(0, mostShown);
+      return (await find((await currentCustomer(db, caller)).id)).slice(
+        0,
+        mostShown,
+      );
     },
 
     // Null both for a wrong ID and for the email of someone else: they look the same.
     async message(_parent, { id }, caller) {
-      const userId = await currentGuest(db, caller);
+      const { id: userId } = await currentCustomer(db, caller);
       const uuid = readId("Message", id);
       if (!uuid) return null;
       const [found] = await find(userId, eq(message.id, uuid));

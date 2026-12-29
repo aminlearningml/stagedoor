@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, or, type SQL } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import type { Order } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
@@ -18,14 +18,29 @@ export const isUnpaidFor = (musicEventId: string) =>
 // An ID starts with the time it was made (conventions, values), so it sorts by age.
 export const isOlderThan = (id: string) => lt(order.id, id);
 
+/** Placed by them, or also in their account (RFC-005). Every step that locks an order asks this. */
+export const isOf = (userId: string) =>
+  or(eq(order.customerId, userId), eq(order.accountId, userId));
+
 /**
  * The orders of this customer, the newest first. Every reading of orders goes through here, so
  * nobody can see the order of someone else.
  */
-export async function findOrders(
+export const findOrders = (
   db: Db,
-  customerId: string,
+  userId: string,
   options: { where?: SQL | undefined; limit: number },
+): Promise<Order[]> =>
+  findWhere(db, and(isOf(userId), options.where), options.limit);
+
+/** Whoever it belongs to: only for support and admin, so check the permission first. */
+export const findAnyOrder = async (db: Db, id: string) =>
+  (await findWhere(db, hasId(id), 1))[0];
+
+async function findWhere(
+  db: Db,
+  where: SQL | undefined,
+  limit: number,
 ): Promise<Order[]> {
   // All of it at one moment. Otherwise an order that is being paid right now could come back
   // unpaid, but with its tickets.
@@ -35,9 +50,9 @@ export async function findOrders(
         const found = await transaction
           .select()
           .from(order)
-          .where(and(eq(order.customerId, customerId), options.where))
+          .where(where)
           .orderBy(desc(order.id))
-          .limit(options.limit);
+          .limit(limit);
         const ids = found.map((row) => row.id);
         return {
           rows: found,

@@ -7,13 +7,14 @@ import {
   isNull,
   lte,
   ne,
+  notInArray,
   or,
   sql,
 } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import type { MusicEvent, Place } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
-import { organizationNames } from "../identity/index.ts";
+import { organizationNames, suspendedOrganizers } from "../identity/index.ts";
 import { placesLeft } from "../inventory/index.ts";
 import {
   isForSale,
@@ -42,8 +43,12 @@ export async function databaseNow(db: Db): Promise<Date> {
 export const isNotGone = (now: Date) =>
   or(isNull(musicEvent.expires), gt(musicEvent.expires, now));
 
-const isPublished = (now: Date) =>
-  and(lte(musicEvent.datePublished, now), isNotGone(now));
+const isPublished = (now: Date, blocked: string[]) =>
+  and(
+    lte(musicEvent.datePublished, now),
+    isNotGone(now),
+    notInArray(musicEvent.organizerId, blocked),
+  );
 
 /** A postponed concert hasn't started, whatever its old date says. */
 export const hasStarted = (
@@ -55,11 +60,16 @@ export const hasStarted = (
 export const isUpcoming = (now: Date) =>
   or(gt(musicEvent.startDate, now), eq(musicEvent.eventStatus, "postponed"));
 
-/** Upcoming concerts, soonest first. */
+/** Upcoming concerts for the list and the search, soonest first. */
 export function findUpcoming(
   db: Db,
   now: Date,
-  options: { words: string[]; after?: Position | undefined; limit: number },
+  options: {
+    words: string[];
+    after?: Position | undefined;
+    limit: number;
+    blocked: string[];
+  },
 ) {
   const { after } = options;
   return db
@@ -68,7 +78,8 @@ export function findUpcoming(
     .innerJoin(place, eq(musicEvent.placeId, place.id))
     .where(
       and(
-        isPublished(now),
+        isPublished(now, options.blocked),
+        eq(musicEvent.isListed, true),
         isUpcoming(now),
         after &&
           or(
@@ -85,12 +96,14 @@ export function findUpcoming(
     .limit(options.limit);
 }
 
-export function findPublished(db: Db, now: Date, id: string) {
+/** Also one that isn't listed: the link works. Not one of a blocked organiser. */
+export async function findPublished(db: Db, now: Date, id: string) {
+  const blocked = await suspendedOrganizers(db);
   return db
     .select({ musicEvent, place })
     .from(musicEvent)
     .innerJoin(place, eq(musicEvent.placeId, place.id))
-    .where(and(isPublished(now), eq(musicEvent.id, id)));
+    .where(and(isPublished(now, blocked), eq(musicEvent.id, id)));
 }
 
 /** Also concerts that aren't published any more: someone can still have an order for one. */

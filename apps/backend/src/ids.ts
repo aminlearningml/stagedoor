@@ -18,10 +18,12 @@ const prefixes = {
   OrganizerMusicEvent: "con", // a concert, as its organiser sees it
   OrganizerOffer: "typ", // a ticket type, as the organiser sees it
   Payment: "pay",
+  PlatformOrganizer: "org",
+  PlatformUser: "usr",
   Place: "ven", // venue
   Refund: "rfd",
   Ticket: "tkt",
-  User: "usr", // someone who works for an organiser
+  User: "usr", // an account
 } as const;
 type Table = keyof typeof prefixes;
 

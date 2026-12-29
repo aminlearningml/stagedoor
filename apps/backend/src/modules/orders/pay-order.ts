@@ -9,9 +9,10 @@ import type {
   PaymentProvider,
   PaymentResult,
 } from "../../payment-simulator.ts";
-import { checkEmail, findEmail, saveEmail } from "../identity/index.ts";
+import { findEmail, findKnownAccount, saveEmail } from "../identity/index.ts";
 import { confirmHold } from "../inventory/index.ts";
 import { saveConfirmation, type SendSoon } from "../notifications/index.ts";
+import { isOf } from "./queries.ts";
 import { order, payment, refund } from "./tables.ts";
 
 /**
@@ -29,13 +30,11 @@ export async function payOrder(
     outcome,
   }: { orderId: string; email: string; outcome: PaymentOutcome },
 ): Promise<void> {
-  checkEmail(email);
-
   const attempt = await db.transaction(async (transaction) => {
     const [found] = await transaction
       .select()
       .from(order)
-      .where(and(eq(order.id, orderId), eq(order.customerId, customerId)))
+      .where(and(eq(order.id, orderId), isOf(customerId)))
       .for("update");
     if (!found) throw refusal("notFound", "We can't find this order");
     // An unpaid order always has its hold: both end in the same transaction.
@@ -46,7 +45,16 @@ export async function payOrder(
       );
     // A second click. The first one is still being answered.
     if (await hasOpenPayment(transaction, orderId)) return undefined;
-    await saveEmail(transaction, customerId, email);
+    await saveEmail(transaction, found.customerId, email);
+    // Only now, and never again: the browser of the guest knows an account with this address.
+    if (found.customerId === customerId && !found.accountId) {
+      const accountId = await findKnownAccount(transaction, customerId, email);
+      if (accountId)
+        await transaction
+          .update(order)
+          .set({ accountId })
+          .where(eq(order.id, orderId));
+    }
     const [added] = await transaction
       .insert(payment)
       .values({ orderId, amountInCents: found.totalInCents })

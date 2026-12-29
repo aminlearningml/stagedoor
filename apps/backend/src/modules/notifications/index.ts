@@ -2,6 +2,7 @@ export {
   findConfirmations,
   resendConfirmation,
   saveConfirmation,
+  savePasswordReset,
 } from "./confirmations.ts";
 export { inboxQueries } from "./inbox.ts";
 export { receiveReport } from "./reports.ts";

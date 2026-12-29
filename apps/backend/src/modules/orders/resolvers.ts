@@ -7,8 +7,13 @@ import type {
 } from "../../generated/graphql.ts";
 import type { PaymentProvider } from "../../payment-simulator.ts";
 import { readId, writeId } from "../../ids.ts";
-import { currentGuest, findLinkUser } from "../identity/index.ts";
+import {
+  currentCustomer,
+  currentPlatformUser,
+  findLinkUser,
+} from "../identity/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
+import { chooseEmail, findPlatformOrder } from "./accounts.ts";
 import { cancelOrder } from "./close-order.ts";
 import { placeOrder } from "./place-order.ts";
 import { payOrder } from "./pay-order.ts";
@@ -19,11 +24,20 @@ const mostAtOnce = 50;
 
 export function orderQueries(
   db: Db,
-): Pick<QueryResolvers, "linkedOrder" | "order" | "openOrder" | "orders"> {
+): Pick<
+  QueryResolvers,
+  "linkedOrder" | "order" | "openOrder" | "orders" | "platformOrder"
+> {
   return {
+    async platformOrder(_parent, { id }, caller) {
+      await currentPlatformUser(db, caller, "Order.view");
+      const uuid = readId("Order", id);
+      return uuid ? findPlatformOrder(db, uuid) : null;
+    },
+
     // Null both for a wrong ID and for the order of someone else: they look the same.
     async order(_parent, { id }, caller) {
-      const customerId = await currentGuest(db, caller);
+      const { id: customerId } = await currentCustomer(db, caller);
       const uuid = readId("Order", id);
       if (!uuid) return null;
       const [found] = await findOrders(db, customerId, {
@@ -59,7 +73,7 @@ export function orderQueries(
     },
 
     async openOrder(_parent, { musicEventId }, caller) {
-      const customerId = await currentGuest(db, caller);
+      const { id: customerId } = await currentCustomer(db, caller);
       const uuid = readId("MusicEvent", musicEventId);
       if (!uuid) return null;
       const [found] = await findOrders(db, customerId, {
@@ -70,7 +84,7 @@ export function orderQueries(
     },
 
     async orders(_parent, { first, after }, caller) {
-      const customerId = await currentGuest(db, caller);
+      const { id: customerId } = await currentCustomer(db, caller);
       if (first < 1 || first > mostAtOnce)
         throw refusal("invalidInput", `first must be from 1 to ${mostAtOnce}`);
       const last = after == null ? undefined : readId("Order", after);
@@ -109,12 +123,12 @@ export function orderChanges(
   };
   return {
     async placeOrder(_parent, { input }, caller) {
-      const customerId = await currentGuest(db, caller);
+      const { id: customerId } = await currentCustomer(db, caller);
       return read(customerId, await placeOrder(db, customerId, input));
     },
 
     async cancelOrder(_parent, { input }, caller) {
-      const customerId = await currentGuest(db, caller);
+      const { id: customerId } = await currentCustomer(db, caller);
       const id = readId("Order", input.orderId);
       if (!id) throw refusal("notFound", "We can't find this order");
       await cancelOrder(db, customerId, id);
@@ -122,20 +136,26 @@ export function orderChanges(
     },
 
     async payOrder(_parent, { input }, caller) {
-      const customerId = await currentGuest(db, caller);
+      const customer = await currentCustomer(db, caller);
+      const customerId = customer.id;
       const orderId = readId("Order", input.orderId);
       if (!orderId) throw refusal("notFound", "We can't find this order");
-      await payOrder(db, provider, sendSoon, customerId, { ...input, orderId });
+      await payOrder(db, provider, sendSoon, customerId, {
+        orderId,
+        outcome: input.outcome,
+        email: chooseEmail(customer, input.email),
+      });
       return read(customerId, orderId);
     },
 
     async resendConfirmation(_parent, { input }, caller) {
-      const customerId = await currentGuest(db, caller);
+      const customer = await currentCustomer(db, caller);
+      const customerId = customer.id;
       const orderId = readId("Order", input.orderId);
       if (!orderId) throw refusal("notFound", "We can't find this order");
       await sendConfirmationAgain(db, sendSoon, customerId, {
         orderId,
-        email: input.email,
+        email: chooseEmail(customer, input.email),
       });
       return read(customerId, orderId);
     },

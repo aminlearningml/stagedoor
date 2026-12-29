@@ -43,6 +43,35 @@ export async function saveConfirmation(
 const canGoAgain = (row: typeof message.$inferSelect): boolean =>
   row.messageStatus === "bounced" || row.messageStatus === "failed";
 
+/** Saves the email for a new password, in the transaction of its request (RFC-005). */
+export async function savePasswordReset(
+  db: Db,
+  sendSoon: SendSoon,
+  {
+    recipientUserId,
+    requestId,
+    email,
+  }: { recipientUserId: string; requestId: string; email: string },
+): Promise<void> {
+  const [added] = await db
+    .insert(notification)
+    .values({
+      recipientUserId,
+      template: "passwordReset",
+      subjectId: requestId,
+    })
+    .returning({ id: notification.id });
+  const [saved] = await db
+    .insert(message)
+    .values({
+      notificationId: added!.id,
+      channel: "email",
+      toRecipient: email,
+    })
+    .returning({ id: message.id });
+  await sendSoon(db, saved!.id);
+}
+
 /** What happened to the confirmation of each of these orders, by the ID of the order. */
 export async function findConfirmations(
   db: Db,

@@ -27,6 +27,8 @@ export const order = pgTable(
     id: id(),
     dateCreated: moment("dateCreated").notNull().defaultNow(),
     customerId: uuid("customerId").notNull(),
+    /** The account that it is also in. Empty when an account placed it itself. */
+    accountId: uuid("accountId"),
     organizerId: uuid("organizerId").notNull(),
     musicEventId: uuid("musicEventId").notNull(),
     idempotencyKey: text("idempotencyKey").notNull(),
@@ -48,6 +50,7 @@ export const order = pgTable(
       table.customerId,
       table.idempotencyKey,
     ),
+    index("Order_accountId").on(table.accountId),
     // One unpaid order per guest per concert (RFC-002).
     uniqueIndex("Order_unpaid")
       .on(table.customerId, table.musicEventId)

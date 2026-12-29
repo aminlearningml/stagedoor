@@ -1,0 +1,36 @@
+info:
+  name: Pay with the address of the account
+  type: graphql
+  seq: 8
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PayOrder($input: PayOrderInput!) {
+        payOrder(input: $input) {
+          id
+          orderStatus
+        }
+      }
+    variables: |-
+      {
+        "input": { "orderId": "{{orderId}}", "email": "{{anaEmail}}", "outcome": "succeed" }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("is paid", () => {
+          expect(res.body.data.payOrder.orderStatus).to.equal("paid");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

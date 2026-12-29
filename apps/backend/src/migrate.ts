@@ -22,7 +22,12 @@ const added = await db.transaction(async (transaction) => {
     transaction,
     await databaseNow(transaction),
   );
-  return { concerts, accounts: await loadDemoAccounts(transaction) };
+  return {
+    concerts,
+    accounts: await loadDemoAccounts(transaction, {
+      platform: process.env["DEMO_PLATFORM_ACCOUNTS"] === "true",
+    }),
+  };
 });
 log("info", "database is ready", {
   concertsAdded: added.concerts,

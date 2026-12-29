@@ -5,14 +5,15 @@ import { connectEmailSimulator } from "./email-simulator.ts";
 import { startJobs } from "./jobs.ts";
 import { log } from "./log.ts";
 import { sendDueMessages, sendMessage } from "./modules/notifications/index.ts";
-import { finishOrders, writeConfirmation } from "./modules/orders/index.ts";
+import { finishOrders } from "./modules/orders/index.ts";
 import { connectPaymentSimulator } from "./payment-simulator.ts";
+import { writeEmails } from "./write-emails.ts";
 
 const databaseUrl = required("DATABASE_URL");
 const database = connectDatabase(databaseUrl);
 const payments = connectPaymentSimulator(required("PAYMENT_SIMULATOR_URL"));
 const emails = connectEmailSimulator(required("EMAIL_SIMULATOR_URL"));
-const writeEmail = writeConfirmation(required("WEB_URL"));
+const writeEmail = writeEmails(required("WEB_URL"));
 const jobs = await startJobs(databaseUrl, {
   onRequest: {
     sendMessage: (id) => sendMessage(database.db, emails, writeEmail, id),

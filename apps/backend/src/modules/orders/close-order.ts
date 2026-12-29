@@ -5,6 +5,7 @@ import { writeId } from "../../ids.ts";
 import { errorText, log } from "../../log.ts";
 import { findLateHolds, releaseHold } from "../inventory/index.ts";
 import { hasOpenPayment } from "./pay-order.ts";
+import { isOf } from "./queries.ts";
 import { order } from "./tables.ts";
 
 /** How long a late hold waits for the answer about an open payment. */
@@ -21,7 +22,7 @@ export async function cancelOrder(
     const [found] = await transaction
       .select({ orderStatus: order.orderStatus })
       .from(order)
-      .where(and(eq(order.id, id), eq(order.customerId, customerId)))
+      .where(and(eq(order.id, id), isOf(customerId)))
       .for("update");
     if (!found) throw refusal("notFound", "We can't find this order");
     if (
