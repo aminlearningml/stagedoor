@@ -64,6 +64,11 @@ COPY apps/payment-simulator/src apps/payment-simulator/src
 CMD ["node", "apps/payment-simulator/src/main.ts"]
 
 FROM production AS email-simulator
+# Here it keeps its emails, on a volume.
+USER root
+RUN install --directory --owner=node /data
+USER node
+ENV EMAILS_FILE=/data/emails
 COPY apps/email-simulator/src apps/email-simulator/src
 CMD ["node", "apps/email-simulator/src/main.ts"]
 
