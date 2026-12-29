@@ -4,7 +4,7 @@
 
 This is the design of steps 10 and 11 in the [roadmap](../00-roadmap.md). It relies on [ADR-002](../adr/002-parts-of-the-system.md), [ADR-003](../adr/003-data-model.md), [ADR-006](../adr/006-tech-stack.md) and [ADR-010](../adr/010-tests-and-requests.md).
 
-**In short:** a visitor signs in with a demo account, makes a concert, puts it on sale, and sees how many tickets are sold. Another visitor can buy those tickets. We build the backend of both steps first, and then one rough dashboard for both.
+**In short:** a visitor signs in with a demo account, makes a concert, puts it on sale, and sees how many tickets are sold. Another visitor can buy those tickets. Now we build only the backend of both steps. The screens are designed here too, and are built later.
 
 # Part 1: For the Owner
 
@@ -59,9 +59,11 @@ flowchart LR
 | **5** | **The dashboard has its own session** of 12 hours, next to the guest session | With one session, someone's guest orders would go into an account that every visitor can open | An organiser buys tickets as a guest, and not with the dashboard account |
 | **6** | **Demo passwords are public,** and the sign-in is real | Everybody can try it, and we still build and test a real sign-in | There is no limit per account on wrong passwords yet. That limit must exist before the first account with a secret password (Phase 3) |
 
-**When a concert is gone, its orders stay.** A guest still sees the order and the tickets, and can still pay for tickets that are held. The link from the order to the concert opens "We can't find this concert", which now adds "Concerts that visitors make disappear after a day."
+**When a concert is gone, its orders stay.** A guest still sees the order and the tickets, and can still pay for tickets that are held. The link from the order to the concert opens "We can't find this concert", which also says, from step 13 on, "Concerts that visitors make disappear after a day."
 
-**If this is merged before the first release** (step 8), then that release has the dashboard too. Sign-in and permissions still get their own security review, before that release. The dashboard never goes online without that review.
+**Now we build only the backend.** The screens come later, when the Owner asks for them (step 13). We design them now, so the backend gives them everything they need. Until then, the Owner tries the backend with Bruno, on their own computer.
+
+**A release before that has no way in to the dashboard.** The backend online accepts only the queries of the web app, and sign-in isn't one of them yet. Sign-in and permissions get their own security review before the screens go online.
 
 **Needed from outside:** nothing. Argon2id, which hashes passwords, is [part of Node.js](https://nodejs.org/api/crypto.html). There is no new website, library, account or key.
 
@@ -454,8 +456,8 @@ The roles `support` and `admin` of ADR-003 are added when Phase 3 builds their p
 
 **"Gone" needs no job.** Every query of Catalog leaves out a concert whose `expires` has passed, and so do new orders. Only orders that exist still find it, as they already do for a concert that isn't published. Step 8 removes old rows, but keeps a concert as long as an order refers to it: the order reads its concert, and fails without it.
 
-## 9. Screens
-A rough dashboard, from the components we have. Every page has the demo band, works from 360 pixels wide and with only a keyboard, and says in one line that others see what you make.
+## 9. Screens (built later)
+This says what the screens do and what they need from the backend. We build them in step 13, from shared components. Every page has the demo band, works from 360 pixels wide and with only a keyboard, and says in one line that others see what you make.
 
 | Address | What the user sees | From the API |
 | :--- | :--- | :--- |
@@ -465,7 +467,7 @@ A rough dashboard, from the components we have. Every page has the demo band, wo
 | `/dashboard/concerts/<id>` | A draft: what is filled in, "Publish", "Change" and "Delete". Published: the sales per ticket type, pause or resume, and a link to the public page | `organizerMusicEvent`, `publishMusicEvent`, `deleteMusicEvent`, `pauseOffer`, `resumeOffer` |
 | `/dashboard/concerts/<id>/edit` | The same form, filled in | `organizerMusicEvent` with `version`, `updateMusicEvent` |
 
-Every public page gets a link "For organisers" at the bottom.
+Every public page then gets a link "For organisers" at the bottom.
 
 ### What the user reads
 
@@ -491,7 +493,9 @@ The user types times on the clock of the venue. The web app turns them into UTC 
 ## 10. How We Test It
 We need no new type of test. The levels are those of [ADR-010](../adr/010-tests-and-requests.md).
 
-**There are no browser tests in these steps.** The Owner decided this on 29 December 2026, to deliver faster while the screens still change. The cost: no test notices a problem with focus, with only a keyboard or on a phone. The coder tries that by hand before opening pull request 3, and says there what was tried.
+**There are no browser tests in these steps.** The Owner decided this on 29 December 2026, to deliver faster while the screens still change. The cost: no test notices a problem with focus, with only a keyboard or on a phone. The coder tries that by hand before opening the pull request with the screens, and says there what was tried.
+
+The tests about pages, the web app's routes, return addresses and typed times come with the screens.
 
 | Risk | Test | Level |
 | :--- | :--- | :--- |
@@ -524,15 +528,15 @@ We need no new type of test. The levels are those of [ADR-010](../adr/010-tests-
 
 | Pull request | What it adds |
 | :--- | :--- |
-| **1. The backend of step 10** | The accounts, sessions, roles and permissions. `signIn`, `signOut`, `currentUser`, `demoAccounts`, `organizerMusicEvents` and `organizerMusicEvent` with their sales, and the repair of the demo data |
-| **2. The backend of step 11** | Everything else in the contract |
-| **3. The dashboard** | All screens, for both steps. It ticks steps 10 and 11, and this RFC becomes Implemented |
+| **1. The backend of step 10** | The accounts, sessions, roles and permissions. `signIn`, `signOut`, `currentUser`, `demoAccounts`, `organizerMusicEvents` and `organizerMusicEvent` with their sales, and the repair of the demo data. It ticks step 10 |
+| **2. The backend of step 11** | Everything else in the contract. It ticks step 11 |
+| **Later: the screens** | Step 13 of the roadmap: section 9, the cookie, and the times in the form. This RFC then becomes Implemented |
 
 - **Each backend is ready when the Owner can try it with Bruno.** The requests are in the collection: the normal flow and each error of section 5. So the Bruno setup of ADR-010 comes before pull request 1.
-- **They are built one after another.** With two coders, the sign-in page and the lists of concerts can be built next to pull request 2, after pull request 1 is merged.
+- **They are built one after another,** because the second needs the permissions of the first.
 - **The part is risky,** so the tester and the coder run on Opus, as the build step says.
 
-**New components:** table, tabs, select, dialog, and a date and time field. They come from React Aria, which [ADR-008](../adr/008-interface-components.md) chose.
+**New components, with the screens:** table, tabs, select, dialog, and a date and time field. They come from React Aria, which [ADR-008](../adr/008-interface-components.md) chose.
 
 ## 12. Not in This Step
 

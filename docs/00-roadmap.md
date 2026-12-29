@@ -45,13 +45,14 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 - [ ] **9. Load test.** We measure the normal load of [ADR-001](adr/001-first-scope-and-load.md) on a separate copy, and check that nothing was oversold. *Needs 8.*
 
 **An organiser sells**
-- [ ] **10. Sign in to the dashboard.** There are demo accounts for an owner and for staff, and each sees what their role allows. Sign-in gets its own security review. *Needs 6. It goes online only after that review, with the release of step 8 or a later one.*
-- [ ] **11. Put a concert on sale.** An organiser creates a concert, publishes it, and sees how many tickets are sold. *Needs 10.* We build the backend of 10 and 11 first, and then one dashboard for both, as [RFC-004](rfcs/004-organiser-dashboard.md) says.
+- [ ] **10. Sign in as an organiser: the backend.** There are demo accounts for an owner and for staff, and each can do and see what their role allows. *Needs 6.*
+- [ ] **11. Put a concert on sale: the backend.** An organiser creates a concert, publishes it, and sees how many tickets are sold. The Owner tries it with requests. *Needs 10.*
 - [ ] **12. The first post.** Next to the marketplace, it tells how we got from the request to the stack. *Needs 3, and 9 if it uses those results.*
+- [ ] **13. The dashboard's screens.** Later, when the Owner asks for them. [RFC-004](rfcs/004-organiser-dashboard.md) already says what they do and need. Sign-in gets its own security review before they go online. *Needs 8 and 11.*
 
 **Why buying comes before the dashboard:** it is the hardest part, and every release ends with a test purchase.
 
-**Designs (RFCs) come first** for 3, for 4 and 5 together, and for 6, 10, 11 and 12. The others show customers and organisers nothing new. If one does after all, it gets an RFC too.
+**Designs (RFCs) come first** for 3, for 4 and 5 together, and for 6, for 10, 11 and 13 together, and for 12. The others show customers and organisers nothing new. If one does after all, it gets an RFC too.
 
 **Done when** anyone can buy a ticket and put a made-up concert on sale, online and monitored, without signing up.
 
