@@ -45,8 +45,8 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 - [ ] **9. Load test.** We measure the normal load of [ADR-001](adr/001-first-scope-and-load.md) on a separate copy, and check that nothing was oversold. *Needs 8.*
 
 **An organiser sells**
-- [ ] **10. Sign in to the dashboard.** There are demo accounts for an owner and for staff, and each sees what their role allows. Sign-in gets its own security review. *Needs 8.*
-- [ ] **11. Put a concert on sale.** An organiser creates a concert, publishes it, and sees how many tickets are sold. This is the second release. *Needs 10.*
+- [ ] **10. Sign in to the dashboard.** There are demo accounts for an owner and for staff, and each sees what their role allows. Sign-in gets its own security review. *Needs 6. It goes online only after that review, with the release of step 8 or a later one.*
+- [ ] **11. Put a concert on sale.** An organiser creates a concert, publishes it, and sees how many tickets are sold. *Needs 10.* We build the backend of 10 and 11 first, and then one dashboard for both, as [RFC-004](rfcs/004-organiser-dashboard.md) says.
 - [ ] **12. The first post.** Next to the marketplace, it tells how we got from the request to the stack. *Needs 3, and 9 if it uses those results.*
 
 **Why buying comes before the dashboard:** it is the hardest part, and every release ends with a test purchase.
