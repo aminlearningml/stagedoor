@@ -17,7 +17,11 @@ const checks: PartChecks = {
 
 async function listen(partChecks: PartChecks) {
   const server = (
-    await createServer({ checks: partChecks, knownQueries })
+    await createServer({
+      checks: partChecks,
+      db: database.db,
+      knownQueries,
+    })
   ).listen(0);
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
   return { server, url };

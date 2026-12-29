@@ -8,5 +8,7 @@ One program and one image ([ADR-006](../../docs/adr/006-tech-stack.md)). `src/ma
 | Run all its checks | `./check.sh` |
 
 - **`schema.graphql`** is the contract. The resolver types are generated from it.
-- **A module** gets its own folder in `src/modules/`, and others use only its `index.ts`. There are none yet.
-- **Sample data:** there is none until the first table, in step 3.
+- **A module** has its own folder in `src/modules/`, and others use only its `index.ts`. There are three: `identity`, `catalog` and `inventory`.
+- **Tables** are in the `tables.ts` of their module. After changing one, run `npm run db:generate --workspace apps/backend`, which writes a migration in `migrations/`.
+- **Before the backend starts,** `src/migrate.ts` runs the migrations, and fills empty tables with the demo concerts of `src/demo/`.
+- **To start over** with new demo data: `docker compose down --volumes`, then start again. This deletes your local database.

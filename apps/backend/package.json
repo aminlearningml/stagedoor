@@ -5,6 +5,8 @@
   "scripts": {
     "generate": "graphql-codegen --config codegen.yml",
     "check:types": "tsc -p tsconfig.json",
+    "db:generate": "drizzle-kit generate && prettier --write migrations",
+    "migrate": "node src/migrate.ts",
     "start": "node src/main.ts",
     "start:worker": "node src/worker.ts"
   },

@@ -37,6 +37,7 @@ services:
       EMAIL_SIMULATOR_URL: http://email-simulator:4003
     depends_on:
       database: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
     healthcheck:
       <<: *health
       test:
@@ -69,6 +70,17 @@ services:
           -e,
           "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
         ]
+
+  # Brings the tables up to date, fills empty ones with the demo concerts, and stops.
+  # It builds the same image as the backend, so it can run before the backend starts.
+  migrate:
+    build: { <<: *build, target: backend }
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    command: [node, apps/backend/src/migrate.ts]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      database: { condition: service_healthy }
 
   # The same image as the backend, started with another command.
   worker:

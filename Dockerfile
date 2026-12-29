@@ -37,6 +37,7 @@ USER node
 FROM production AS backend
 COPY apps/backend/schema.graphql apps/backend/
 COPY apps/backend/src apps/backend/src
+COPY apps/backend/migrations apps/backend/migrations
 # The only queries it accepts are the ones the web app was built with.
 COPY --from=source /app/apps/web/generated/persisted-documents.json apps/backend/known-queries.json
 ENV KNOWN_QUERIES_FILE=apps/backend/known-queries.json

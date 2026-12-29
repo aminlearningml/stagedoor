@@ -25,7 +25,98 @@ type SystemPart @cacheControl(maxAge: 0, scope: PUBLIC) {
   works: Boolean!
 }
 
+"A moment in UTC, in the format of RFC 3339."
+scalar DateTime
+
+enum EventStatus {
+  scheduled
+  postponed
+  rescheduled
+  cancelled
+}
+
+"Why a ticket type can or can't be bought. inStock means that there is nothing to say."
+enum OfferAvailability {
+  saleEnded
+  onSaleLater
+  soldOut
+  salePaused
+  limitedAvailability
+  inStock
+}
+
+"An organiser."
+type Organization @cacheControl(maxAge: 10, scope: PUBLIC) {
+  id: ID!
+  name: String!
+}
+
+"A venue."
+type Place @cacheControl(maxAge: 10, scope: PUBLIC) {
+  id: ID!
+  name: String!
+  streetAddress: String!
+  addressLocality: String!
+  addressCountry: String!
+  "A name from the IANA list, such as Europe/Amsterdam. Its concerts are shown in this zone."
+  timeZone: String!
+  maximumAttendeeCapacity: Int!
+}
+
+"An artist or band."
+type MusicGroup @cacheControl(maxAge: 10, scope: PUBLIC) {
+  id: ID!
+  name: String!
+}
+
+"A ticket type."
+type Offer @cacheControl(maxAge: 10, scope: PUBLIC) {
+  id: ID!
+  name: String!
+  priceInCents: Int!
+  price: String!
+  priceCurrency: String!
+  "When its sale starts."
+  validFrom: DateTime!
+  validThrough: DateTime
+  availability: OfferAvailability!
+}
+
+"A concert."
+type MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC) {
+  id: ID!
+  name: String!
+  eventStatus: EventStatus!
+  doorTime: DateTime
+  "For a postponed concert this is the old date, which is no longer the date."
+  startDate: DateTime!
+  endDate: DateTime
+  location: Place!
+  organizer: Organization!
+  "Who plays, the main act first."
+  performer: [MusicGroup!]!
+  "Without the withdrawn ones, the cheapest first."
+  offers: [Offer!]!
+  "soldOut, limitedAvailability or inStock. Null when no ticket type is open for sale any more."
+  availability: OfferAvailability
+  "The lowest price of the types whose sale has not ended."
+  lowPriceInCents: Int
+  lowPrice: String
+  priceCurrency: String
+}
+
+type MusicEventPage @cacheControl(maxAge: 10, scope: PUBLIC) {
+  musicEvents: [MusicEvent!]!
+  "Pass it as \"after\" for the next page. Null on the last page."
+  nextCursor: String
+}
+
 type Query {
   "Asks each part now. An answer at all means that the backend itself works."
   systemParts: [SystemPart!]!
+  "Upcoming concerts, soonest first. A search finds them by name, artist, venue or city."
+  musicEvents(search: String, first: Int! = 20, after: String): MusicEventPage!
+    @cacheControl(maxAge: 10, scope: PUBLIC)
+  "Null when there is no such concert, or it isn't published."
+  musicEvent(id: ID!): MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC)
 }
