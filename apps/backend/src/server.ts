@@ -8,6 +8,7 @@ import { dateTime } from "./date-time.ts";
 import type { Db } from "./database.ts";
 import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
+import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
 import { catalogQueries } from "./modules/catalog/index.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
@@ -22,13 +23,13 @@ export async function createServer(options: {
   db: Db;
   knownQueries: KnownQueries;
 }) {
-  const resolvers: Resolvers = {
+  const resolvers: Resolvers = withReadableIds(typeDefs, {
     DateTime: dateTime,
     Query: {
       systemParts: () => systemParts(options.checks),
       ...catalogQueries(options.db),
     },
-  };
+  });
   const apollo = new ApolloServer({
     typeDefs,
     resolvers,

@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import type { MusicEvent } from "../../generated/graphql.ts";
+import { writeId } from "../../ids.ts";
 import { organizationNames } from "../identity/index.ts";
 import { placesLeft } from "../inventory/index.ts";
 import { musicEventAvailability, offerAvailability } from "./availability.ts";
@@ -162,7 +163,8 @@ export async function complete(
 // No foreign key crosses a module, so a wrong ID shows here and not as an empty name.
 function organizer(id: string, names: Map<string, string>) {
   const name = names.get(id);
-  if (name === undefined) throw new Error(`Organization ${id} is missing`);
+  if (name === undefined)
+    throw new Error(`${writeId("Organization", id)} is missing`);
   return { id, name };
 }
 

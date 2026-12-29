@@ -75,7 +75,8 @@ In schema.org a name with "date" can include a time, and ours always does. A dat
 | :--- | :--- | :--- |
 | **Money** | Stored once, as a whole number of cents, so nothing is lost by rounding. The API gives both `priceInCents` and schema.org's `price`, which the backend calculates. A request sends only the cents | `"priceInCents": 5000, "price": "50.00"` |
 | **Currency** | ISO 4217, always next to an amount | `EUR` |
-| **ID** | A UUID. Outside the database it is text that nobody takes apart. We use version 7, which sorts by time, so new rows stay together in an index | `0198c2f0-…` |
+| **ID in the database** | A UUID. We use version 7, which sorts by time, so new rows stay together in an index | `0198c2f0-7b3e-…` |
+| **ID outside the database,** such as in the API, an address or a log | The table in camelCase, an underscore, and the UUID without hyphens. An ID with another prefix, or none, is not found | `musicEvent_0198c2f07b3e…` |
 | **Secret code,** such as in a ticket or a link | Fully random, never an ID, because version 7 shows when it was made | `ticketToken` |
 | **Country and language** | ISO 3166-1 and BCP 47 | `NL`, `nl-NL` |
 | **Unknown or not there** | `null`, never an empty text or 0 | `"dateSent": null` |
@@ -88,7 +89,7 @@ Our API uses GraphQL, as [ADR-006](adr/006-tech-stack.md) decides. The file `sch
 | What | Rule | Example |
 | :--- | :--- | :--- |
 | **Type** | The name of the table | `MusicEvent` |
-| **Query for one thing** | The type in camelCase | `musicEvent(id: "…")` |
+| **Query for one thing** | The type in camelCase | `musicEvent(id: "musicEvent_…")` |
 | **Query for a list** | Its plural | `musicEvents(first: 20)` |
 | **Change** (a mutation) | A verb first, then what it changes | `placeOrder`, `cancelMusicEvent` |
 | **Input of a change** | One `input`, with a type that is named after the change | `PlaceOrderInput` |

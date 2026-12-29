@@ -40,7 +40,7 @@ const query = graphql(`
 
 export type Concert = NonNullable<ConcertQuery["musicEvent"]>;
 
-const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isId = /^musicEvent_[0-9a-f]{32}$/;
 
 const ask = keepFor(10_000, async (id: string) => {
   const data = await askBackend(query, { id });
@@ -50,5 +50,5 @@ const ask = keepFor(10_000, async (id: string) => {
 /** Null when there is no such concert. Throws when the backend doesn't answer. */
 export async function findConcert(id: string): Promise<Concert | null> {
   // An address that can't be a concert never reaches the backend or the memory.
-  return isId.test(id) ? ask(id.toLowerCase()) : null;
+  return isId.test(id) ? ask(id) : null;
 }

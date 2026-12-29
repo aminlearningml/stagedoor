@@ -1,4 +1,4 @@
-import { isUuid } from "./uuid.ts";
+import { isUuid } from "../../ids.ts";
 
 // Two concerts can start at the same moment, so the start alone is not enough.
 export interface Position {
