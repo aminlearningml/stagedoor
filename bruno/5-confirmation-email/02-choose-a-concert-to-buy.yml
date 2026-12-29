@@ -1,0 +1,52 @@
+info:
+  name: Choose a concert to buy
+  type: graphql
+  seq: 2
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query ConcertOffers($search: String) {
+        musicEvents(search: $search, first: 50) {
+          musicEvents {
+            id
+            name
+            eventStatus
+            availability
+            offers {
+              id
+              name
+              price
+              availability
+            }
+          }
+        }
+      }
+    variables: "{}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        // "inStock" means more than 10 left, so that a run never sells out by itself.
+        const inStock = (offer) => offer.availability === "inStock";
+        const concert = res.body.data.musicEvents.musicEvents.find((one) =>
+          one.offers.some(inStock),
+        );
+        bru.setVar("concertId", concert.id);
+        bru.setVar("offerId", concert.offers.find(inStock).id);
+    - type: tests
+      code: |-
+        test("has a concert with tickets for sale", () => {
+          expect(bru.getVar("offerId")).to.match(/^typ_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

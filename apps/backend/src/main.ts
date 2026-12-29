@@ -13,7 +13,11 @@ const database = connectDatabase(databaseUrl);
 const workerUrl = required("WORKER_URL");
 const paymentUrl = required("PAYMENT_SIMULATOR_URL");
 const emailUrl = required("EMAIL_SIMULATOR_URL");
-const queriesFile = process.env["KNOWN_QUERIES_FILE"];
+// The second list is for Bruno, and only compose.yaml names it (ADR-010).
+const queryFiles = [
+  process.env["KNOWN_QUERIES_FILE"],
+  process.env["MORE_KNOWN_QUERIES_FILE"],
+].filter((file) => file !== undefined);
 
 const jobs = await openJobSender(databaseUrl, ["sendMessage"]);
 
@@ -30,8 +34,8 @@ const app = await createServer({
     paymentSimulator: () => answersHealth(paymentUrl),
     emailSimulator: () => answersHealth(emailUrl),
   },
-  // Without the list, the backend refuses every query.
-  knownQueries: queriesFile ? readKnownQueries(queriesFile) : {},
+  // Without a list, the backend refuses every query.
+  knownQueries: readKnownQueries(queryFiles),
 });
 const server = app.listen(4000, (error) => {
   if (error) throw error;

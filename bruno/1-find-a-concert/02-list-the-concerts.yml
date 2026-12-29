@@ -1,0 +1,58 @@
+info:
+  name: List the concerts
+  type: graphql
+  seq: 2
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Concerts($search: String, $after: String) {
+        musicEvents(search: $search, after: $after) {
+          musicEvents {
+            id
+            name
+            eventStatus
+            startDate
+            availability
+            lowPrice
+            priceCurrency
+            location {
+              name
+              addressLocality
+              timeZone
+            }
+          }
+          nextCursor
+        }
+      }
+    variables: "{}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const { musicEvents, nextCursor } = res.body.data.musicEvents;
+        bru.setVar("concertId", musicEvents[0].id);
+        bru.setVar("nextCursor", nextCursor);
+    - type: tests
+      code: |-
+        test("gives a first page of 20 concerts", () => {
+          expect(res.body.data.musicEvents.musicEvents).to.have.length(20);
+        });
+
+        test("gives the soonest first", () => {
+          const dates = res.body.data.musicEvents.musicEvents.map(
+            (one) => one.startDate,
+          );
+          expect(dates).to.deep.equal([...dates].sort());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

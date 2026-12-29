@@ -40,7 +40,8 @@ The repo has a collection of requests for each backend feature: the normal flow 
 
 - `compose.yaml`, which is only for your own computer and the checks, opens the port of the backend on `127.0.0.1`.
 - It also gives the backend a second list of known queries: those of the collection. The image stays the same, and its own list has only the queries of the web app.
-- Production doesn't use `compose.yaml`. Its settings never name the second list or open that port, and a check guards this when those settings arrive in step 2.
+- A small helper program, the time skipper, changes the times of one order in the database. So Bruno can show an ended hold or a refund without a wait of minutes. It is only in `compose.yaml`, and not in the image.
+- Production doesn't use `compose.yaml`. Its settings never name the second list, open that port or start the time skipper, and a check guards this when those settings arrive in step 2.
 
 ### 3. A target for the check
 `./check.sh` takes at most **2 minutes** on GitHub. This is a target, not a measurement. When it takes longer, we look at the slowest part first.

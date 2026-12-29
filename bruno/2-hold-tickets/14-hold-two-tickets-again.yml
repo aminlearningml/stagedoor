@@ -1,0 +1,60 @@
+info:
+  name: Hold two tickets again
+  type: graphql
+  seq: 14
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PlaceOrder($input: PlaceOrderInput!) {
+        placeOrder(input: $input) {
+          id
+          orderStatus
+          expires
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+          payment {
+            paymentStatus
+            refund {
+              refundStatus
+              amount
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "idempotencyKey": "{{key}}",
+          "musicEventId": "{{concertId}}",
+          "orderedItem": [{ "offerId": "{{offerId}}", "orderQuantity": 2 }]
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: bru.setVar("key", require("uuid").v4());
+    - type: after-response
+      code: bru.setVar("orderId", res.body.data.placeOrder.id);
+    - type: tests
+      code: |-
+        test("holds two tickets until a payment", () => {
+          const order = res.body.data.placeOrder;
+          expect(order.orderStatus).to.equal("paymentDue");
+          expect(order.ticketCount).to.equal(2);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

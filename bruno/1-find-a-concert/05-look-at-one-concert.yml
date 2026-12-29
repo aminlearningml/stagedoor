@@ -1,0 +1,59 @@
+info:
+  name: Look at one concert
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Concert($id: ID!) {
+        musicEvent(id: $id) {
+          id
+          name
+          eventStatus
+          hasStarted
+          doorTime
+          startDate
+          endDate
+          location {
+            name
+            streetAddress
+            addressLocality
+            timeZone
+          }
+          organizer {
+            name
+          }
+          performer {
+            name
+          }
+          offers {
+            id
+            name
+            price
+            priceCurrency
+            validFrom
+            availability
+          }
+        }
+      }
+    variables: '{ "id": "{{concertId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("gives the concert with its ticket types", () => {
+          expect(res.body.data.musicEvent.id).to.equal(bru.getVar("concertId"));
+          expect(res.body.data.musicEvent.offers).to.not.be.empty;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

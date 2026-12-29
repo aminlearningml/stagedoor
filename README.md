@@ -13,6 +13,9 @@ You need Docker and Git.
 
 `docker compose up --build` starts everything. Then open http://localhost:3000, which lists the concerts. http://localhost:3000/status shows whether each part works. `docker compose down` stops it all.
 
+## Try the Backend
+The [Bruno](https://www.usebruno.com/) app sends requests to the backend, without a screen. Start Stagedoor, and open the folder [`bruno/`](bruno/README.md) in Bruno. If a port is taken on your computer, set `WEB_PORT`, `BACKEND_PORT` or `TIME_SKIPPER_PORT`. Bruno needs the last two in the Vars of the collection.
+
 ## Check It
 
 - **Once, after you clone:** `git config core.hooksPath .githooks` scans for passwords and keys before every push.

@@ -1,0 +1,56 @@
+info:
+  name: Pay
+  type: graphql
+  seq: 4
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PayOrder($input: PayOrderInput!) {
+        payOrder(input: $input) {
+          id
+          orderStatus
+          expires
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+          payment {
+            paymentStatus
+            refund {
+              refundStatus
+              amount
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "orderId": "{{orderId}}",
+          "email": "bruno@example.com",
+          "outcome": "succeed"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the order is paid", () => {
+          const order = res.body.data.payOrder;
+          expect(order.payment.paymentStatus).to.equal("complete");
+          expect(order.orderStatus).to.equal("paid");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
