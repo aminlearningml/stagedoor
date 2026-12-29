@@ -22,7 +22,8 @@ services:
 
   worker:
     <<: *watched
-    command: [node, --watch-path=/app/dev/backend/src, /app/dev/backend/src/worker.ts]
+    command:
+      [node, --watch-path=/app/dev/backend/src, /app/dev/backend/src/worker.ts]
 
   payment-simulator:
     command:
