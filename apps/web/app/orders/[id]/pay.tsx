@@ -35,6 +35,7 @@ export function Pay({
   const [code, setCode] = useState<string>();
 
   const pay = () => {
+    if (isPending) return;
     if (!/^[a-z0-9._+-]{1,64}$/i.test(name)) {
       setCode("invalidInput");
       return;
@@ -52,7 +53,14 @@ export function Pay({
   };
 
   return (
-    <section aria-label="Pay" className={styles.pay}>
+    <form
+      aria-label="Pay"
+      className={styles.pay}
+      onSubmit={(event) => {
+        event.preventDefault();
+        pay();
+      }}
+    >
       <TextField
         label="Made-up email address"
         ending={ending}
@@ -71,7 +79,7 @@ export function Pay({
         onChange={setOutcome}
       />
       <p>
-        <Button isPending={isPending} onPress={pay}>
+        <Button type="submit" isPending={isPending}>
           {isPending ? "Paying" : "Pay"} {total}
         </Button>
       </p>
@@ -84,6 +92,6 @@ export function Pay({
           </p>
         </Message>
       )}
-    </section>
+    </form>
   );
 }

@@ -537,7 +537,7 @@ test("my orders shows what became of each, and leads to older ones", async ({
     `with older as (
        insert into "Order" (id, "dateCreated", "customerId", "organizerId", "musicEventId", "idempotencyKey", "requestHash", "orderStatus", "ticketCount", "totalInCents", "priceCurrency", "dateClosed")
        select uuidv7(n * interval '-1 minute'), now() - n * interval '1 minute', "customerId", "organizerId", "musicEventId", 'older ' || n, 'x',
-         case when n = 1 then 'expired' else 'cancelled' end, case when n = 21 then 9 else 2 end, 11000, 'EUR', now()
+         case n when 1 then 'expired' when 2 then 'paid' else 'cancelled' end, case when n = 21 then 9 else 2 end, 11000, 'EUR', case when n <> 2 then now() end
        from "Order", generate_series(1, 21) n where id = $1::uuid
        returning id
      )
@@ -549,8 +549,11 @@ test("my orders shows what became of each, and leads to older ones", async ({
   const rows = page.getByRole("main").getByRole("listitem");
   await expect(rows).toHaveCount(20);
   await expect(rows.nth(0)).toContainText("Held, not paid yet");
-  await expect(rows.nth(1)).toContainText("Expired");
-  await expect(rows.nth(2)).toContainText("Let go");
+  await expect(rows.nth(1)).toContainText("Paid");
+  await expect(rows.nth(2)).toContainText("Expired");
+  await expect(rows.nth(3)).toContainText("Let go");
+  // With more pages, a total could miss an order.
+  await expect(page.getByText(/tickets paid/)).toHaveCount(0);
   await page.getByRole("link", { name: "Older orders" }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.last()).toContainText("9 tickets");

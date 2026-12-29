@@ -17,7 +17,7 @@
 }
 
 .option[data-focus-visible] {
-  outline: var(--focus-ring) solid var(--action);
+  outline: var(--focus-ring) solid var(--text);
 }
 
 .mark {

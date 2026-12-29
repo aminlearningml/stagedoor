@@ -236,7 +236,9 @@ test("nobody can pay for the order of another guest, or from another site", asyn
     data: {},
   });
   expect(await other.cookies()).toHaveLength(1);
-  expect((await payFrom(other.request, origin)).ok()).toBe(false);
+  const refused = await payFrom(other.request, origin);
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toEqual({ code: "notFound" });
   // With the guest's own cookie.
   const elsewhere = await payFrom(page.request, "https://elsewhere.example");
   expect(elsewhere.status()).toBe(403);
@@ -252,7 +254,7 @@ test("says what is wrong with an address", async ({ page }) => {
   await pay(page).click();
   await expect(field).toHaveAccessibleDescription(/Use 1 to 64 letters/);
   await field.fill("ana");
-  await pay(page).click();
+  await field.press("Enter");
   await expect(tickets(page)).toBeVisible();
 });
 

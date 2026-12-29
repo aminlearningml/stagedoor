@@ -6,7 +6,7 @@ Customers find and buy tickets. Organisers offer them through a dashboard or an 
 
 This repo shows how the system gets built as much as the system itself: the questions, the options, the decisions and the measured results.
 
-**Status:** the design [decisions](docs/adr/) are made, including the tech stack. Visitors can find a concert and hold tickets for 10 minutes, but can't pay for them yet. The [roadmap](docs/00-roadmap.md) shows the steps we take to build it.
+**Status:** the design [decisions](docs/adr/) are made, including the tech stack. Visitors can find a concert, hold tickets for 10 minutes, and pay for them with a simulated payment. The confirmation email isn't there yet. The [roadmap](docs/00-roadmap.md) shows the steps we take to build it.
 
 ## Start It
 You need Docker and Git.
