@@ -14,6 +14,7 @@ import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
 import { catalogQueries } from "./modules/catalog/index.ts";
 import { startGuestSession } from "./modules/identity/index.ts";
+import { orderChanges, orderQueries } from "./modules/orders/index.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
 
 const typeDefs = readFileSync(
@@ -32,10 +33,12 @@ export async function createServer(options: {
     Mutation: {
       startGuestSession: (_parent, _input, caller) =>
         startGuestSession(options.db, caller.sessionToken),
+      ...orderChanges(options.db),
     },
     Query: {
       systemParts: () => systemParts(options.checks),
       ...catalogQueries(options.db),
+      ...orderQueries(options.db),
     },
   });
   const apollo = new ApolloServer({

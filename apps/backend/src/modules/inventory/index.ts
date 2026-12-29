@@ -2,6 +2,13 @@ import { eq, inArray } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import { stock, stockPool } from "./tables.ts";
 
+export {
+  findHoldEnds,
+  findLateHolds,
+  holdTickets,
+  releaseHold,
+} from "./holds.ts";
+
 export interface PlacesLeft {
   /** The lower of the offer's own counter and that of the shared places. */
   of(offerId: string): number;

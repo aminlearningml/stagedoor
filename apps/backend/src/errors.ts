@@ -1,15 +1,26 @@
 import type { ErrorRequestHandler } from "express";
-import type { GraphQLFormattedError } from "graphql";
+import { GraphQLError, type GraphQLFormattedError } from "graphql";
 import { errorText, log } from "./log.ts";
 
-// The codes of docs/conventions.md, section 4. A module adds its own, such as soldOut.
-const ourCodes = new Set([
+// The codes of docs/conventions.md, section 4, and then the ones of RFC-002.
+const codes = [
   "unauthenticated",
   "forbidden",
   "notFound",
   "invalidInput",
   "queryTooExpensive",
-]);
+  "soldOut",
+  "notForSale",
+  "alreadyHolding",
+  "keyReused",
+  "orderClosed",
+] as const;
+const ourCodes: ReadonlySet<string> = new Set(codes);
+
+/** An answer that says no, with a code for programs and a sentence for people. */
+export const refusal = (code: (typeof codes)[number], message: string) =>
+  new GraphQLError(message, { extensions: { code } });
+
 // Apollo's codes for a request that we could not accept.
 const badRequestCodes = new Set([
   "BAD_USER_INPUT",

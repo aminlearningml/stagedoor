@@ -1,9 +1,15 @@
 import express from "express";
 import { required } from "./config.ts";
+import { connectDatabase } from "./database.ts";
 import { startJobs } from "./jobs.ts";
 import { log } from "./log.ts";
+import { expireLateOrders } from "./modules/orders/index.ts";
 
-const jobs = await startJobs(required("DATABASE_URL"));
+const databaseUrl = required("DATABASE_URL");
+const database = connectDatabase(databaseUrl);
+const jobs = await startJobs(databaseUrl, {
+  everyMinute: { releaseLateHolds: () => expireLateOrders(database.db) },
+});
 
 const app = express();
 app.disable("x-powered-by");
@@ -17,5 +23,5 @@ const server = app.listen(4001, (error) => {
 
 process.once("SIGTERM", () => {
   server.close();
-  void jobs.stop();
+  void jobs.stop().finally(() => database.close());
 });

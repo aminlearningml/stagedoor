@@ -4,7 +4,11 @@ import type { MusicEvent } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
 import { organizationNames } from "../identity/index.ts";
 import { placesLeft } from "../inventory/index.ts";
-import { musicEventAvailability, offerAvailability } from "./availability.ts";
+import {
+  isForSale,
+  musicEventAvailability,
+  offerAvailability,
+} from "./availability.ts";
 import type { Position } from "./cursor.ts";
 import {
   musicEvent,
@@ -64,6 +68,40 @@ export function findPublished(db: Db, now: Date, id: string) {
     .from(musicEvent)
     .innerJoin(place, eq(musicEvent.placeId, place.id))
     .where(and(isPublished(now), eq(musicEvent.id, id)));
+}
+
+/** Also concerts that aren't published any more: someone can still have an order for one. */
+export async function findMusicEvents(
+  db: Db,
+  ids: string[],
+): Promise<MusicEvent[]> {
+  const rows = await db
+    .select({ musicEvent, place })
+    .from(musicEvent)
+    .innerJoin(place, eq(musicEvent.placeId, place.id))
+    .where(inArray(musicEvent.id, ids));
+  return complete(db, await databaseNow(db), rows);
+}
+
+/** What a new order needs to know. Undefined when there is no such published concert. */
+export async function findSale(db: Db, musicEventId: string) {
+  const now = await databaseNow(db);
+  const [found] = await findPublished(db, now, musicEventId);
+  if (!found) return undefined;
+  const offers = await db
+    .select()
+    .from(offer)
+    .where(eq(offer.musicEventId, musicEventId));
+  return {
+    organizerId: found.musicEvent.organizerId,
+    offers: offers.map((row) => ({
+      id: row.id,
+      name: row.name,
+      priceInCents: row.priceInCents,
+      priceCurrency: row.priceCurrency,
+      isForSale: isForSale(row, found.musicEvent, now),
+    })),
+  };
 }
 
 // strpos and not "like", so that % and _ are ordinary characters.
@@ -168,4 +206,4 @@ function organizer(id: string, names: Map<string, string>) {
   return { id, name };
 }
 
-const price = (cents: number): string => (cents / 100).toFixed(2);
+export const price = (cents: number): string => (cents / 100).toFixed(2);

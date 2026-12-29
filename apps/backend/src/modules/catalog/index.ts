@@ -7,7 +7,7 @@ import {
   place,
 } from "./tables.ts";
 
-export { databaseNow } from "./queries.ts";
+export { databaseNow, findMusicEvents, findSale, price } from "./queries.ts";
 export { catalogQueries } from "./resolvers.ts";
 
 // Adding rows: used by the demo data, and by tests.

@@ -1,0 +1,147 @@
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import type { Db } from "../../database.ts";
+import { writeId } from "../../ids.ts";
+import { reservation, reservationItem, stock, stockPool } from "./tables.ts";
+
+interface Change {
+  stockId: string;
+  stockPoolId: string;
+  quantity: number;
+}
+
+/**
+ * Holds tickets for an order for 10 minutes. False when there aren't enough: then the caller
+ * must roll back its transaction. The order must be saved or locked before this (ADR-003).
+ */
+export async function holdTickets(
+  db: Db,
+  orderId: string,
+  items: { orderItemId: string; offerId: string; quantity: number }[],
+): Promise<boolean> {
+  const rows = await db
+    .select()
+    .from(stock)
+    .where(
+      inArray(
+        stock.offerId,
+        items.map((item) => item.offerId),
+      ),
+    );
+  const changes = items.map((item) => {
+    const row = rows.find((one) => one.offerId === item.offerId);
+    // No foreign key crosses a module, so a missing counter shows here.
+    if (!row) throw new Error(`${writeId("Offer", item.offerId)} has no stock`);
+    return { ...item, stockId: row.id, stockPoolId: row.stockPoolId };
+  });
+  const [held] = await db
+    .insert(reservation)
+    // By the database's clock (conventions, time).
+    .values({ orderId, expires: sql`now() + interval '10 minutes'` })
+    .returning({ id: reservation.id });
+  await db.insert(reservationItem).values(
+    changes.map(({ stockId, orderItemId, quantity }) => ({
+      reservationId: held!.id,
+      stockId,
+      orderItemId,
+      quantity,
+    })),
+  );
+  return changeCounters(db, changes, -1);
+}
+
+/** Gives the tickets back, once. False when they aren't held any more. */
+export async function releaseHold(
+  db: Db,
+  orderId: string,
+  { onlyIfLate = false } = {},
+): Promise<boolean> {
+  const [released] = await db
+    .update(reservation)
+    .set({ reservationStatus: "released", dateEnded: sql`now()` })
+    .where(
+      and(
+        eq(reservation.orderId, orderId),
+        eq(reservation.reservationStatus, "hold"),
+        onlyIfLate ? isLate : undefined,
+      ),
+    )
+    .returning({ id: reservation.id });
+  if (!released) return false;
+  const items = await db
+    .select({
+      stockId: reservationItem.stockId,
+      stockPoolId: stock.stockPoolId,
+      quantity: reservationItem.quantity,
+    })
+    .from(reservationItem)
+    .innerJoin(stock, eq(reservationItem.stockId, stock.id))
+    .where(eq(reservationItem.reservationId, released.id));
+  if (!(await changeCounters(db, items, 1)))
+    throw new Error(`The counters of ${writeId("Order", orderId)} are wrong`);
+  return true;
+}
+
+const isLate = lte(reservation.expires, sql`now()`);
+
+/** The orders whose tickets are still held after their time, the oldest first. */
+export async function findLateHolds(db: Db): Promise<string[]> {
+  const rows = await db
+    .select({ orderId: reservation.orderId })
+    .from(reservation)
+    .where(and(eq(reservation.reservationStatus, "hold"), isLate))
+    .orderBy(asc(reservation.expires));
+  return rows.map((row) => row.orderId);
+}
+
+/** Until when the tickets of each order are held, and whether that has passed. */
+export async function findHoldEnds(db: Db, orderIds: string[]) {
+  const rows = await db
+    .select({
+      orderId: reservation.orderId,
+      expires: reservation.expires,
+      isLate: sql<boolean>`${isLate}`,
+    })
+    .from(reservation)
+    .where(inArray(reservation.orderId, orderIds));
+  return new Map(rows.map((row) => [row.orderId, row]));
+}
+
+/**
+ * Lowers (-1) or raises (1) the counters: first those of the ticket types and then those of
+ * the shared places, each in the order of their IDs. Otherwise two purchases could wait for
+ * each other forever (ADR-003). False when a counter can't change that far.
+ */
+async function changeCounters(
+  db: Db,
+  changes: Change[],
+  direction: 1 | -1,
+): Promise<boolean> {
+  const perStock = totals(changes, (change) => change.stockId);
+  const perPool = totals(changes, (change) => change.stockPoolId);
+  for (const [table, amounts] of [
+    [stock, perStock],
+    [stockPool, perPool],
+  ] as const) {
+    for (const [id, quantity] of amounts) {
+      const changed = await db
+        .update(table)
+        .set({ available: sql`${table.available} + ${direction * quantity}` })
+        .where(
+          and(
+            eq(table.id, id),
+            gte(table.available, direction === -1 ? quantity : 0),
+          ),
+        )
+        .returning({ id: table.id });
+      if (changed.length === 0) return false;
+    }
+  }
+  return true;
+}
+
+function totals(changes: Change[], key: (change: Change) => string) {
+  const found = new Map<string, number>();
+  for (const change of changes)
+    found.set(key(change), (found.get(key(change)) ?? 0) + change.quantity);
+  return [...found].toSorted(([a], [b]) => (a < b ? -1 : 1));
+}

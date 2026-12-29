@@ -5,8 +5,12 @@ import {
   integer,
   pgTable,
   text,
+  timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+
+const moment = (name: string) =>
+  timestamp(name, { withTimezone: true, precision: 3 });
 
 const id = () =>
   uuid("id")
@@ -51,5 +55,58 @@ export const stock = pgTable(
       "Stock_available",
       sql`${table.available} between 0 and ${table.capacity}`,
     ),
+  ],
+);
+
+/** Holds the tickets of one order while someone pays. */
+export const reservation = pgTable(
+  "Reservation",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    orderId: uuid("orderId").notNull().unique("Reservation_orderId"),
+    reservationStatus: text("reservationStatus", {
+      enum: ["hold", "confirmed", "released"],
+    })
+      .notNull()
+      .default("hold"),
+    expires: moment("expires").notNull(),
+    dateEnded: moment("dateEnded"),
+  },
+  (table) => [
+    // Only for the job that looks for late holds, so without the ones that ended.
+    index("Reservation_expires")
+      .on(table.expires)
+      .where(sql`${table.reservationStatus} = 'hold'`),
+    check(
+      "Reservation_reservationStatus",
+      sql`${table.reservationStatus} in ('hold', 'confirmed', 'released')`,
+    ),
+    check(
+      "Reservation_dateEnded",
+      sql`(${table.reservationStatus} = 'hold') = (${table.dateEnded} is null)`,
+    ),
+  ],
+);
+
+/** How many tickets of one type a reservation holds. */
+export const reservationItem = pgTable(
+  "ReservationItem",
+  {
+    id: id(),
+    reservationId: uuid("reservationId")
+      .notNull()
+      .references(() => reservation.id),
+    stockId: uuid("stockId")
+      .notNull()
+      .references(() => stock.id),
+    orderItemId: uuid("orderItemId")
+      .notNull()
+      .unique("ReservationItem_orderItemId"),
+    quantity: integer("quantity").notNull(),
+  },
+  (table) => [
+    index("ReservationItem_reservationId").on(table.reservationId),
+    check("ReservationItem_quantity", sql`${table.quantity} between 1 and 10`),
   ],
 );
