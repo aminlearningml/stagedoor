@@ -22,7 +22,7 @@ export function catalogQueries(
         throw invalidInput(`first must be from 1 to ${mostAtOnce}`);
       const text = search ?? "";
       // PostgreSQL can't hold the character 0.
-      if (text.length > longestSearch || text.includes("\0"))
+      if (Array.from(text).length > longestSearch || text.includes("\0"))
         throw invalidInput(
           `A search has at most ${longestSearch} ordinary characters`,
         );

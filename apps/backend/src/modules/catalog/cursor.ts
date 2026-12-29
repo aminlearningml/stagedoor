@@ -16,7 +16,12 @@ export function readCursor(cursor: string): Position | undefined {
   if (!time || !id || rest.length > 0 || !isUuid(id)) return undefined;
   const startDate = new Date(time);
   // Only exactly what we wrote, so that nothing strange reaches the database.
-  if (Number.isNaN(startDate.getTime()) || startDate.toISOString() !== time)
+  // Four digits and no year 0: PostgreSQL can't hold every date that JavaScript can.
+  if (
+    !/^(?!0000)\d{4}-/.test(time) ||
+    Number.isNaN(startDate.getTime()) ||
+    startDate.toISOString() !== time
+  )
     return undefined;
   return { startDate, id };
 }

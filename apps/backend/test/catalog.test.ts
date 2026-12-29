@@ -8,6 +8,7 @@ import { freshDatabase } from "./fresh-database.ts";
 
 const knownQueries = {
   list: "query($search: String, $after: String) { musicEvents(search: $search, after: $after) { musicEvents { id name startDate } nextCursor } }",
+  all: "query($after: String) { musicEvents(first: 50, after: $after) { musicEvents { name eventStatus startDate endDate availability location { timeZone } offers { validFrom availability priceCurrency } } nextCursor } }",
   one: "query($id: ID!) { musicEvent(id: $id) { name location { name timeZone } performer { name } offers { name price availability } availability lowPrice } }",
 };
 
@@ -94,5 +95,63 @@ describe("the demo concerts", () => {
         { name: "Balcony seat", availability: "inStock" },
       ],
     });
+  });
+
+  it("holds the situations from real life that the pages must show", async () => {
+    interface Shown {
+      name: string;
+      eventStatus: string;
+      startDate: string;
+      endDate: string | null;
+      availability: string | null;
+      location: { timeZone: string };
+      offers: { availability: string; priceCurrency: string }[];
+    }
+    const all: Shown[] = [];
+    let after: string | null = null;
+    do {
+      const page: { musicEvents: Shown[]; nextCursor: string | null } = (
+        await ask<{ musicEvents: typeof page }>("all", { after })
+      ).musicEvents;
+      all.push(...page.musicEvents);
+      after = page.nextCursor;
+    } while (after);
+    const offers = all.flatMap((one) => one.offers);
+    const inAYear = new Date();
+    inAYear.setFullYear(inAYear.getFullYear() + 1);
+    const day = (one: Shown, moment: string) =>
+      new Date(moment).toLocaleDateString("en-CA", {
+        timeZone: one.location.timeZone,
+      });
+
+    expect(all.every((one) => new Date(one.startDate) < inAYear)).toBe(true);
+    expect(new Set(all.map((one) => one.location.timeZone)).size).toBe(3);
+    expect(new Set(offers.map((one) => one.priceCurrency)).size).toBe(3);
+    expect(new Set(all.map((one) => one.eventStatus))).toEqual(
+      new Set(["scheduled", "cancelled", "postponed", "rescheduled"]),
+    );
+    expect(new Set(offers.map((one) => one.availability))).toEqual(
+      new Set([
+        "saleEnded",
+        "onSaleLater",
+        "soldOut",
+        "salePaused",
+        "limitedAvailability",
+        "inStock",
+      ]),
+    );
+    expect(all.map((one) => one.availability)).toEqual(
+      expect.arrayContaining(["soldOut", "limitedAvailability", "inStock"]),
+    );
+    expect(all.some((one) => one.endDate === null)).toBe(true);
+    expect(
+      all.some(
+        (one) => one.endDate && day(one, one.endDate) > day(one, one.startDate),
+      ),
+    ).toBe(true);
+    expect(new Set(all.map((one) => one.startDate)).size).toBeLessThan(
+      all.length,
+    );
+    expect(all.some((one) => one.name.length > 100)).toBe(true);
   });
 });
