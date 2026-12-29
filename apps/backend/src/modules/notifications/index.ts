@@ -1,5 +1,6 @@
 export {
   findConfirmations,
+  redirectUnsent,
   resendConfirmation,
   saveConfirmation,
   saveOrderEmail,

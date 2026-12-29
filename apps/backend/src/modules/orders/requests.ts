@@ -67,19 +67,20 @@ export async function requestRefund(
       (one) => one.requestStatus === "open" || one.requestStatus === "inReview",
     );
     const approved = earlier.find((one) => one.requestStatus === "approved");
-    // A double press does nothing more, also when the order is closed by now.
-    for (const same of [waiting, approved])
+    const concert = await findConcertState(transaction, found.musicEventId);
+    if (!concert) throw new Error("The concert of an order is missing");
+    const option = refundOption(found, concert, await databaseNow(transaction));
+    // A double press does nothing more, also when the order is closed by now. But one that
+    // waits doesn't keep a customer from money that nobody has to accept any more.
+    for (const same of [option === "atOnce" ? undefined : waiting, approved])
       if (same && (await isFor(transaction, same.id, ids))) return;
     if (found.orderStatus !== "paid")
       throw refusal("orderClosed", "This order has no tickets to return");
-    const concert = await findConcertState(transaction, found.musicEventId);
-    if (!concert) throw new Error("The concert of an order is missing");
     if (concert.eventStatus === "cancelled")
       throw refusal(
         "concertCancelled",
         "This concert is cancelled: your money comes back by itself",
       );
-    const option = refundOption(found, concert, await databaseNow(transaction));
     if (option === "none")
       throw refusal("concertStarted", "This concert has started");
     const valid = (await findTickets(transaction, [orderId])).filter(
@@ -102,7 +103,8 @@ export async function requestRefund(
         one.requestStatus === "declined" ||
         (one.requestStatus === "withdrawn" && one.decidedByUserId !== null),
     );
-    if (refused.length >= mostRefused)
+    // After a move it is a right, so what the organiser declined before doesn't count.
+    if (option === "onRequest" && refused.length >= mostRefused)
       throw refusal("requestLimit", "You can't ask again for this order");
     if (waiting)
       await transaction
@@ -218,7 +220,7 @@ export async function answerAsOrganizer(
         found,
         request.id,
         userId,
-        input.reason!,
+        checkReason("reason", input.reason!),
       );
       await saveAuditEntry(transaction, {
         ...audit,
@@ -284,7 +286,7 @@ export async function reviewRefundRequest(
       throw wrongField("declineReason", "Leave this out for a yes");
     const reason = input.isApproved
       ? undefined
-      : checkReason(input.declineReason ?? "");
+      : checkReason("declineReason", input.declineReason ?? "");
     const concert = await findConcertState(transaction, found.musicEventId);
     if (
       request.requestStatus !== "inReview" ||
@@ -360,8 +362,8 @@ function checkWaiting({ requestStatus }: Request): void {
   if (requestStatus !== "open" && requestStatus !== "inReview") throw closed();
 }
 
-const checkReason = (reason: string) =>
-  checkText("declineReason", reason, { min: 5, max: 500 });
+const checkReason = (field: "reason" | "declineReason", reason: string) =>
+  checkText(field, reason, { min: 5, max: 500 });
 
 /** Whether a request is for exactly these tickets. */
 async function isFor(
@@ -415,7 +417,7 @@ async function decline(
       requestStatus: "declined",
       decidedByUserId: userId,
       dateDecided: sql`now()`,
-      declineReason: checkReason(reason),
+      declineReason: reason,
     })
     .where(eq(refundRequest.id, requestId));
   await tellDecision(db, sendSoon, found, requestId);

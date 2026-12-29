@@ -39,7 +39,10 @@ export const writeOrderEmail =
         ? new Date(Date.now() + 30 * day)
         : concert.eventStatus === "postponed"
           ? new Date(Date.now() + 90 * day)
-          : new Date(concert.startDate.getTime() + 7 * day);
+          : // A late decision can come long after the start: the link must still work.
+            new Date(
+              Math.max(concert.startDate.getTime(), Date.now()) + 7 * day,
+            );
     const code = await makeLinkCode(transaction, { userId, orderId, expires });
     const link = new URL(
       `/orders/${writeId("Order", orderId)}/open?code=${code}`,
@@ -85,9 +88,19 @@ export function orderEmail(
     `${dayInWords(timeZone, moment)}, ${timeInWords(timeZone, moment)}`;
   const change = concert.lastChange;
 
+  // Written with the facts of now: the concert may have changed again since it was saved.
+  const now =
+    template === "refundDecided"
+      ? template
+      : concert.eventStatus === "cancelled"
+        ? "musicEventCancelled"
+        : concert.eventStatus === "postponed"
+          ? "musicEventPostponed"
+          : "musicEventMoved";
+
   let subject: string;
   let paragraphs: string[];
-  if (template === "musicEventCancelled") {
+  if (now === "musicEventCancelled") {
     // Its own refunds: what went back before stays apart.
     const back = (current.payment?.refunds ?? [])
       .filter((one) => one.reason === "eventCancelled")
@@ -95,15 +108,18 @@ export function orderEmail(
     subject = `Cancelled: ${concert.name}`;
     paragraphs = [
       `${concert.name} is cancelled.`,
-      `You get ${amount(back)} back. You don't have to do anything.`,
+      // Nothing yet, when this was saved for an earlier change.
+      back > 0
+        ? `You get ${amount(back)} back. You don't have to do anything.`
+        : "Your money comes back. You don't have to do anything.",
     ];
-  } else if (template === "musicEventPostponed") {
+  } else if (now === "musicEventPostponed") {
     subject = `Postponed: ${concert.name}`;
     paragraphs = [
       `${concert.name} is postponed. There is no new date yet.`,
       "Your tickets stay valid. You can also return them, and get your money back.",
     ];
-  } else if (template === "musicEventMoved") {
+  } else if (now === "musicEventMoved") {
     const isNewDate = change?.kind === "rescheduled";
     subject = `${isNewDate ? "New date" : "New venue"}: ${concert.name}`;
     const place = `${concert.location.name}, ${concert.location.addressLocality}`;
@@ -113,7 +129,7 @@ export function orderEmail(
         : `${concert.name} has a new venue.`,
       change?.previousLocation
         ? `It is now at ${place}, and no longer at ${change.previousLocation.name}.`
-        : `The venue is still ${place}.`,
+        : `The venue: ${place}.`,
       "Your tickets stay valid.",
       ...(change?.refundDeadlineDate
         ? [

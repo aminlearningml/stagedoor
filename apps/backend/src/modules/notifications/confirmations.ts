@@ -129,6 +129,29 @@ export async function resendConfirmation(
   await sendSoon(db, id);
 }
 
+/** Gives every email about these that isn't sent yet another address. */
+export async function redirectUnsent(
+  db: Db,
+  subjectIds: string[],
+  email: string,
+): Promise<void> {
+  await db
+    .update(message)
+    .set({ toRecipient: email })
+    .where(
+      and(
+        inArray(message.messageStatus, ["queued", "sending"]),
+        inArray(
+          message.notificationId,
+          db
+            .select({ id: notification.id })
+            .from(notification)
+            .where(inArray(notification.subjectId, subjectIds)),
+        ),
+      ),
+    );
+}
+
 /** Saves an email about an order, once per person, subject and cause (RFC-006, section 10). */
 export async function saveOrderEmail(
   db: Db,

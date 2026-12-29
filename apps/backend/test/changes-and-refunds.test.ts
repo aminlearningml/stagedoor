@@ -228,7 +228,7 @@ describe("asking for money back", () => {
     const ben = await buy(at);
     await ask(ben, ben.tickets);
     const first = (await requestOf(ben)).id;
-    expect((await decline(owner, first, "no")).field).toBe("declineReason");
+    expect((await decline(owner, first, "no")).field).toBe("reason");
     await decline(owner, first, "We can't <b>help</b>");
     expect(await requestOf(ben)).toMatchObject({
       requestStatus: "declined",
@@ -569,5 +569,47 @@ describe("postponing and moving", () => {
     // What is so already changes nothing, whatever the version.
     const same = await move(owner, at, { startDate }, 9);
     expect(same.data!["moveMusicEvent"]).toMatchObject({ version: 1 });
+  });
+});
+
+describe("after a move", () => {
+  it("doesn't let an earlier request or its declines take the right away", async () => {
+    const at = await concert();
+    const ben = await buy(at);
+    for (const ticket of [0, 1, 2]) {
+      await ask(ben, [ben.tickets[ticket]!]);
+      await decline(owner, (await requestOf(ben)).id, "Not possible");
+    }
+    const cleo = await buy(at);
+    await ask(cleo, cleo.tickets);
+    await move(owner, at, {});
+    expect((await ask(ben, ben.tickets)).code).toBeUndefined();
+    await ask(cleo, cleo.tickets);
+    for (const buyer of [ben, cleo])
+      expect(await buyer.now()).toMatchObject({
+        orderStatus: "cancelled",
+        refundedInCents: 3150,
+      });
+  });
+});
+
+describe("after a move", () => {
+  it("doesn't let an earlier request or its declines take the right away", async () => {
+    const at = await concert();
+    const ben = await buy(at);
+    for (const ticket of [0, 1, 2]) {
+      await ask(ben, [ben.tickets[ticket]!]);
+      await decline(owner, (await requestOf(ben)).id, "Not possible");
+    }
+    const cleo = await buy(at);
+    await ask(cleo, cleo.tickets);
+    await move(owner, at, {});
+    expect((await ask(ben, ben.tickets)).code).toBeUndefined();
+    await ask(cleo, cleo.tickets);
+    for (const buyer of [ben, cleo])
+      expect(await buyer.now()).toMatchObject({
+        orderStatus: "cancelled",
+        refundedInCents: 3150,
+      });
   });
 });
