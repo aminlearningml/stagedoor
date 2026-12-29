@@ -4,6 +4,7 @@ export interface ChangeAnswer {
   /** The field with a mistake, such as "passphrase". */
   field?: string;
   orderId?: string | null;
+  musicEventId?: string;
   hasEnded?: boolean;
   /** What each ticket type costs with a discount code, by its ID. */
   prices?: Record<string, number>;

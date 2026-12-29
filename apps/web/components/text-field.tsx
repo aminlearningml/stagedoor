@@ -15,6 +15,7 @@ export function TextField({
   value,
   onChange,
   type = "text",
+  inputMode,
   autoComplete = "off",
   ending,
   hint,
@@ -24,7 +25,9 @@ export function TextField({
   value: string;
   onChange: (value: string) => void;
   /** With "password", nobody can read along. */
-  type?: "text" | "password";
+  type?: "text" | "password" | "date" | "time" | "datetime-local";
+  /** Which keys a phone shows. */
+  inputMode?: "decimal" | "numeric";
   /** What a browser or a password manager may fill in. "off" is for made-up values. */
   autoComplete?:
     "off" | "name" | "username" | "current-password" | "new-password";
@@ -53,6 +56,7 @@ export function TextField({
       <Group className={styles.group}>
         <Input
           className={styles.input}
+          {...(inputMode && { inputMode })}
           autoCapitalize={autoComplete === "name" ? "words" : "none"}
         />
         {ending && <span className={styles.ending}>{ending}</span>}

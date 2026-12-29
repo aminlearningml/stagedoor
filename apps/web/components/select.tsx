@@ -16,11 +16,14 @@ export function Select<Value extends string>({
   options,
   value,
   onChange,
+  error,
 }: {
   label: string;
   options: SelectOption<Value>[];
   value: Value;
   onChange: (value: Value) => void;
+  /** What is wrong with the choice, and what to do about it. */
+  error?: string | undefined;
 }) {
   const id = useId();
   return (
@@ -32,6 +35,8 @@ export function Select<Value extends string>({
         id={id}
         className={styles.select}
         value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => onChange(event.currentTarget.value as Value)}
       >
         {options.map((option) => (
@@ -40,6 +45,11 @@ export function Select<Value extends string>({
           </option>
         ))}
       </select>
+      {error && (
+        <span id={`${id}-error`} className={styles.error}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }
