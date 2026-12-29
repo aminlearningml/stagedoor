@@ -1,0 +1,36 @@
+info:
+  name: Refuse the old session
+  type: graphql
+  seq: 20
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query MyOrders {
+        orders {
+          orders {
+            id
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("accountToken"));
+    - type: tests
+      code: |-
+        test("ended every session", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("unauthenticated");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

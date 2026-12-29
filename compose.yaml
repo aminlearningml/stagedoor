@@ -47,6 +47,8 @@ services:
       EMAIL_WEBHOOK_SECRET: *email-webhook-secret
       # The queries of the Bruno collection, next to those of the web app (ADR-010).
       MORE_KNOWN_QUERIES_FILE: /bruno-queries/known-queries.json
+      # Support and admin, with public passwords. Only on your own computer (RFC-005).
+      DEMO_PLATFORM_ACCOUNTS: "true"
     volumes: [bruno-queries:/bruno-queries:ro]
     # For Bruno, and only from your own computer.
     ports: ["127.0.0.1:${BACKEND_PORT-4000}:4000"]
@@ -92,6 +94,7 @@ services:
     command: [node, apps/backend/src/migrate.ts]
     environment:
       DATABASE_URL: *database-url
+      DEMO_PLATFORM_ACCOUNTS: "true"
     depends_on:
       database: { condition: service_healthy }
 

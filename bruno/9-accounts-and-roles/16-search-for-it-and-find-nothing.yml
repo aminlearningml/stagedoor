@@ -1,0 +1,36 @@
+info:
+  name: Search for it and find nothing
+  type: graphql
+  seq: 16
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Search($search: String) {
+        musicEvents(search: $search) {
+          musicEvents {
+            id
+          }
+        }
+      }
+    variables: |-
+      { "search": "living room" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("is not in the search", () => {
+          const ids = res.body.data.musicEvents.musicEvents.map((one) => one.id);
+          expect(ids).to.not.include(bru.getVar("ownConcertId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

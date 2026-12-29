@@ -1,0 +1,37 @@
+info:
+  name: Start the organiser Ana Live
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation CreateOrganizer($input: CreateOrganizerInput!) {
+        createOrganizer(input: $input) {
+          id
+          name
+        }
+      }
+    variables: |-
+      { "input": { "name": "Ana Live" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("organizerId", res.body.data.createOrganizer.id);
+    - type: tests
+      code: |-
+        test("makes Ana its owner", () => {
+          expect(res.body.data.createOrganizer.name).to.equal("Ana Live");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

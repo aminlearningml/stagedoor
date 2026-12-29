@@ -1,0 +1,33 @@
+info:
+  name: Open the link that Ana sends her friends
+  type: graphql
+  seq: 15
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Concert($id: ID!) {
+        musicEvent(id: $id) {
+          name
+        }
+      }
+    variables: |-
+      { "id": "{{ownConcertId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows the concert", () => {
+          expect(res.body.data.musicEvent !== null).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

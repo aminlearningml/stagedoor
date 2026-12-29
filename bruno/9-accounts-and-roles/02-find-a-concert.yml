@@ -1,0 +1,44 @@
+info:
+  name: Find a concert
+  type: graphql
+  seq: 2
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query FindConcerts {
+        musicEvents(first: 50) {
+          musicEvents {
+            id
+            offers {
+              id
+              availability
+            }
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const open = res.body.data.musicEvents.musicEvents
+          .flatMap((concert) => concert.offers.map((offer) => ({ concert, offer })))
+          .find(({ offer }) => offer.availability === "inStock");
+        bru.setVar("concertId", open.concert.id);
+        bru.setVar("offerId", open.offer.id);
+    - type: tests
+      code: |-
+        test("finds one with tickets", () => {
+          expect(res.body.data.musicEvents.musicEvents).to.not.be.empty;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

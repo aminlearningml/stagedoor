@@ -1,0 +1,53 @@
+info:
+  name: Make a concert with its own name
+  type: graphql
+  seq: 13
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Create($input: CreateMusicEventInput!) {
+        createMusicEvent(input: $input) {
+          id
+          name
+          isListed
+          version
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "organizerId": "{{organizerId}}",
+          "musicEvent": {
+            "name": "Ana's living room",
+            "performerIds": ["{{performerId}}"],
+            "placeId": "{{placeId}}",
+            "startDate": "{{startDate}}",
+            "capacity": 50,
+            "offers": [
+              { "name": "Standing", "priceInCents": 1500, "capacity": 50, "validFrom": "{{saleStart}}" }
+            ]
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("ownConcertId", res.body.data.createMusicEvent.id);
+    - type: tests
+      code: |-
+        test("is not listed", () => {
+          expect(res.body.data.createMusicEvent.isListed).to.equal(false);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

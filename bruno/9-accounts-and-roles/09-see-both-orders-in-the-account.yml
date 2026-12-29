@@ -1,0 +1,37 @@
+info:
+  name: See both orders in the account
+  type: graphql
+  seq: 9
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query MyOrders {
+        orders {
+          orders {
+            id
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("accountToken"));
+    - type: tests
+      code: |-
+        test("has the new order too", () => {
+          const ids = res.body.data.orders.orders.map((order) => order.id);
+          expect(ids).to.include.members([bru.getVar("firstOrderId"), bru.getVar("secondOrderId")]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

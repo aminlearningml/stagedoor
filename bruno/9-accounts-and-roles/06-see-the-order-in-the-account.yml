@@ -1,0 +1,37 @@
+info:
+  name: See the order in the account
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query MyOrders {
+        orders {
+          orders {
+            id
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("accountToken"));
+    - type: tests
+      code: |-
+        test("has the order of the guest", () => {
+          const ids = res.body.data.orders.orders.map((order) => order.id);
+          expect(ids).to.include.members([bru.getVar("firstOrderId")]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

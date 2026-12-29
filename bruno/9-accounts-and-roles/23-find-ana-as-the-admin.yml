@@ -1,0 +1,43 @@
+info:
+  name: Find Ana as the admin
+  type: graphql
+  seq: 23
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query PlatformUser($email: String!) {
+        platformUser(email: $email) {
+          id
+          isBlocked
+          organizer {
+            id
+          }
+        }
+      }
+    variables: |-
+      { "email": "{{anaEmail}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("adminToken"));
+    - type: after-response
+      code: |-
+        bru.setVar("anaId", res.body.data.platformUser.id);
+    - type: tests
+      code: |-
+        test("shows her organiser", () => {
+          expect(res.body.data.platformUser.organizer[0].id).to.equal(bru.getVar("organizerId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

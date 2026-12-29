@@ -59,7 +59,7 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 ### Phase 3: Both sides (now: the backend)
 **Goal:** a marketplace complete enough to add MCP to. We build one step after the other, the foundation first.
 
-- [ ] **14. Accounts and roles.** Visitors create their own account with a made-up address, reset their password, buy tickets with it, and start their own organiser. The limit on wrong passwords comes first. The platform's own support and admins get their roles here. *Needs 10.*
+- [x] **14. Accounts and roles.** Visitors create their own account with a made-up address, reset their password, buy tickets with it, and start their own organiser. The limit on wrong passwords comes first. The platform's own support and admins get their roles here. *Needs 10.*
 - [ ] **15. Changes, refunds and sales.** An organiser cancels or moves a concert, and sees and manages the sales. Everyone with a ticket hears about a change, and gets their money back if the concert is cancelled. An admin can do the same for every organiser. *Needs 14.*
 - [ ] **16. Numbered seats.** A customer chooses the exact seats, and two people never get the same one. *Needs 15.*
 
