@@ -1,14 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 import pg from "pg";
 
-async function sql(text: string, values: unknown[] = []): Promise<void> {
+async function sql<Row extends pg.QueryResultRow>(
+  text: string,
+  values: unknown[] = [],
+): Promise<Row[]> {
   const client = new pg.Client({
     connectionString: process.env["DATABASE_URL"],
   });
   await client.connect();
-  await client.query(text, values);
+  const { rows } = await client.query<Row>(text, values);
   await client.end();
+  return rows;
 }
 
 const concertName = "Juniper & the Tides";
@@ -36,6 +45,12 @@ const choose = (page: Page, outcome: string) =>
 const tickets = (page: Page) =>
   page.getByRole("region", { name: "Your tickets" });
 const orderId = (page: Page) => page.url().split("_").at(-1)!;
+
+const paymentsOf = (page: Page) =>
+  sql<{ paymentStatus: string }>(
+    `select "paymentStatus" from "Payment" where "orderId" = $1::uuid`,
+    [orderId(page)],
+  );
 
 /** Lets the job of every minute run now, for a payment that has been open for a while. */
 async function runJob(page: Page) {
@@ -135,6 +150,99 @@ test("a double click pays once", async ({ page }) => {
   await pay(page).dblclick();
   await expect(tickets(page)).toContainText("1 of 1");
   expect(sent).toBe(1);
+});
+
+test("paying in two tabs pays once, and both show the tickets", async ({
+  page,
+  context,
+}) => {
+  await holdSeats(page);
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await expect(pay(second)).toBeVisible();
+  await pay(page).click();
+  await expect(tickets(page)).toContainText("1 of 1");
+  await pay(second).click();
+  await expect(tickets(second)).toContainText("1 of 1");
+  expect(await paymentsOf(page)).toEqual([{ paymentStatus: "complete" }]);
+});
+
+test("shows the tickets, and pays once, when our own answer gets lost", async ({
+  page,
+}) => {
+  await holdSeats(page);
+  await page.route("**/pay", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await pay(page).click();
+  await expect(tickets(page)).toContainText("1 of 1");
+  expect(await paymentsOf(page)).toEqual([{ paymentStatus: "complete" }]);
+});
+
+test("a guest can try again when the payment never reached us", async ({
+  page,
+}) => {
+  await holdSeats(page);
+  await page.route("**/pay", (route) => route.abort(), { times: 1 });
+  await pay(page).click();
+  await expect(page.getByText(/We didn't get an answer/)).toBeVisible();
+  await pay(page).click();
+  await expect(tickets(page)).toContainText("1 of 1");
+  expect(await paymentsOf(page)).toEqual([{ paymentStatus: "complete" }]);
+});
+
+test("letting go while the payment is being checked says so, and keeps the tickets held", async ({
+  page,
+  context,
+}) => {
+  await holdSeats(page);
+  const second = await context.newPage();
+  await second.goto(page.url());
+  const letGo = second.getByRole("button", { name: "Let these tickets go" });
+  await expect(letGo).toBeVisible();
+  await choose(page, "It succeeds, but its answer gets lost");
+  await pay(page).click();
+  await expect(page.getByText(/We're checking your payment/)).toBeVisible();
+  await letGo.click();
+  // The page may update itself, so this waits for the answer to the press.
+  await expect(letGo).toHaveCount(0);
+  expect(
+    await sql(
+      `select "reservationStatus" from "Reservation" where "orderId" = $1::uuid`,
+      [orderId(page)],
+    ),
+  ).toEqual([{ reservationStatus: "hold" }]);
+  await expect(
+    second.getByText(/We're still checking your payment\./),
+  ).toBeVisible();
+});
+
+test("nobody can pay for the order of another guest, or from another site", async ({
+  page,
+  browser,
+}) => {
+  await holdSeats(page);
+  const { origin, pathname } = new URL(page.url());
+  const data = { email: "ana@example.com", outcome: "succeed" };
+  const payFrom = (request: APIRequestContext, from: string) =>
+    request.post(`${origin}/api${pathname}/pay`, {
+      headers: { origin: from },
+      data,
+    });
+  const other = await browser.newContext();
+  await other.request.post(`${origin}/api/session`, {
+    headers: { origin },
+    data: {},
+  });
+  expect(await other.cookies()).toHaveLength(1);
+  expect((await payFrom(other.request, origin)).ok()).toBe(false);
+  // With the guest's own cookie.
+  const elsewhere = await payFrom(page.request, "https://elsewhere.example");
+  expect(elsewhere.status()).toBe(403);
+  await page.reload();
+  await expect(pay(page)).toBeVisible();
+  expect(await paymentsOf(page)).toEqual([]);
 });
 
 test("says what is wrong with an address", async ({ page }) => {

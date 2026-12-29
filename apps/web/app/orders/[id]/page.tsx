@@ -86,7 +86,7 @@ export default async function OrderPage({ params }: Props) {
       {(isHeld || isChecking || isRefunding) && (
         <KeepFresh everySeconds={isChecking ? 5 : 20} />
       )}
-      {isHeld && !isChecking && (
+      {isHeld && (
         <NeedsScript
           otherwise={
             <Message>
@@ -94,13 +94,15 @@ export default async function OrderPage({ params }: Props) {
             </Message>
           }
         >
-          <Pay
-            orderId={order.id}
-            // Made up, and the same after a refresh.
-            suggestedName={`guest-${order.id.slice(-4)}`}
-            total={total}
-          />
-          <LetGo orderId={order.id} />
+          {!isChecking && (
+            <Pay
+              orderId={order.id}
+              // Made up, and the same after a refresh.
+              suggestedName={`guest-${order.id.slice(-4)}`}
+              total={total}
+            />
+          )}
+          <LetGo orderId={order.id} isChecking={isChecking} />
         </NeedsScript>
       )}
       <TextLink href={`/concerts/${musicEvent.id}`}>Go to the concert</TextLink>

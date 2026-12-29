@@ -46,7 +46,7 @@ F5 and F6 of [RFC-001](001-find-a-concert.md) apply here too: the demo band is o
 - **There is no code to scan on a ticket yet.** Nothing can scan it before Phase 3.
 
 ### My orders
-Each concert appears once, with its orders under it. **We group them only on the screen.** Each order stays separate, because it has its own payment, hold and refund. An order that expired or was let go comes last. With several orders that count, the concert also says how many tickets are paid and how many are held.
+On a page of 20 orders, each concert appears once, with its orders under it. **We group them only on the screen.** Each order stays separate, because it has its own payment, hold and refund. An order that expired or was let go comes last. With several orders that count, the concert also says how many tickets are paid and how many are held. We leave that out when there are more pages, because it could miss an order.
 
 ### Paying (step 5)
 **There is no card form.** The guest chooses what the simulated payment does: succeed, be declined, or lose its answer. So nobody can type a real card number, and everyone can try the failures.
