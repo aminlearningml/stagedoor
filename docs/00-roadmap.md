@@ -63,7 +63,7 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 - [x] **15. Changes, refunds and sales.** An organiser cancels or moves a concert, and sees and manages the sales. Everyone with a ticket hears about a change, and gets their money back if the concert is cancelled. An admin can do the same for every organiser. *Needs 14 and 16.*
 - [x] **16. Numbered seats.** A customer chooses the exact seats, and two people never get the same one. *Needs 14.*
 - [x] **17. Fees, discount codes and payouts.** Stagedoor earns a fee, in every currency that we sell in. An admin changes it without a release, or starts a promotion for all concerts. Organisers make discount codes, and are paid after the concert. All money is simulated. *Needs 15.*
-- [ ] **18. A team that shares tickets.** The owner adds employees, who create and publish concerts. The organiser shares a few unsold tickets with a link, to pay or as a gift. *Needs 17.*
+- [x] **18. A team that shares tickets.** The owner adds employees, who create and publish concerts. The organiser shares a few unsold tickets with a link, to pay or as a gift. *Needs 17.*
 - [ ] **19. Languages.** A customer chooses English or Dutch, and gets every email in it. *Needs 15.*
 - [ ] **20. Share tickets with friends.** A customer buys for a group and sends each friend a ticket, to pay or as a gift. *Needs 18 and 19.*
 
