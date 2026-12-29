@@ -51,8 +51,14 @@
 }
 
 /* The links that the menu has no room for. */
-.footer {
+.onNarrow {
   display: var(--on-narrow);
+}
+
+.footer {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
   border-top: 1px solid var(--line);
   padding-block: var(--space-12);
 }

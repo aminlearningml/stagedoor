@@ -58,7 +58,10 @@ export function PageFrame({
         </div>
       </main>
       <footer className={styles.footer}>
-        <nav aria-label={nav.more} className={styles.links}>
+        <nav
+          aria-label={nav.more}
+          className={`${styles.links} ${styles.onNarrow}`}
+        >
           {less}
         </nav>
         <LanguageChoice />
