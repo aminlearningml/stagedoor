@@ -112,6 +112,7 @@ services:
   payment-simulator:
     build: { <<: *build, target: payment-simulator }
     init: true
+    volumes: [payment-data:/data]
     healthcheck:
       <<: *health
       test:
@@ -158,6 +159,7 @@ services:
 
 volumes:
   database-data:
+  payment-data:
 
 secrets:
   ca:
