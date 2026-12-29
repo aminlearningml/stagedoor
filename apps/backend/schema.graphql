@@ -61,6 +61,8 @@ type Place @cacheControl(maxAge: 10, scope: PUBLIC) {
   "A name from the IANA list, such as Europe/Amsterdam. Its concerts are shown in this zone."
   timeZone: String!
   maximumAttendeeCapacity: Int!
+  "The currency of its country. All prices of a concert there are in this currency."
+  priceCurrency: String!
 }
 
 "An artist or band."
@@ -389,6 +391,12 @@ type Query {
   ): OrganizerMusicEventPage!
   "Null when there is no such concert, it is gone, or the caller doesn't work for its organiser."
   organizerMusicEvent(id: ID!): OrganizerMusicEvent
+  "Every venue, by name. Organisers can't add one yet."
+  places: [Place!]! @cacheControl(maxAge: 10, scope: PUBLIC)
+  "Every artist, by name. Organisers can't add one yet."
+  musicGroups: [MusicGroup!]! @cacheControl(maxAge: 10, scope: PUBLIC)
+  "The names that a ticket type can have."
+  offerNames: [String!]! @cacheControl(maxAge: 10, scope: PUBLIC)
 }
 
 input SignInInput {
@@ -433,6 +441,61 @@ input ResendConfirmationInput {
   email: String!
 }
 
+input OfferInput {
+  "One of offerNames. Each name once per concert."
+  name: String!
+  "From 100 to 100000."
+  priceInCents: Int!
+  "At most so many of this type. The same as the concert's capacity means no limit of its own."
+  capacity: Int!
+  validFrom: DateTime!
+  "Null: until the concert starts."
+  validThrough: DateTime
+}
+
+"Everything about a draft. A change replaces all of it, so also send what stays the same."
+input MusicEventInput {
+  "1 to 5 artists, the main act first. Each artist once."
+  performerIds: [ID!]!
+  placeId: ID!
+  doorTime: DateTime
+  startDate: DateTime!
+  endDate: DateTime
+  "The places for sale, which all ticket types share."
+  capacity: Int!
+  "At most 5. A draft can have none yet."
+  offers: [OfferInput!]!
+}
+
+input CreateMusicEventInput {
+  organizerId: ID!
+  musicEvent: MusicEventInput!
+}
+
+input UpdateMusicEventInput {
+  musicEventId: ID!
+  version: Int!
+  musicEvent: MusicEventInput!
+}
+
+input DeleteMusicEventInput {
+  musicEventId: ID!
+  version: Int!
+}
+
+input PublishMusicEventInput {
+  musicEventId: ID!
+  version: Int!
+}
+
+input PauseOfferInput {
+  offerId: ID!
+}
+
+input ResumeOfferInput {
+  offerId: ID!
+}
+
 type Mutation {
   "Starts a session of 7 days. With the token of a session, that one gets 7 days again."
   startGuestSession: GuestSession!
@@ -448,4 +511,16 @@ type Mutation {
   signIn(input: SignInInput!): UserSession!
   "Ends the session of the caller. True, also when there was none."
   signOut: Boolean!
+  "Saves a draft. The oldest concert that a visitor made disappears when there are more than 15."
+  createMusicEvent(input: CreateMusicEventInput!): OrganizerMusicEvent!
+  "Changes a draft. Refuses with alreadyPublished, changedMeanwhile or exampleConcert."
+  updateMusicEvent(input: UpdateMusicEventInput!): OrganizerMusicEvent!
+  "Deletes a draft, and gives its ID. Refuses like updateMusicEvent."
+  deleteMusicEvent(input: DeleteMusicEventInput!): ID!
+  "Refuses with notReady, changedMeanwhile or exampleConcert. Publishing twice changes nothing."
+  publishMusicEvent(input: PublishMusicEventInput!): OrganizerMusicEvent!
+  "Refuses with notPublished or exampleConcert. Pausing twice changes nothing."
+  pauseOffer(input: PauseOfferInput!): OrganizerMusicEvent!
+  "Refuses like pauseOffer, and with notForSale for a withdrawn type. Resuming twice changes nothing."
+  resumeOffer(input: ResumeOfferInput!): OrganizerMusicEvent!
 }

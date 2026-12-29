@@ -27,6 +27,24 @@ describe("an error", () => {
     expect(formatError(error, new Error())).toEqual(error);
   });
 
+  it("names the field that is wrong, and nothing else", () => {
+    const shown = formatError(
+      {
+        message: "Use each name once",
+        extensions: {
+          code: "invalidInput",
+          field: "offers.1.name",
+          stacktrace: ["our code"],
+        },
+      },
+      new Error(),
+    );
+    expect(shown.extensions).toEqual({
+      code: "invalidInput",
+      field: "offers.1.name",
+    });
+  });
+
   it("calls a request we can't accept invalid input", () => {
     const shown = formatError(
       {

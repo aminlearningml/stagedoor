@@ -11,7 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { Db } from "../../database.ts";
-import type { MusicEvent } from "../../generated/graphql.ts";
+import type { MusicEvent, Place } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
 import { organizationNames } from "../identity/index.ts";
 import { placesLeft } from "../inventory/index.ts";
@@ -20,6 +20,7 @@ import {
   musicEventAvailability,
   offerAvailability,
 } from "./availability.ts";
+import { currencyOf } from "./currency.ts";
 import type { Position } from "./cursor.ts";
 import {
   musicEvent,
@@ -211,7 +212,7 @@ export async function complete(
       startDate: event.startDate,
       hasStarted: hasStarted(event, now),
       endDate: event.endDate,
-      location,
+      location: withCurrency(location),
       organizer: organizer(event.organizerId, organizers),
       performer: performers.filter((row) => row.musicEventId === event.id),
       offers: shown,
@@ -225,6 +226,27 @@ export async function complete(
     };
   });
 }
+
+/** Every venue, by name. */
+export async function findPlaces(db: Db): Promise<Place[]> {
+  const rows = await db
+    .select()
+    .from(place)
+    .orderBy(asc(place.name), asc(place.id));
+  return rows.map(withCurrency);
+}
+
+/** Every artist, by name. */
+export const findMusicGroups = (db: Db) =>
+  db
+    .select()
+    .from(musicGroup)
+    .orderBy(asc(musicGroup.name), asc(musicGroup.id));
+
+export const withCurrency = (row: typeof place.$inferSelect): Place => ({
+  ...row,
+  priceCurrency: currencyOf(row.addressCountry),
+});
 
 // No foreign key crosses a module, so a wrong ID shows here and not as an empty name.
 export function organizer(id: string, names: Map<string, string>) {

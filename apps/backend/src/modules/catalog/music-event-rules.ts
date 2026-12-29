@@ -1,0 +1,127 @@
+// What we check before we save or publish a concert (RFC-004, section 7).
+import { wrongField } from "../../errors.ts";
+import type { MusicEventInput } from "../../generated/graphql.ts";
+
+/** An organiser chooses from these: with free text, a visitor could put anything on our site. */
+export const offerNames = [
+  "Standing",
+  "Early bird",
+  "Late entry",
+  "Child",
+  "Student",
+  "Balcony",
+  "VIP",
+];
+
+const mostPerformers = 5;
+const mostOffers = 5;
+const mostPlaces = 100_000;
+const lowestPrice = 100;
+const highestPrice = 100_000;
+const yearsAhead = 2;
+const hour = 3_600_000;
+
+/** Throws for the first mistake, in the order of the input. */
+export function checkMusicEvent(
+  input: MusicEventInput,
+  known: {
+    now: Date;
+    /** For each of performerIds, whether this artist exists. */
+    performersExist: boolean[];
+    /** Undefined when there is no such venue. */
+    place: { maximumAttendeeCapacity: number } | undefined;
+  },
+): void {
+  const { performerIds, doorTime, startDate, endDate, capacity, offers } =
+    input;
+  const start = startDate.getTime();
+
+  if (performerIds.length < 1 || performerIds.length > mostPerformers)
+    throw wrongField("performerIds", `Choose 1 to ${mostPerformers} artists`);
+  for (const [index, id] of performerIds.entries()) {
+    const field = `performerIds.${index}`;
+    if (!known.performersExist[index])
+      throw wrongField(field, "We can't find this artist");
+    if (performerIds.indexOf(id) < index)
+      throw wrongField(field, "Choose each artist once");
+  }
+
+  if (!known.place) throw wrongField("placeId", "We can't find this venue");
+
+  if (doorTime) {
+    if (doorTime > startDate)
+      throw wrongField("doorTime", "The doors can't open after the start");
+    if (start - doorTime.getTime() > 12 * hour)
+      throw wrongField(
+        "doorTime",
+        "The doors can open at most 12 hours before the start",
+      );
+  }
+  if (startDate <= known.now)
+    throw wrongField("startDate", "The start must be in the future");
+  if (startDate > inYears(known.now, yearsAhead))
+    throw wrongField(
+      "startDate",
+      `The start can be at most ${yearsAhead} years away`,
+    );
+  if (endDate) {
+    if (endDate <= startDate)
+      throw wrongField("endDate", "The end must be after the start");
+    if (endDate.getTime() - start > 24 * hour)
+      throw wrongField(
+        "endDate",
+        "The end can be at most 24 hours after the start",
+      );
+  }
+
+  const most = Math.min(known.place.maximumAttendeeCapacity, mostPlaces);
+  if (capacity < 1 || capacity > most)
+    throw wrongField("capacity", `This venue has 1 to ${most} places`);
+
+  if (offers.length > mostOffers)
+    throw wrongField("offers", `Use at most ${mostOffers} ticket types`);
+  for (const [index, offer] of offers.entries()) {
+    const wrong = (field: keyof typeof offer, message: string) =>
+      wrongField(`offers.${index}.${field}`, message);
+    if (!offerNames.includes(offer.name))
+      throw wrong("name", "Choose a name from the list");
+    if (offers.findIndex((one) => one.name === offer.name) < index)
+      throw wrong("name", "Use each name once");
+    if (offer.priceInCents < lowestPrice || offer.priceInCents > highestPrice)
+      throw wrong(
+        "priceInCents",
+        `A price is from ${lowestPrice} to ${highestPrice} cents`,
+      );
+    if (offer.capacity < 1 || offer.capacity > capacity)
+      throw wrong(
+        "capacity",
+        "A ticket type has at least 1 ticket, and at most the places of the concert",
+      );
+    if (offer.validFrom >= startDate)
+      throw wrong("validFrom", "The sale must start before the concert");
+    if (offer.validThrough) {
+      if (offer.validThrough <= offer.validFrom)
+        throw wrong("validThrough", "The sale must end after it starts");
+      if (offer.validThrough > startDate)
+        throw wrong(
+          "validThrough",
+          "The sale can't end after the start of the concert",
+        );
+    }
+  }
+}
+
+/** Whether someone can still buy a ticket, now or later. Time has passed since the draft was saved. */
+export const isReady = (
+  musicEvent: { startDate: Date },
+  offers: { validThrough: Date | null }[],
+  now: Date,
+): boolean =>
+  musicEvent.startDate > now &&
+  offers.some((offer) => !offer.validThrough || offer.validThrough > now);
+
+function inYears(from: Date, years: number): Date {
+  const moment = new Date(from);
+  moment.setUTCFullYear(moment.getUTCFullYear() + years);
+  return moment;
+}

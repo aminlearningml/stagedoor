@@ -21,7 +21,6 @@ import { writeId } from "../../ids.ts";
 import { organizationNames, type Permission } from "../identity/index.ts";
 import { countTickets, type TicketCount } from "../inventory/index.ts";
 import { offerAvailability } from "./availability.ts";
-import { currencyOf } from "./currency.ts";
 import type { Position } from "./cursor.ts";
 import {
   findPerformers,
@@ -30,6 +29,7 @@ import {
   isUpcoming,
   organizer,
   price,
+  withCurrency,
 } from "./queries.ts";
 import { musicEvent, offer, place } from "./tables.ts";
 
@@ -139,7 +139,8 @@ export async function completeForOrganizer(
       : { incomeInCents: null, income: null }),
   });
 
-  return rows.map(({ musicEvent: event, place: location }) => {
+  return rows.map(({ musicEvent: event, place: venue }) => {
+    const location = withCurrency(venue);
     const own = offers
       .filter((row) => row.musicEventId === event.id)
       .map((row) => {
@@ -163,7 +164,7 @@ export async function completeForOrganizer(
       location,
       organizer: organizer(event.organizerId, organizers),
       performer: performers.filter((row) => row.musicEventId === event.id),
-      priceCurrency: currencyOf(location.addressCountry),
+      priceCurrency: location.priceCurrency,
       offers: own.map(({ count, cents, ...row }) => ({
         ...row,
         price: price(row.priceInCents),

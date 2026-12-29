@@ -19,12 +19,21 @@ const codes = [
   "resendLimit",
   "signInFailed",
   "tooManyAttempts",
+  "alreadyPublished",
+  "changedMeanwhile",
+  "notReady",
+  "notPublished",
+  "exampleConcert",
 ] as const;
 const ourCodes: ReadonlySet<string> = new Set(codes);
 
 /** An answer that says no, with a code for programs and a sentence for people. */
 export const refusal = (code: (typeof codes)[number], message: string) =>
   new GraphQLError(message, { extensions: { code } });
+
+/** For a mistake in one field, such as offers.0.priceInCents, so a screen can show it there. */
+export const wrongField = (field: string, message: string) =>
+  new GraphQLError(message, { extensions: { code: "invalidInput", field } });
 
 // Apollo's codes for a request that we could not accept.
 const badRequestCodes = new Set([
@@ -39,8 +48,13 @@ export function formatError(
   error: unknown,
 ): GraphQLFormattedError {
   const code = String(formatted.extensions?.["code"]);
-  if (ourCodes.has(code))
-    return { message: formatted.message, extensions: { code } };
+  if (ourCodes.has(code)) {
+    const field = formatted.extensions?.["field"];
+    return {
+      message: formatted.message,
+      extensions: { code, ...(typeof field === "string" && { field }) },
+    };
+  }
   if (badRequestCodes.has(code)) {
     return {
       message: "The request is not valid",

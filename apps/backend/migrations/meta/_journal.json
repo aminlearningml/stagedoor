@@ -64,6 +64,13 @@
       "when": 1798545259835,
       "tag": "0008_roles-and-permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798546895589,
+      "tag": "0009_audit-entries",
+      "breakpoints": true
     }
   ]
 }
