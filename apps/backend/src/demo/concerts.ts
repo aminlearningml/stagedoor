@@ -198,6 +198,8 @@ const specialPlans = (now: Date): Plan[] => [
     day: 120,
     unpublished: true,
   },
+  // Over already, so only its organiser sees it.
+  { performers: ["Copper Harbour"], venue: "paradiso", day: -6 },
   // A stadium in each city that has one.
   { performers: ["Atlas Monroe"], venue: "arenaStadium", day: 203 },
 ];
@@ -241,7 +243,7 @@ const rooms: VenueKey[] = [
   "o2",
   "ziggoDome",
 ];
-const howMany = 60;
+const howMany = 61;
 
 export function demoConcerts(now: Date): DemoConcert[] {
   const special = specialPlans(now);
@@ -278,7 +280,10 @@ function concert(plan: Plan, now: Date): DemoConcert {
     const capacity = Math.floor(maximumAttendeeCapacity * share);
     pools[pool] = {
       capacity,
-      available: plan.left?.[pool] ?? Math.floor(capacity * 0.6),
+      available:
+        plan.left?.[pool] ??
+        // Nobody can buy a ticket for a draft.
+        (plan.unpublished ? capacity : Math.floor(capacity * 0.6)),
     };
     offers.push({
       name,

@@ -34,7 +34,7 @@ const fields =
   "id orderStatus ticketCount total totalInCents priceCurrency expires isLate musicEvent { id name } orderedItem { name orderQuantity price tickets { id position ticketStatus } } payment { id paymentStatus refund { id refundStatus amount } } confirmation { toRecipient messageStatus isResendable }";
 const emailFields = "id toRecipient subject html text dateReceived";
 const sales = "sales { capacity sold held left incomeInCents income }";
-const organizerFields = `id name version eventStatus datePublished isExample expires hasStarted startDate location { name } organizer { id name } performer { name } priceCurrency offers { id name priceInCents price offerStatus availability ${sales} } ${sales}`;
+const organizerFields = `id name version eventStatus datePublished isExample expires hasStarted doorTime startDate endDate location { name } organizer { id name } performer { name } priceCurrency offers { id name priceInCents price priceCurrency validFrom validThrough offerStatus availability ${sales} } ${sales}`;
 const knownQueries = {
   signIn:
     "mutation($input: SignInInput!) { signIn(input: $input) { token expires } }",
@@ -45,7 +45,8 @@ const knownQueries = {
     "{ demoAccounts { email passphrase name roleName organizer { id name } } }",
   organizerList: `query($organizerId: ID!, $list: OrganizerMusicEventList!, $first: Int, $after: String) { organizerMusicEvents(organizerId: $organizerId, list: $list, first: $first, after: $after) { musicEvents { ${organizerFields} } nextCursor } }`,
   organizerOne: `query($id: ID!) { organizerMusicEvent(id: $id) { ${organizerFields} } }`,
-  publicOne: "query($id: ID!) { musicEvent(id: $id) { id } }",
+  publicOne:
+    "query($id: ID!) { musicEvent(id: $id) { id offers { id availability } } }",
   publicList: "{ musicEvents(first: 50) { musicEvents { id } } }",
   start: "mutation { startGuestSession { token } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,
