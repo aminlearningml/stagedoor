@@ -29,7 +29,7 @@ it("goes on after connections are lost in the middle of a transaction", async ()
 it("keeps no connection when a transaction can't even begin", async () => {
   for (const _ of often) {
     await expect(
-      // PostgreSQL refuses this combination at "begin".
+      // PostgreSQL refuses this at "begin".
       db.transaction(async () => {}, {
         isolationLevel: "wrong" as "serializable",
       }),

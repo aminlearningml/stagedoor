@@ -5,7 +5,7 @@ import { expressMiddleware } from "@as-integrations/express5";
 import express from "express";
 import { readFileSync } from "node:fs";
 import { onlyWithAppKey } from "./app-key.ts";
-import { callerOf, type Caller } from "./caller.ts";
+import { callerOf } from "./caller.ts";
 import { dateTime } from "./date-time.ts";
 import type { Db } from "./database.ts";
 import { formatError, requestError } from "./errors.ts";
@@ -28,16 +28,16 @@ export async function createServer(options: {
 }) {
   const resolvers: Resolvers = {
     DateTime: dateTime,
-    Query: {
-      systemParts: () => systemParts(options.checks),
-      ...catalogQueries(options.db),
-    },
     Mutation: {
       startGuestSession: (_parent, _input, caller) =>
         startGuestSession(options.db, caller.sessionToken),
     },
+    Query: {
+      systemParts: () => systemParts(options.checks),
+      ...catalogQueries(options.db),
+    },
   };
-  const apollo = new ApolloServer<Caller>({
+  const apollo = new ApolloServer({
     typeDefs,
     resolvers,
     formatError,
