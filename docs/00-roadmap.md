@@ -65,7 +65,7 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 - [x] **17. Fees, discount codes and payouts.** Stagedoor earns a fee, in every currency that we sell in. An admin changes it without a release, or starts a promotion for all concerts. Organisers make discount codes, and are paid after the concert. All money is simulated. *Needs 15.*
 - [x] **18. A team that shares tickets.** The owner adds employees, who create and publish concerts. The organiser shares a few unsold tickets with a link, to pay or as a gift. *Needs 17.*
 - [x] **19. Languages.** A customer chooses English or Dutch, and gets every email in it. *Needs 15.*
-- [ ] **20. Share tickets with friends.** A customer buys for a group and sends each friend a ticket, to pay or as a gift. *Needs 18 and 19.*
+- [x] **20. Share tickets with friends.** A customer buys for a group and sends each friend a ticket, to pay or as a gift. *Needs 18 and 19.*
 
 **Designs (RFCs) come first.** Steps 15 and 16 share [RFC-006](rfcs/006-seats-changes-and-refunds.md). We build 16 before 15, because a refund also gives a seat back. Steps 17 to 20 share [RFC-007](rfcs/007-fees-codes-and-links.md).
 

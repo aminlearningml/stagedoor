@@ -69,3 +69,29 @@ export async function hasTickets(
   }
   return false;
 }
+
+/** Whether a friend still has a ticket that they got as a gift from this order. */
+export async function hasValidGifts(db: Db, orderId: string): Promise<boolean> {
+  const own = await findTickets(db, [orderId]);
+  const shared = own.filter((one) => one.ticketStatus === "shared");
+  if (shared.length === 0) return false;
+  const friends = await db
+    .select({ orderId: order.id })
+    .from(ticketInvitation)
+    .innerJoin(order, eq(ticketInvitation.orderId, order.id))
+    .where(
+      and(
+        inArray(
+          ticketInvitation.ticketId,
+          shared.map((one) => one.id),
+        ),
+        eq(ticketInvitation.kind, "gift"),
+        ofCustomers,
+      ),
+    );
+  const tickets = await findTickets(
+    db,
+    friends.map((one) => one.orderId),
+  );
+  return tickets.some((one) => one.ticketStatus === "valid");
+}

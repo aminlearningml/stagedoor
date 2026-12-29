@@ -119,6 +119,16 @@ async function findWhere(
             sources.map((one) => one.orderItemId),
           ),
         );
+      // A refund of a gift names the ticket that was paid for, on the payment of the giver.
+      const giftRefunds = await transaction
+        .select()
+        .from(refundItem)
+        .where(
+          inArray(
+            refundItem.ticketId,
+            links.map((one) => one.ticketId!),
+          ),
+        );
       return {
         gifts: new Map(
           links.map((link) => {
@@ -128,7 +138,10 @@ async function findWhere(
             const line = paidLines.find(
               (one) => one.id === source.orderItemId,
             )!;
-            return [link.orderId!, line];
+            const went = giftRefunds.find(
+              (one) => one.ticketId === link.ticketId,
+            );
+            return [link.orderId!, { line, went }];
           }),
         ),
         rows: found,
@@ -263,13 +276,15 @@ async function findWhere(
         .map((one) => one.RefundRequestItem.ticketId);
       // What went back, or what would go back now.
       const amountInCents = ids.reduce((sum, id) => {
-        const went = refunds.find((one) => one.RefundItem?.ticketId === id);
-        if (request.requestStatus === "approved" && went?.RefundItem)
-          return sum + went.RefundItem.priceInCents;
+        const went =
+          gift?.went ??
+          refunds.find((one) => one.RefundItem?.ticketId === id)?.RefundItem;
+        if (request.requestStatus === "approved" && went)
+          return sum + went.priceInCents;
         const ticket = tickets.find((one) => one.id === id);
         // For a gift of a customer: what goes back to them.
         const line =
-          gift ?? lines.find((item) => item.id === ticket?.orderItemId);
+          gift?.line ?? lines.find((item) => item.id === ticket?.orderItemId);
         if (!line) return sum;
         const fee = option === "atOnce" ? line.feeInCents : 0;
         return sum + line.priceInCents - line.discountInCents + fee;

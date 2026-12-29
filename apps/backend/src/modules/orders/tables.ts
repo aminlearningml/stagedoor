@@ -377,6 +377,8 @@ export const ticketInvitation = pgTable(
   },
   (table) => [
     index("TicketInvitation_musicEventId").on(table.musicEventId),
+    index("TicketInvitation_orderId").on(table.orderId),
+    index("TicketInvitation_ticketId").on(table.ticketId),
     uniqueIndex("TicketInvitation_openTicket")
       .on(table.ticketId)
       .where(sql`${table.invitationStatus} = 'open'`),

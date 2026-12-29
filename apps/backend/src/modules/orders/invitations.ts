@@ -629,9 +629,19 @@ export const ticketFields = (db: Db): Pick<TicketResolvers, "invitation"> => ({
     const customer = await findCustomer(db, caller);
     if (!customer) return null;
     const [found] = await findLinks(db, [ticket.id]);
-    if (!found || found.link.createdByUserId !== customer) return null;
+    // By the order, not by who made it: a guest may have an account by now.
+    if (!found || !(await isOwnTicket(db, customer, ticket.id))) return null;
     const [shown] = await show(db, [found.link]);
     // A link past its time is no link any more.
     return shown!.invitationStatus === "expired" ? null : shown!;
   },
 });
+
+async function isOwnTicket(db: Db, customerId: string, ticketId: string) {
+  const [place] = await findTicketPlaces(db, [ticketId]);
+  const [own] = await db
+    .select({ id: order.id })
+    .from(order)
+    .where(and(eq(order.id, place!.orderId), isOf(customerId)));
+  return !!own;
+}

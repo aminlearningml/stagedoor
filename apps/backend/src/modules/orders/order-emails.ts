@@ -10,6 +10,7 @@ import type { WriteEmail } from "../notifications/index.ts";
 import { escaped } from "./confirmation-email.ts";
 import { findOrders, hasId } from "./queries.ts";
 import { order, refundRequest } from "./tables.ts";
+import { hasValidGifts } from "./transfers.ts";
 
 const day = 86_400_000;
 
@@ -65,6 +66,7 @@ export const writeOrderEmail =
         words: textsIn(language),
         template,
         requestId: subjectId,
+        mayGrow: await hasValidGifts(db, orderId),
         wasAccepted: request?.dateAccepted != null,
       });
     };
@@ -79,12 +81,15 @@ export function orderEmail(
     template,
     requestId,
     wasAccepted,
+    mayGrow,
   }: {
     words: Texts;
     template: string;
     requestId?: string;
     /** Whether the organiser said yes before Stagedoor said no. */
     wasAccepted?: boolean;
+    /** A gift of this order is still to be refunded, so we name no amount yet. */
+    mayGrow?: boolean;
   },
 ) {
   const { musicEvent: concert } = current;
@@ -123,7 +128,11 @@ export function orderEmail(
       // Nothing yet, when this was saved for an earlier change.
       ...(isGift
         ? []
-        : [back > 0 ? words.moneyBack(amount(back)) : words.moneyComesBack]),
+        : [
+            back > 0 && !mayGrow
+              ? words.moneyBack(amount(back))
+              : words.moneyComesBack,
+          ]),
     ];
   } else if (now === "musicEventPostponed") {
     subject = words.postponedSubject(concert.name);

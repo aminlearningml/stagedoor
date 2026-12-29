@@ -1,5 +1,5 @@
 {
-  "id": "7ae70a60-dcf3-42d4-a430-c1676d57f3d4",
+  "id": "aafb56ed-77dd-404d-9378-1192fc950b4a",
   "prevId": "bc3c2a55-0595-4888-8277-faa7be494f87",
   "version": "7",
   "dialect": "postgresql",
@@ -4455,6 +4455,36 @@
           "columns": [
             {
               "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "TicketInvitation_orderId": {
+          "name": "TicketInvitation_orderId",
+          "columns": [
+            {
+              "expression": "orderId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "TicketInvitation_ticketId": {
+          "name": "TicketInvitation_ticketId",
+          "columns": [
+            {
+              "expression": "ticketId",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

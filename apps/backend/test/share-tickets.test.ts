@@ -258,7 +258,7 @@ describe("a friend who pays", () => {
   it("gets the ticket, and the customer gets their money back", async () => {
     const of = await bought();
     const before = await counts(of);
-    const { code: linkCode } = await link(of);
+    const { code: linkCode, invitation } = await link(of);
     const noa = await office.guest();
     expect((await take(noa, linkCode, "noa@example.com")).code).toBe(
       "invalidInput",
@@ -278,9 +278,9 @@ describe("a friend who pays", () => {
     expect((await share(of.ben, of.tickets[0]!.id)).code).toBe("notShareable");
     expect(
       await code("withdrawLink", of.ben, {
-        ticketInvitationId: (await ticketsOf(of.ben, of.orderId))[0]!.id,
+        ticketInvitationId: invitation.id,
       }),
-    ).toBe("notFound");
+    ).toBe("linkUsed");
     expect(await counts(of)).toEqual(before);
 
     await office.pay(noa, made.id);
@@ -352,5 +352,36 @@ describe("a friend who pays", () => {
       { of: 2 * paid, reason: "eventCancelled", amount: 2 * paid },
     ]);
     expect(await counts(of)).toMatchObject({ sold: 0, held: 0, left: 20 });
+  });
+});
+
+describe("after a move", () => {
+  it("shows the giver's money with the fee, also for a numbered seat", async () => {
+    const of = await bought();
+    const noa = await office.guest();
+    const made = await takenBy(
+      noa,
+      (await link(of, "gift")).code,
+      "noa@example.com",
+    );
+    const { version } = (await office.asOrganizer(of.owner, of.at.id))!;
+    expect(
+      await code("moveConcert", of.owner, {
+        musicEventId: of.at.id,
+        version,
+        placeId: writeId("Place", office.placeId),
+        startDate: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+      }),
+    ).toBeUndefined();
+    await office.handleChanges();
+    const [own] = await ticketsOf(noa, made.id);
+    const answer = await ask(noa, made.id, own!.id);
+    expect(answer.code).toBeUndefined();
+    expect(answer.data!["requestRefund"]).toMatchObject({
+      refundRequests: [{ requestStatus: "approved", amountInCents: paid }],
+    });
+    expect(await refunds(of)).toEqual([
+      { of: 2 * paid, reason: "eventMoved", amount: paid },
+    ]);
   });
 });
