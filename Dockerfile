@@ -55,6 +55,11 @@ USER node
 CMD ["node", "apps/web/server.js"]
 
 FROM production AS payment-simulator
+# Here it keeps what it did, on a volume.
+USER root
+RUN install --directory --owner=node /data
+USER node
+ENV PAYMENTS_FILE=/data/payments
 COPY apps/payment-simulator/src apps/payment-simulator/src
 CMD ["node", "apps/payment-simulator/src/main.ts"]
 
