@@ -245,7 +245,10 @@ export const findMusicGroups = (db: Db) =>
 
 export const withCurrency = (row: typeof place.$inferSelect): Place => ({
   ...row,
-  priceCurrency: currencyOf(row.addressCountry),
+  // Only when someone asks: a country without a currency must not break the page of a concert.
+  get priceCurrency() {
+    return currencyOf(row.addressCountry);
+  },
 });
 
 // No foreign key crosses a module, so a wrong ID shows here and not as an empty name.
