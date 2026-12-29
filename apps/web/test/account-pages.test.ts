@@ -69,7 +69,7 @@ it("starts no second organiser, but someone who works for another still can", as
 it("explains what a demo account can't do", async () => {
   const { words, buttons, link } = await visitAccount({
     isShared: true,
-    platformRole: { roleName: "admin" },
+    platformRole: { roleName: "admin", permissions: [] },
   });
   expect(words).toContain("This is a demo account");
   expect(words).toContain("Stagedoor Admin");

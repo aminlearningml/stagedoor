@@ -36,6 +36,7 @@ const who = graphql(`
       }
       platformRole {
         roleName
+        permissions
       }
     }
   }

@@ -8,7 +8,7 @@ import {
 } from "../../../lib/organizer.ts";
 import { words } from "../../../lib/words.ts";
 import { Frame, requestsPath } from "../frame.tsx";
-import { findWork, may } from "../work.ts";
+import { findWork, isBarred, may } from "../work.ts";
 import { Answer } from "./answer.tsx";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function RequestsPage({
       </Frame>
     );
   const { refundRequests, nextCursor } = await findRefundRequests(id, after);
-  const { isShared } = work.account;
+  const isShared = isBarred(work);
 
   /** Such as "1 × Balcony, row B, seat 11": only the tickets that they want to return. */
   const whatOf = ({ request, order }: AskedRefund) => {

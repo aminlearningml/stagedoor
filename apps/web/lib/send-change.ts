@@ -12,6 +12,9 @@ export interface ChangeAnswer {
   linkId?: string;
   /** What each ticket type costs with a discount code, by its ID. */
   prices?: Record<string, number>;
+  /** What support or admin searched for. Null when there is none. */
+  account?: import("./admin.ts").FoundAccount | null;
+  order?: import("./admin.ts").FoundOrder | null;
 }
 
 /** Sends a change from the browser to our own server. Never throws. */

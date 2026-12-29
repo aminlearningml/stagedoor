@@ -97,7 +97,7 @@ export function SignInForm({
                     signIn(
                       { email: one.email, passphrase: one.passphrase },
                       // A demo account is for the side of an organiser.
-                      next.startsWith("/dashboard") ? next : "/account",
+                      /^\/(dashboard|admin)/.test(next) ? next : "/account",
                     )
                   }
                 >

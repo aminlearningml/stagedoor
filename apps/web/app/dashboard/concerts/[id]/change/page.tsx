@@ -8,6 +8,7 @@ import { venueClock } from "../../../../../lib/venue-time.ts";
 import { words } from "../../../../../lib/words.ts";
 import { ChangeButton } from "../../../change-button.tsx";
 import { Frame } from "../../../frame.tsx";
+import { isBarred } from "../../../work.ts";
 import { concertPath, findPage } from "../concert-frame.tsx";
 import { CancelForm } from "./cancel-form.tsx";
 import { MoveForm } from "./move-form.tsx";
@@ -45,8 +46,8 @@ export default async function ChangePage({
       </p>
       {!canChange && (
         <Message>
-          <p>{work.account.isShared ? c.shared : c.nothing}</p>
-          {work.account.isShared && (
+          <p>{isBarred(work) ? c.shared : c.nothing}</p>
+          {isBarred(work) && (
             <TextLink href="/sign-up">{o.createAccount}</TextLink>
           )}
         </Message>

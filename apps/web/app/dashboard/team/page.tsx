@@ -45,7 +45,7 @@ export default async function TeamPage({
             <TextLink href="/sign-up">{t.organizer.createAccount}</TextLink>
           )}
         </Message>
-        {!account.isShared && role.roleName !== "owner" && (
+        {!account.isShared && !work.isVisit && role.roleName !== "owner" && (
           <NeedsScript>
             <LinkRow>
               <ChangeButton
