@@ -12,6 +12,7 @@ const emailUrl = required("EMAIL_SIMULATOR_URL");
 const queriesFile = process.env["KNOWN_QUERIES_FILE"];
 
 const app = await createServer({
+  db: database.db,
   checks: {
     database: () => database.ping(),
     worker: () => answersHealth(workerUrl),

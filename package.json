@@ -29,6 +29,7 @@
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "dependency-cruiser": "18.9.1",
+    "drizzle-kit": "0.31.11",
     "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
     "prettier": "3.10.3",

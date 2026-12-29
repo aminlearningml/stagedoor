@@ -1,0 +1,555 @@
+{
+  "id": "0a3c254a-2ee0-4c7c-9352-e552813d9cea",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.MusicEvent": {
+      "name": "MusicEvent",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "organizerId": {
+          "name": "organizerId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "placeId": {
+          "name": "placeId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doorTime": {
+          "name": "doorTime",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "startDate": {
+          "name": "startDate",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endDate": {
+          "name": "endDate",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "datePublished": {
+          "name": "datePublished",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eventStatus": {
+          "name": "eventStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "MusicEvent_startDate_id": {
+          "name": "MusicEvent_startDate_id",
+          "columns": [
+            {
+              "expression": "startDate",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "MusicEvent_placeId_Place_id_fk": {
+          "name": "MusicEvent_placeId_Place_id_fk",
+          "tableFrom": "MusicEvent",
+          "tableTo": "Place",
+          "columnsFrom": ["placeId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "MusicEvent_endDate": {
+          "name": "MusicEvent_endDate",
+          "value": "\"MusicEvent\".\"endDate\" >= \"MusicEvent\".\"startDate\""
+        },
+        "MusicEvent_eventStatus": {
+          "name": "MusicEvent_eventStatus",
+          "value": "\"MusicEvent\".\"eventStatus\" in ('scheduled', 'postponed', 'rescheduled', 'cancelled')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.MusicEventPerformer": {
+      "name": "MusicEventPerformer",
+      "schema": "",
+      "columns": {
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "musicGroupId": {
+          "name": "musicGroupId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "MusicEventPerformer_musicEventId_MusicEvent_id_fk": {
+          "name": "MusicEventPerformer_musicEventId_MusicEvent_id_fk",
+          "tableFrom": "MusicEventPerformer",
+          "tableTo": "MusicEvent",
+          "columnsFrom": ["musicEventId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "MusicEventPerformer_musicGroupId_MusicGroup_id_fk": {
+          "name": "MusicEventPerformer_musicGroupId_MusicGroup_id_fk",
+          "tableFrom": "MusicEventPerformer",
+          "tableTo": "MusicGroup",
+          "columnsFrom": ["musicGroupId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "MusicEventPerformer_musicEventId_musicGroupId_pk": {
+          "name": "MusicEventPerformer_musicEventId_musicGroupId_pk",
+          "columns": ["musicEventId", "musicGroupId"]
+        }
+      },
+      "uniqueConstraints": {
+        "MusicEventPerformer_position": {
+          "name": "MusicEventPerformer_position",
+          "nullsNotDistinct": false,
+          "columns": ["musicEventId", "position"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.MusicGroup": {
+      "name": "MusicGroup",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.Offer": {
+      "name": "Offer",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priceInCents": {
+          "name": "priceInCents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priceCurrency": {
+          "name": "priceCurrency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "validFrom": {
+          "name": "validFrom",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "validThrough": {
+          "name": "validThrough",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offerStatus": {
+          "name": "offerStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "Offer_musicEventId": {
+          "name": "Offer_musicEventId",
+          "columns": [
+            {
+              "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Offer_musicEventId_MusicEvent_id_fk": {
+          "name": "Offer_musicEventId_MusicEvent_id_fk",
+          "tableFrom": "Offer",
+          "tableTo": "MusicEvent",
+          "columnsFrom": ["musicEventId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "Offer_priceInCents": {
+          "name": "Offer_priceInCents",
+          "value": "\"Offer\".\"priceInCents\" >= 0"
+        },
+        "Offer_validThrough": {
+          "name": "Offer_validThrough",
+          "value": "\"Offer\".\"validThrough\" >= \"Offer\".\"validFrom\""
+        },
+        "Offer_offerStatus": {
+          "name": "Offer_offerStatus",
+          "value": "\"Offer\".\"offerStatus\" in ('active', 'paused', 'withdrawn')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Place": {
+      "name": "Place",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "streetAddress": {
+          "name": "streetAddress",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "addressLocality": {
+          "name": "addressLocality",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "addressCountry": {
+          "name": "addressCountry",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timeZone": {
+          "name": "timeZone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "maximumAttendeeCapacity": {
+          "name": "maximumAttendeeCapacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "Place_capacity": {
+          "name": "Place_capacity",
+          "value": "\"Place\".\"maximumAttendeeCapacity\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Organization": {
+      "name": "Organization",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.Stock": {
+      "name": "Stock",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "offerId": {
+          "name": "offerId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stockPoolId": {
+          "name": "stockPoolId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available": {
+          "name": "available",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "Stock_musicEventId": {
+          "name": "Stock_musicEventId",
+          "columns": [
+            {
+              "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Stock_stockPoolId_StockPool_id_fk": {
+          "name": "Stock_stockPoolId_StockPool_id_fk",
+          "tableFrom": "Stock",
+          "tableTo": "StockPool",
+          "columnsFrom": ["stockPoolId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Stock_offerId": {
+          "name": "Stock_offerId",
+          "nullsNotDistinct": false,
+          "columns": ["offerId"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Stock_available": {
+          "name": "Stock_available",
+          "value": "\"Stock\".\"available\" between 0 and \"Stock\".\"capacity\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.StockPool": {
+      "name": "StockPool",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available": {
+          "name": "available",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "StockPool_musicEventId": {
+          "name": "StockPool_musicEventId",
+          "columns": [
+            {
+              "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "StockPool_available": {
+          "name": "StockPool_available",
+          "value": "\"StockPool\".\"available\" between 0 and \"StockPool\".\"capacity\""
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

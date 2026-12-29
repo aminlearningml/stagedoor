@@ -6,3 +6,5 @@ generates:
     config:
       useTypeImports: true
       enumsAsTypes: true
+      scalars:
+        DateTime: { input: string, output: Date }

@@ -4,9 +4,12 @@ import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/dis
 import { expressMiddleware } from "@as-integrations/express5";
 import express from "express";
 import { readFileSync } from "node:fs";
+import { dateTime } from "./date-time.ts";
+import type { Db } from "./database.ts";
 import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
+import { catalogQueries } from "./modules/catalog/index.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
 
 const typeDefs = readFileSync(
@@ -16,10 +19,15 @@ const typeDefs = readFileSync(
 
 export async function createServer(options: {
   checks: PartChecks;
+  db: Db;
   knownQueries: KnownQueries;
 }) {
   const resolvers: Resolvers = {
-    Query: { systemParts: () => systemParts(options.checks) },
+    DateTime: dateTime,
+    Query: {
+      systemParts: () => systemParts(options.checks),
+      ...catalogQueries(options.db),
+    },
   };
   const apollo = new ApolloServer({
     typeDefs,
