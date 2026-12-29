@@ -87,6 +87,25 @@ describe("the app key", () => {
     expect(await count("User")).toBe(0);
   });
 
+  it("is needed for a GET too, and only counts in its own header", async () => {
+    for (const search of ["?id=parts", "?id=parts&x-app-key=right-key"]) {
+      expect((await fetch(`${url}/graphql${search}`)).status).toBe(401);
+    }
+  });
+
+  it("can't be replaced by the token of a real session", async () => {
+    const { token } = await start();
+    await sql.query(`update "Session" set expires = now() + interval '1 hour'`);
+    const response = await post('{"id":"start"}', {
+      authorization: `Bearer ${token}`,
+    });
+    expect(response.status).toBe(401);
+    const { rows } = await sql.query(
+      `select 1 from "Session" where expires > now() + interval '2 hours'`,
+    );
+    expect(rows).toEqual([]);
+  });
+
   it("isn't needed to ask whether the backend works", async () => {
     expect((await fetch(`${url}/health`)).status).toBe(200);
   });
@@ -137,5 +156,97 @@ describe("a guest session", () => {
     const { rows } = await sql.query(`select * from "Session"`);
     expect(JSON.stringify(rows)).not.toContain(token);
     expect(JSON.stringify(log.mock.calls)).not.toContain(token);
+  });
+
+  it("doesn't start by looking around", async () => {
+    const before = [await count("User"), await count("Session")];
+    for (const token of [undefined, "made-up"]) {
+      const response = await post('{"id":"parts"}', {
+        "x-app-key": "right-key",
+        ...(token && { authorization: `Bearer ${token}` }),
+      });
+      expect(response.status).toBe(200);
+    }
+    expect([await count("User"), await count("Session")]).toEqual(before);
+  });
+
+  it("doesn't start with a GET, which a cache could keep", async () => {
+    const before = await count("User");
+    const response = await fetch(`${url}/graphql?id=start`, {
+      headers: { "x-app-key": "right-key" },
+    });
+    expect(await response.text()).not.toContain('"token"');
+    expect(await count("User")).toBe(before);
+  });
+
+  it("gives only its own guest more time", async () => {
+    const [one, two] = await Promise.all([start(), start()]);
+    await sql.query(`update "Session" set expires = now() + interval '1 hour'`);
+    await start(one.token);
+    await sql.query(
+      `update "Session" set expires = expires - interval '2 hours'`,
+    );
+    expect(await findSessionUser(db, one.token)).not.toBeNull();
+    expect(await findSessionUser(db, two.token)).toBeNull();
+  });
+
+  it("stays one session when it goes on many times at once", async () => {
+    const { token } = await start();
+    const before = [await count("User"), await count("Session")];
+    const all = await Promise.all(
+      Array.from({ length: 20 }, () => start(token)),
+    );
+    expect(new Set(all.map((one) => one.token))).toEqual(new Set([token]));
+    expect([await count("User"), await count("Session")]).toEqual(before);
+  });
+
+  it("stays over, also after a new guest started in its place", async () => {
+    const { token } = await start();
+    const oldGuest = await findSessionUser(db, token);
+    await sql.query(`update "Session" set expires = now()`);
+    const next = await start(token);
+    expect(await findSessionUser(db, next.token)).not.toBe(oldGuest);
+    expect(await findSessionUser(db, token)).toBeNull();
+  });
+
+  it("can't be used with the hash that the database keeps", async () => {
+    const { token } = await start();
+    const { rows } = await sql.query(`select "tokenHash" from "Session"`);
+    for (const { tokenHash } of rows) {
+      expect(await findSessionUser(db, tokenHash)).toBeNull();
+    }
+    expect(await findSessionUser(db, token)).not.toBeNull();
+  });
+
+  it("leaves no half guest and no secret behind when the database fails", async () => {
+    const { token } = await start();
+    const before = await count("User");
+    const log = vi.spyOn(console, "log");
+    log.mockClear();
+    await sql.query(
+      `alter table "Session" add constraint broken check (false) not valid`,
+    );
+    try {
+      for (const sent of [undefined, token]) {
+        const response = await post('{"id":"start"}', {
+          "x-app-key": "right-key",
+          ...(sent && { authorization: `Bearer ${sent}` }),
+        });
+        const answer = await response.text();
+        expect(JSON.parse(answer)).toMatchObject({
+          errors: [{ extensions: { code: "internal" } }],
+        });
+        expect(answer).not.toContain(token);
+      }
+    } finally {
+      await sql.query(`alter table "Session" drop constraint broken`);
+    }
+    const { rows } = await sql.query(`select "tokenHash" from "Session"`);
+    const logged = JSON.stringify(log.mock.calls);
+    expect(log).toHaveBeenCalled();
+    for (const secret of [token, ...rows.map((row) => row.tokenHash)]) {
+      expect(logged).not.toContain(secret);
+    }
+    expect(await count("User")).toBe(before);
   });
 });
