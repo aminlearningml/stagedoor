@@ -10,7 +10,17 @@ import { useWords } from "../../../../components/visitor.tsx";
 import type { RefundRequestReason } from "../../../../generated/graphql.ts";
 import type { ReturnableTicket } from "../../../../lib/refund-words.ts";
 import { sendChange } from "../../../../lib/send-change.ts";
+import type { Words } from "../../../../lib/texts/index.ts";
 import { useChange } from "../../../use-change.ts";
+
+/** Why tickets can't go back. No money comes back for tickets that cost nothing. */
+export const refusedWords = (
+  { order, refund }: Pick<Words, "order" | "refund">,
+  isFree: boolean,
+): Record<string, string> => ({
+  ...refund.refused,
+  ...(isFree && { concertCancelled: order.concertCancelledFree }),
+});
 
 /** Asks money back for some tickets of an order, and says first how much that is. */
 export function ReturnForm({
@@ -43,10 +53,7 @@ export function ReturnForm({
     chosen.reduce((total, ticket) => total + ticket[field], 0);
   const amount = price(sum("amountInCents"), priceCurrency);
   const fee = sum("feeInCents");
-  const refused: Record<string, string> = {
-    ...refund.refused,
-    ...(isFree && { concertCancelled: order.concertCancelledFree }),
-  };
+  const refused = refusedWords({ order, refund }, isFree);
 
   const ask = () =>
     change(async () => {

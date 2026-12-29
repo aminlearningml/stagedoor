@@ -26,7 +26,7 @@ export function Status({
         <path d={icons[tone]} />
       </svg>
       {/* One piece, so that a sentence with a time in it wraps as a sentence. */}
-      <span>{children}</span>
+      {typeof children === "string" ? children : <span>{children}</span>}
     </strong>
   );
 }

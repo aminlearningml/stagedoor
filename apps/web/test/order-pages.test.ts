@@ -5,10 +5,13 @@ import EmailPage from "../app/inbox/[id]/page.tsx";
 import InboxPage from "../app/inbox/page.tsx";
 import OrderNotFound from "../app/orders/[id]/not-found.tsx";
 import ReturnPage from "../app/orders/[id]/return/page.tsx";
+import { refusedWords } from "../app/orders/[id]/return/return-form.tsx";
 import OrderPage from "../app/orders/[id]/page.tsx";
 import SharePage from "../app/orders/[id]/share/page.tsx";
+import { stillOpen } from "../app/orders/[id]/share/share-ticket.tsx";
 import OrdersPage from "../app/orders/page.tsx";
 import { isName, nameOf } from "../lib/email-address.ts";
+import { wordsIn } from "../lib/texts/index.ts";
 import type { Order, OrderPage as List } from "../lib/orders.ts";
 import { backendAnswers, shown } from "./visit.ts";
 
@@ -822,5 +825,33 @@ describe("the money of a ticket that went to a friend", () => {
     expect(
       (await visitOrder({ ...postponed, totalInCents: 0 })).words,
     ).not.toContain("get everything back");
+  });
+
+  it("promises none when the concert is cancelled while they return a gift", () => {
+    const words = wordsIn("en");
+    expect(refusedWords(words, false)["concertCancelled"]).toContain(
+      "comes back by itself",
+    );
+    expect(refusedWords(words, true)["concertCancelled"]).toContain(
+      "no money comes back to you",
+    );
+  });
+});
+
+describe("a link that was just made", () => {
+  const made = { id: "til_1", code: "New_1" };
+  const invitation = { id: "til_1", invitationStatus: "open", label: "Noa" };
+  const sharedTicket = (more: object, ticketStatus = "valid") =>
+    ({ ticketStatus, invitation: { ...invitation, ...more } }) as Parameters<
+      typeof stillOpen
+    >[1];
+
+  it("shows only while a friend can use it", () => {
+    expect(stillOpen(made, sharedTicket({}))).toBe(made);
+    expect(stillOpen(made, sharedTicket({ id: "til_2" }))).toBeUndefined();
+    expect(stillOpen(made, sharedTicket({}, "shared"))).toBeUndefined();
+    expect(
+      stillOpen(made, sharedTicket({ invitationStatus: "withdrawn" })),
+    ).toBeUndefined();
   });
 });

@@ -17,6 +17,17 @@ import { useChange } from "../../../use-change.ts";
 
 type Ticket = Order["orderedItem"][number]["tickets"][number];
 
+/** The new link, but not when it was used or taken back since, also in another tab. */
+export const stillOpen = <Link extends { id: string }>(
+  made: Link | undefined,
+  { ticketStatus, invitation }: Pick<Ticket, "ticketStatus" | "invitation">,
+): Link | undefined =>
+  ticketStatus === "valid" &&
+  invitation?.invitationStatus === "open" &&
+  made?.id === invitation.id
+    ? made
+    : undefined;
+
 /** Makes the link for a friend, shows it once, and takes it back. */
 export function ShareTicket({
   ticket: { id, ticketStatus, invitation, isShareable },
@@ -59,8 +70,7 @@ export function ShareTicket({
 
   const isOpen =
     ticketStatus === "valid" && invitation?.invitationStatus === "open";
-  // Not when that link was used or taken back since, also in another tab.
-  const shown = isOpen && made?.id === invitation.id ? made : undefined;
+  const shown = stillOpen(made, { ticketStatus, invitation });
   return (
     <>
       {shown && (
