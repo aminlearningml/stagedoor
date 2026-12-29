@@ -72,7 +72,9 @@ export function SeatPlan({
     <div className={styles.whole}>
       <section ref={plan} aria-label={t.plan} className={styles.scroll}>
         <div className={styles.plan}>
-          <p className={styles.stage}>{t.stage}</p>
+          <p className={styles.stage}>
+            <span className={styles.stageName}>{t.stage}</span>
+          </p>
           {[...rows].map(([y, row]) => (
             <div key={y} className={styles.row}>
               <span className={styles.rowName} aria-hidden="true">

@@ -338,7 +338,7 @@ async function visitList(
 }
 
 const shapes = (drawing: string | undefined) =>
-  drawing?.replace(/ class="[^"]*"/, "");
+  drawing?.match(/ d="[^"]*"/)?.[0];
 
 /** One concert in the list. The search is there because the plain list is remembered. */
 const visitRow = async (more: Partial<Listed> = {}) => {

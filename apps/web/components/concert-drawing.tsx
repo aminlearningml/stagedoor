@@ -2,6 +2,10 @@ import styles from "./concert-drawing.module.css";
 
 const looks = ["petrol", "stage", "light", "night"] as const;
 
+// The places of the people. A banner has more of them on both sides.
+const row = Array.from({ length: 13 }, (_, index) => index);
+const wideRow = [...row, ...row.slice(0, 8).flatMap((n) => [-1 - n, 13 + n])];
+
 /**
  * The open door of our logo, with its light on the people in front. It is made from the ID of a
  * concert, so each concert always has the same one. Only decoration: a screen reader skips it.
@@ -11,7 +15,7 @@ export function ConcertDrawing({
   size = "card",
 }: {
   seed: string;
-  /** "banner" has no round corners, because it touches the sides of the page. */
+  /** "banner" is wide, and has no round corners because it touches the sides of the page. */
   size?: "card" | "banner";
 }) {
   const next = numbersFrom(seed);
@@ -25,12 +29,13 @@ export function ConcertDrawing({
   return (
     <svg
       className={`${styles.drawing} ${styles[size]} ${styles[look]}`}
-      viewBox="0 0 320 180"
-      preserveAspectRatio="xMidYMid slice"
+      viewBox={size === "banner" ? "-216 0 752 180" : "0 0 320 180"}
+      // What doesn't fit is cut off at the top, so the people always stay.
+      preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
       focusable="false"
     >
-      <rect className={styles.wall} width="320" height="180" />
+      <rect className={styles.wall} x="-216" width="752" height="180" />
       <path
         className={styles.beam}
         d={`M${left} 112H${right}L${right + spread + lean} 180H${left - spread + lean}z`}
@@ -43,7 +48,7 @@ export function ConcertDrawing({
         height={112 - top}
       />
       <g className={styles.people}>
-        {Array.from({ length: 13 }, (_, index) => {
+        {(size === "banner" ? wideRow : row).map((index) => {
           const x = index * 27;
           return (
             <g key={index}>

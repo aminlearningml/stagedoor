@@ -29,6 +29,13 @@
   text-align: center;
 }
 
+/* Also in sight on a phone, where the middle of the stage is not. */
+.stageName {
+  position: sticky;
+  right: var(--space-56);
+  left: var(--space-56);
+}
+
 .row {
   display: grid;
   grid-template-columns: var(--space-36);

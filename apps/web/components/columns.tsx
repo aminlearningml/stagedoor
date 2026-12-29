@@ -6,6 +6,17 @@ export function Columns({ children }: { children: ReactNode }) {
   return <div className={styles.columns}>{children}</div>;
 }
 
-export function Column({ children }: { children: ReactNode }) {
-  return <div className={styles.column}>{children}</div>;
+export function Column({
+  isMain = false,
+  children,
+}: {
+  /** Takes all the room that the others don't need. */
+  isMain?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`${styles.column} ${isMain ? styles.main : ""}`}>
+      {children}
+    </div>
+  );
 }

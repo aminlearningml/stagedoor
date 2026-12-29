@@ -38,7 +38,7 @@ export function SeatChooser({
 
   return (
     <Columns>
-      <Column>
+      <Column isMain>
         <Select
           label={t.seats.part}
           options={parts.map((type) => ({
