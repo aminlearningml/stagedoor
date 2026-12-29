@@ -78,6 +78,13 @@
       "when": 1798555860841,
       "tag": "0010_accounts-and-roles",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798558805267,
+      "tag": "0011_numbered-seats",
+      "breakpoints": true
     }
   ]
 }

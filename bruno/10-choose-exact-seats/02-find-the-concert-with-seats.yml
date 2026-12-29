@@ -1,0 +1,65 @@
+info:
+  name: Find the concert with numbered seats
+  type: graphql
+  seq: 2
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query SeatedConcert($search: String) {
+        musicEvents(search: $search) {
+          musicEvents {
+            id
+            name
+            startDate
+            location {
+              name
+            }
+            seatMap {
+              name
+              area {
+                name
+                kind
+                capacity
+              }
+            }
+            offers {
+              id
+              name
+              price
+              seatMapArea {
+                id
+                name
+                kind
+              }
+            }
+          }
+        }
+      }
+    variables: |-
+      { "search": "The Velvet Ushers" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const [concert] = res.body.data.musicEvents.musicEvents;
+        const offer = concert.offers.find((one) => one.name === "Balcony");
+        bru.setVar("seatedConcertId", concert.id);
+        bru.setVar("seatedOfferId", offer.id);
+        bru.setVar("areaId", offer.seatMapArea.id);
+    - type: tests
+      code: |-
+        test("has a seat map, and a ticket type for the balcony", () => {
+          expect(bru.getVar("seatedOfferId")).to.match(/^typ_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

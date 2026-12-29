@@ -34,6 +34,7 @@ import {
 import { removePlaces, replacePlaces } from "../inventory/index.ts";
 import { currencyOf } from "./currency.ts";
 import { checkMusicEvent, isReady } from "./music-event-rules.ts";
+import { findSeatMaps } from "./seat-maps.ts";
 import {
   completeForOrganizer,
   findOneForOrganizer,
@@ -350,10 +351,15 @@ async function read(
   const [location] = placeId
     ? await db.select().from(place).where(eq(place.id, placeId))
     : [];
+  const seatMaps = await findSeatMaps(db, location ? [location.id] : []);
+  const seatMapId =
+    input.seatMapId == null ? null : readId("SeatMap", input.seatMapId);
+  const map = seatMaps.map(seatMapId ?? null) ?? undefined;
   checkMusicEvent(input, {
     now,
     performersExist: performers.map(Boolean),
     place: location,
+    seatMap: map,
   });
   // A demo organiser has no free text: everybody can use it (RFC-004, section 4).
   if (isListed && input.name != null)
@@ -366,16 +372,34 @@ async function read(
     fields: {
       placeId: location!.id,
       name,
+      seatMapId: map?.id ?? null,
       doorTime: input.doorTime ?? null,
       startDate: input.startDate,
       endDate: input.endDate ?? null,
     },
     musicGroupIds: performers.map((one) => one!.id),
     priceCurrency: currencyOf(location!.addressCountry),
-    capacity: input.capacity,
-    offers: input.offers,
+    // Without a map one pool of places, and with one a pool for each area with a ticket type.
+    pools: map
+      ? map.area
+          .filter((area) =>
+            input.offers.some((one) => readArea(one.seatMapAreaId) === area.id),
+          )
+          .map((area) => ({
+            seatMapAreaId: area.id,
+            name: area.name,
+            capacity: area.capacity,
+          }))
+      : [{ seatMapAreaId: null, name: "Places", capacity: input.capacity! }],
+    offers: input.offers.map((one) => ({
+      ...one,
+      seatMapAreaId: readArea(one.seatMapAreaId),
+    })),
   };
 }
+
+const readArea = (id: string | null | undefined): string | null =>
+  id == null ? null : (readId("SeatMapArea", id) ?? null);
 
 /** Who plays, the ticket types and the places. */
 async function saveDetails(
@@ -403,6 +427,7 @@ async function saveDetails(
               priceCurrency: draft.priceCurrency,
               validFrom: one.validFrom,
               validThrough: one.validThrough ?? null,
+              seatMapAreaId: one.seatMapAreaId,
               offerStatus: "active" as const,
             })),
           )
@@ -410,9 +435,10 @@ async function saveDetails(
   await replacePlaces(
     db,
     musicEventId,
-    draft.capacity,
+    draft.pools,
     draft.offers.map((one, index) => ({
       offerId: added[index]!.id,
+      seatMapAreaId: one.seatMapAreaId,
       capacity: one.capacity,
     })),
   );

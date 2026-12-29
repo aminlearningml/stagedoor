@@ -9,6 +9,7 @@ import {
 
 export { databaseNow, findMusicEvents, findSale, price } from "./queries.ts";
 export { currencyOf } from "./currency.ts";
+export { addSeatMap, findSeats } from "./seat-maps.ts";
 export { catalogChanges, catalogQueries } from "./resolvers.ts";
 
 // Adding rows: used by the demo data, and by tests.

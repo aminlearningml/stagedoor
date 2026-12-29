@@ -22,6 +22,9 @@ const prefixes = {
   PlatformUser: "usr",
   Place: "ven", // venue
   Refund: "rfd",
+  Seat: "sea",
+  SeatMap: "map",
+  SeatMapArea: "are",
   Ticket: "tkt",
   User: "usr", // an account
 } as const;

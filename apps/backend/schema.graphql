@@ -45,6 +45,37 @@ enum OfferAvailability {
   inStock
 }
 
+enum SeatMapAreaKind {
+  standing
+  seated
+}
+
+"The plan of a venue. It never changes: another plan is another seat map."
+type SeatMap @cacheControl(maxAge: 3600, scope: PUBLIC) {
+  id: ID!
+  name: String!
+  area: [SeatMapArea!]!
+}
+
+"A block of seats, or a standing area."
+type SeatMapArea @cacheControl(maxAge: 3600, scope: PUBLIC) {
+  id: ID!
+  name: String!
+  kind: SeatMapAreaKind!
+  capacity: Int!
+}
+
+type Seat @cacheControl(maxAge: 3600, scope: PUBLIC) {
+  id: ID!
+  areaName: String!
+  rowName: String!
+  seatNumber: Int!
+  "The position on the plan of its area, in steps of one seat."
+  x: Int!
+  y: Int!
+  isAccessible: Boolean!
+}
+
 "An organiser."
 type Organization @cacheControl(maxAge: 10, scope: PUBLIC) {
   id: ID!
@@ -63,6 +94,7 @@ type Place @cacheControl(maxAge: 10, scope: PUBLIC) {
   maximumAttendeeCapacity: Int!
   "The currency of its country. All prices of a concert there are in this currency."
   priceCurrency: String!
+  seatMap: [SeatMap!]!
 }
 
 "An artist or band."
@@ -82,6 +114,8 @@ type Offer @cacheControl(maxAge: 10, scope: PUBLIC) {
   validFrom: DateTime!
   validThrough: DateTime
   availability: OfferAvailability!
+  "Null when the concert has no seat map."
+  seatMapArea: SeatMapArea
 }
 
 "A concert."
@@ -107,6 +141,8 @@ type MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC) {
   lowPriceInCents: Int
   lowPrice: String
   priceCurrency: String
+  "Null when the concert has no numbered seats."
+  seatMap: SeatMap
 }
 
 type MusicEventPage @cacheControl(maxAge: 10, scope: PUBLIC) {
@@ -191,6 +227,7 @@ type OrganizerOffer @cacheControl(maxAge: 0, scope: PRIVATE) {
   "What a customer sees. Null for a draft, and for a withdrawn type."
   availability: OfferAvailability
   sales: TicketSales!
+  seatMapArea: SeatMapArea
 }
 
 "An account, as support and admin see it."
@@ -254,6 +291,7 @@ type OrganizerMusicEvent @cacheControl(maxAge: 0, scope: PRIVATE) {
   "The cheapest first. Also the withdrawn ones."
   offers: [OrganizerOffer!]!
   sales: TicketSales!
+  seatMap: SeatMap
 }
 
 type OrganizerMusicEventPage @cacheControl(maxAge: 0, scope: PRIVATE) {
@@ -293,6 +331,7 @@ type Ticket @cacheControl(maxAge: 0, scope: PRIVATE) {
   "The first, second and so on of its type in this order."
   position: Int!
   ticketStatus: TicketStatus!
+  seat: Seat
 }
 
 enum PaymentStatus {
@@ -335,6 +374,8 @@ type OrderItem @cacheControl(maxAge: 0, scope: PRIVATE) {
   priceCurrency: String!
   "Empty until the order is paid."
   tickets: [Ticket!]!
+  "The chosen seats, also before the payment. Empty for a standing place."
+  seats: [Seat!]!
 }
 
 "One purchase, for one concert. Its customer sees it, and the account that it is also in."
@@ -449,6 +490,11 @@ type Query {
   musicGroups: [MusicGroup!]! @cacheControl(maxAge: 10, scope: PUBLIC)
   "The names that a ticket type can have."
   offerNames: [String!]! @cacheControl(maxAge: 10, scope: PUBLIC)
+  "All seats of one area, by row and number. Empty for a standing area. Null when there is no such area."
+  seats(seatMapAreaId: ID!): [Seat!] @cacheControl(maxAge: 3600, scope: PUBLIC)
+  "The seats of this area that nobody can choose now. Null for the same concerts as musicEvent."
+  takenSeatIds(musicEventId: ID!, seatMapAreaId: ID!): [ID!]
+    @cacheControl(maxAge: 10, scope: PUBLIC)
 }
 
 input SignInInput {
@@ -459,6 +505,8 @@ input SignInInput {
 input OrderItemInput {
   offerId: ID!
   orderQuantity: Int!
+  "For a seated area: as many different seats as orderQuantity. Otherwise leave it out."
+  seatIds: [ID!]
 }
 
 input PlaceOrderInput {
@@ -503,6 +551,8 @@ input OfferInput {
   validFrom: DateTime!
   "Null: until the concert starts."
   validThrough: DateTime
+  "Needed with a seat map, and left out without one."
+  seatMapAreaId: ID
 }
 
 input SignUpInput {
@@ -565,9 +615,11 @@ input MusicEventInput {
   startDate: DateTime!
   endDate: DateTime
   "The places for sale, which all ticket types share."
-  capacity: Int!
+  capacity: Int
   "At most 5. A draft can have none yet."
   offers: [OfferInput!]!
+  "One of the seat maps of the venue. Null: no numbered seats."
+  seatMapId: ID
 }
 
 input CreateMusicEventInput {

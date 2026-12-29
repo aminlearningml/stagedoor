@@ -12,7 +12,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { Db } from "../../database.ts";
-import type { MusicEvent, Place } from "../../generated/graphql.ts";
+import type { MusicEvent, Place, SeatMap } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
 import { organizationNames, suspendedOrganizers } from "../identity/index.ts";
 import { placesLeft } from "../inventory/index.ts";
@@ -23,6 +23,7 @@ import {
 } from "./availability.ts";
 import { currencyOf } from "./currency.ts";
 import type { Position } from "./cursor.ts";
+import { findSeatMaps } from "./seat-maps.ts";
 import {
   musicEvent,
   musicEventPerformer,
@@ -128,6 +129,7 @@ export async function findSale(db: Db, musicEventId: string) {
     .select()
     .from(offer)
     .where(eq(offer.musicEventId, musicEventId));
+  const seatMaps = await findSeatMaps(db, [found.place.id]);
   return {
     organizerId: found.musicEvent.organizerId,
     offers: offers.map((row) => ({
@@ -136,6 +138,11 @@ export async function findSale(db: Db, musicEventId: string) {
       priceInCents: row.priceInCents,
       priceCurrency: row.priceCurrency,
       isForSale: isForSale(row, found.musicEvent, now),
+      /** The area whose seats the customer chooses. Null when there are none to choose. */
+      seatedAreaId:
+        seatMaps.area(row.seatMapAreaId)?.kind === "seated"
+          ? row.seatMapAreaId
+          : null,
     })),
   };
 }
@@ -196,6 +203,10 @@ export async function complete(
     db,
     offers.map((row) => row.id),
   );
+  const seatMaps = await findSeatMaps(
+    db,
+    rows.map((row) => row.place.id),
+  );
 
   return rows.map(({ musicEvent: event, place: location }) => {
     const shown = offers
@@ -203,6 +214,7 @@ export async function complete(
       .map((row) => ({
         ...row,
         price: price(row.priceInCents),
+        seatMapArea: seatMaps.area(row.seatMapAreaId),
         availability: offerAvailability(
           { ...row, left: left.of(row.id) },
           event,
@@ -225,10 +237,11 @@ export async function complete(
       startDate: event.startDate,
       hasStarted: hasStarted(event, now),
       endDate: event.endDate,
-      location: withCurrency(location),
+      location: withCurrency(location, seatMaps.ofPlace(location.id)),
       organizer: organizer(event.organizerId, organizers),
       performer: performers.filter((row) => row.musicEventId === event.id),
       offers: shown,
+      seatMap: seatMaps.map(event.seatMapId),
       availability: musicEventAvailability(
         open.length,
         left.together(open.map((row) => row.id)),
@@ -246,7 +259,11 @@ export async function findPlaces(db: Db): Promise<Place[]> {
     .select()
     .from(place)
     .orderBy(asc(place.name), asc(place.id));
-  return rows.map(withCurrency);
+  const seatMaps = await findSeatMaps(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => withCurrency(row, seatMaps.ofPlace(row.id)));
 }
 
 /** Every artist, by name. */
@@ -256,8 +273,12 @@ export const findMusicGroups = (db: Db) =>
     .from(musicGroup)
     .orderBy(asc(musicGroup.name), asc(musicGroup.id));
 
-export const withCurrency = (row: typeof place.$inferSelect): Place => ({
+export const withCurrency = (
+  row: typeof place.$inferSelect,
+  seatMap: SeatMap[],
+): Place => ({
   ...row,
+  seatMap,
   // Only when someone asks: a country without a currency must not break the page of a concert.
   get priceCurrency() {
     return currencyOf(row.addressCountry);

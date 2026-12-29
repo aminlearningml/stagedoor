@@ -1,0 +1,32 @@
+info:
+  name: See that the two seats are taken
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query TakenSeats($musicEventId: ID!, $seatMapAreaId: ID!) {
+        takenSeatIds(musicEventId: $musicEventId, seatMapAreaId: $seatMapAreaId)
+      }
+    variables: |-
+      { "musicEventId": "{{seatedConcertId}}", "seatMapAreaId": "{{areaId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows both seats as taken", () => {
+          expect(res.body.data.takenSeatIds).to.include(bru.getVar("firstSeatId"));
+          expect(res.body.data.takenSeatIds).to.include(bru.getVar("secondSeatId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

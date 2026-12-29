@@ -6,6 +6,8 @@ export {
   confirmHold,
   findHoldEnds,
   findLateHolds,
+  findSeatAllocations,
+  findTakenSeats,
   findTickets,
   holdTickets,
   releaseHold,
@@ -75,27 +77,40 @@ export async function addStock(
 }
 
 /**
- * Gives a draft its places, which all its ticket types share, and removes the ones it had. Only
- * for a draft: nobody can hold tickets of one, so no reservation refers to its counters.
+ * Gives a draft its places, and removes the ones it had. Ticket types with the same pool share
+ * its places. Only for a draft: nobody can hold tickets of one, so no reservation refers to its
+ * counters.
  */
 export async function replacePlaces(
   db: Db,
   musicEventId: string,
-  capacity: number,
-  offers: { offerId: string; capacity: number }[],
+  pools: { seatMapAreaId: string | null; name: string; capacity: number }[],
+  offers: {
+    offerId: string;
+    seatMapAreaId: string | null;
+    capacity: number;
+  }[],
 ): Promise<void> {
   await removePlaces(db, musicEventId);
-  const [stockPoolId] = await addStockPools(db, [
-    { musicEventId, name: "Places", capacity, available: capacity },
-  ]);
+  if (pools.length === 0) return;
+  const ids = await addStockPools(
+    db,
+    pools.map((pool) => ({
+      ...pool,
+      musicEventId,
+      available: pool.capacity,
+    })),
+  );
   if (offers.length === 0) return;
   await addStock(
     db,
-    offers.map((offer) => ({
-      ...offer,
+    offers.map(({ offerId, seatMapAreaId, capacity }) => ({
+      offerId,
+      capacity,
       musicEventId,
-      stockPoolId: stockPoolId!,
-      available: offer.capacity,
+      stockPoolId:
+        ids[pools.findIndex((one) => one.seatMapAreaId === seatMapAreaId)]!,
+      available: capacity,
     })),
   );
 }

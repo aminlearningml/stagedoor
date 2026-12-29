@@ -1,0 +1,55 @@
+info:
+  name: See the venues that have a seat map
+  type: graphql
+  seq: 12
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query VenuesWithSeatMaps {
+        places {
+          id
+          name
+          seatMap {
+            id
+            name
+            area {
+              id
+              name
+              kind
+              capacity
+            }
+          }
+        }
+        musicGroups {
+          id
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const { places, musicGroups } = res.body.data;
+        const venue = places.find((one) => one.name === "Paradiso");
+        const [map] = venue.seatMap;
+        bru.setVar("venueId", venue.id);
+        bru.setVar("seatMapId", map.id);
+        bru.setVar("floorId", map.area.find((one) => one.name === "Floor").id);
+        bru.setVar("balconyId", map.area.find((one) => one.name === "Balcony").id);
+        bru.setVar("actId", musicGroups[0].id);
+    - type: tests
+      code: |-
+        test("has Paradiso with a floor and a balcony", () => {
+          expect(bru.getVar("balconyId")).to.match(/^are_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

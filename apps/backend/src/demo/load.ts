@@ -5,6 +5,7 @@ import {
   addOffers,
   addPerformers,
   addPlaces,
+  addSeatMap,
   currencyOf,
 } from "../modules/catalog/index.ts";
 import {
@@ -20,6 +21,7 @@ import {
 import { addStock, addStockPools } from "../modules/inventory/index.ts";
 import { demoAccounts, platformAccounts, platformName } from "./accounts.ts";
 import { loadExamples } from "./examples.ts";
+import { demoSeatMap, type SeatedVenue } from "./seat-maps.ts";
 import {
   demoConcerts,
   organizers,
@@ -43,13 +45,29 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
     const [id] = await addPlaces(db, [venues[key]]);
     placeIds.set(key, id as string);
   }
+  const seatMaps = new Map<VenueKey, Awaited<ReturnType<typeof addSeatMap>>>();
+  for (const key of ["paradiso", "ziggoDome"] satisfies SeatedVenue[]) {
+    const { name, areas } = demoSeatMap(key);
+    const placeId = placeIds.get(key)!;
+    seatMaps.set(key, await addSeatMap(db, { placeId, name }, areas));
+  }
   const groupIds = new Map<string, string>();
   for (const name of new Set(concerts.flatMap((one) => one.performers))) {
     const [id] = await addMusicGroups(db, [{ name }]);
     groupIds.set(name, id as string);
   }
 
-  for (const { venue, performers, offers, pools, ...event } of concerts) {
+  for (const {
+    venue,
+    performers,
+    offers,
+    pools,
+    seats,
+    ...event
+  } of concerts) {
+    const seatMap = seats && seatMaps.get(seats)!;
+    const areaId = (name: string) =>
+      seatMap?.areas.find((one) => one.name === name)!.id ?? null;
     const organizer = {
       "Europe/Amsterdam": organizers.amsterdam,
       "Europe/London": organizers.london,
@@ -58,6 +76,7 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
     const [musicEventId] = (await addMusicEvents(db, [
       {
         ...event,
+        seatMapId: seatMap?.id ?? null,
         organizerId: organizerIds.get(organizer) as string,
         isListed: true,
         placeId: placeIds.get(venue) as string,
@@ -74,16 +93,19 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
 
     const poolIds = new Map<string, string>();
     for (const [name, pool] of Object.entries(pools)) {
-      const [id] = await addStockPools(db, [{ musicEventId, name, ...pool }]);
+      const [id] = await addStockPools(db, [
+        { musicEventId, name, seatMapAreaId: areaId(name), ...pool },
+      ]);
       poolIds.set(name, id as string);
     }
     const currency = currencyOf(venues[venue].addressCountry);
     const offerIds = await addOffers(
       db,
-      offers.map(({ pool: _pool, capacity: _capacity, ...offer }) => ({
+      offers.map(({ pool, capacity: _capacity, ...offer }) => ({
         ...offer,
         musicEventId,
         priceCurrency: currency,
+        seatMapAreaId: areaId(pool),
       })),
     );
     await addStock(

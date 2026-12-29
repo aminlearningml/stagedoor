@@ -31,6 +31,7 @@ import {
   price,
   withCurrency,
 } from "./queries.ts";
+import { findSeatMaps } from "./seat-maps.ts";
 import { musicEvent, offer, place } from "./tables.ts";
 
 /**
@@ -132,6 +133,10 @@ export async function completeForOrganizer(
     rows.map((row) => row.musicEvent.organizerId),
   );
   const counts = await countTickets(db, ids);
+  const seatMaps = await findSeatMaps(
+    db,
+    rows.map((row) => row.place.id),
+  );
   const sales = (count: TicketCount, cents: number): TicketSales => ({
     ...count,
     ...(permissions.has("MusicEvent.viewIncome")
@@ -140,7 +145,7 @@ export async function completeForOrganizer(
   });
 
   return rows.map(({ musicEvent: event, place: venue }) => {
-    const location = withCurrency(venue);
+    const location = withCurrency(venue, seatMaps.ofPlace(venue.id));
     const own = offers
       .filter((row) => row.musicEventId === event.id)
       .map((row) => {
@@ -166,8 +171,10 @@ export async function completeForOrganizer(
       organizer: organizer(event.organizerId, organizers),
       performer: performers.filter((row) => row.musicEventId === event.id),
       priceCurrency: location.priceCurrency,
+      seatMap: seatMaps.map(event.seatMapId),
       offers: own.map(({ count, cents, ...row }) => ({
         ...row,
+        seatMapArea: seatMaps.area(row.seatMapAreaId),
         price: price(row.priceInCents),
         availability:
           event.datePublished && row.offerStatus !== "withdrawn"

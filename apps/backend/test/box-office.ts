@@ -36,7 +36,19 @@ const sales = "sales { capacity sold held left incomeInCents income }";
 const organizerFields = `id name version eventStatus datePublished isExample expires hasStarted doorTime startDate endDate location { name } organizer { id name } performer { name } priceCurrency offers { id name priceInCents price priceCurrency validFrom validThrough offerStatus availability ${sales} } ${sales}`;
 const platformUser = "id name email isBlocked organizer { id name isBlocked }";
 const platformOrganizer = "id name isBlocked";
+const seat = "id areaName rowName seatNumber x y isAccessible";
 const knownQueries = {
+  seats: `query($seatMapAreaId: ID!) { seats(seatMapAreaId: $seatMapAreaId) { ${seat} } }`,
+  taken:
+    "query($musicEventId: ID!, $seatMapAreaId: ID!) { takenSeatIds(musicEventId: $musicEventId, seatMapAreaId: $seatMapAreaId) }",
+  orderSeats:
+    "query($id: ID!) { order(id: $id) { orderStatus orderedItem { name seats { id rowName seatNumber } tickets { position seat { id } } } } }",
+  venueMaps:
+    "{ places { id seatMap { id name area { id name kind capacity } } } }",
+  concertMap:
+    "query($id: ID!) { musicEvent(id: $id) { seatMap { id area { id } } offers { name seatMapArea { name kind } } location { seatMap { id } } } }",
+  createSeated:
+    "mutation($input: CreateMusicEventInput!) { createMusicEvent(input: $input) { id seatMap { id } offers { name seatMapArea { name } sales { capacity } } sales { capacity left } } }",
   signUp: "mutation($input: SignUpInput!) { signUp(input: $input) { token } }",
   changePassphrase:
     "mutation($input: ChangePasswordInput!) { changePassword(input: $input) }",
@@ -392,38 +404,43 @@ export async function openBoxOffice() {
           ...options.musicEvent,
         },
       ])) as [string];
-      const offerIds = await addOffers(
-        db,
-        places.map((_, index) => ({
-          musicEventId,
-          name: `Type ${index + 1}`,
-          priceInCents: 1050 * (index + 1),
-          priceCurrency: "EUR",
-          validFrom: inDays(-1),
-          offerStatus: "active" as const,
-          ...options.offer,
-        })),
-      );
-      const poolSizes = options.shared ? [options.shared] : places;
-      const pools = await addStockPools(
-        db,
-        poolSizes.map((size) => ({
-          musicEventId,
-          name: "Places",
-          capacity: size,
-          available: size,
-        })),
-      );
-      await addStock(
-        db,
-        places.map((size, index) => ({
-          offerId: offerIds[index]!,
-          musicEventId,
-          stockPoolId: pools[options.shared ? 0 : index]!,
-          capacity: size,
-          available: size,
-        })),
-      );
+      // A test with its own ticket types asks for none.
+      const offerIds = places.length === 0 ? [] : await addTypes();
+      async function addTypes() {
+        const added = await addOffers(
+          db,
+          places.map((_, index) => ({
+            musicEventId,
+            name: `Type ${index + 1}`,
+            priceInCents: 1050 * (index + 1),
+            priceCurrency: "EUR",
+            validFrom: inDays(-1),
+            offerStatus: "active" as const,
+            ...options.offer,
+          })),
+        );
+        const poolSizes = options.shared ? [options.shared] : places;
+        const pools = await addStockPools(
+          db,
+          poolSizes.map((size) => ({
+            musicEventId,
+            name: "Places",
+            capacity: size,
+            available: size,
+          })),
+        );
+        await addStock(
+          db,
+          places.map((size, index) => ({
+            offerId: added[index]!,
+            musicEventId,
+            stockPoolId: pools[options.shared ? 0 : index]!,
+            capacity: size,
+            available: size,
+          })),
+        );
+        return added;
+      }
       return {
         uuid: musicEventId,
         id: writeId("MusicEvent", musicEventId),

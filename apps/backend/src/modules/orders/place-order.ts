@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import type { Db } from "../../database.ts";
-import { refusal } from "../../errors.ts";
+import { refusal, wrongField } from "../../errors.ts";
 import type { PlaceOrderInput } from "../../generated/graphql.ts";
 import { readId } from "../../ids.ts";
-import { findSale } from "../catalog/index.ts";
+import { findSale, findSeats } from "../catalog/index.ts";
 import { holdTickets } from "../inventory/index.ts";
 import { order, orderItem } from "./tables.ts";
 
@@ -26,13 +26,14 @@ export async function placeOrder(
 
   const sale = await findSale(db, musicEventId);
   if (!sale) throw refusal("notFound", "We can't find this concert");
-  const chosen = items.map(({ offerId, orderQuantity }) => {
+  const chosen = items.map(({ offerId, orderQuantity, seatIds }) => {
     const offer = sale.offers.find((one) => one.id === offerId);
     if (!offer) throw refusal("notFound", "We can't find this ticket type");
     if (!offer.isForSale)
       throw refusal("notForSale", "These tickets aren't on sale any more");
-    return { ...offer, orderQuantity };
+    return { ...offer, orderQuantity, seatIds };
   });
+  await checkSeats(db, chosen);
   const [{ priceCurrency }] = chosen as [(typeof chosen)[number]];
   if (chosen.some((offer) => offer.priceCurrency !== priceCurrency))
     throw new Error(`${input.musicEventId} has prices in two currencies`);
@@ -68,17 +69,21 @@ export async function placeOrder(
         })),
       )
       .returning();
-    const isHeld = await holdTickets(
+    const no = await holdTickets(
       transaction,
       added.id,
+      musicEventId,
       lines.map((line) => ({
         orderItemId: line.id,
         offerId: line.offerId,
         quantity: line.orderQuantity,
+        seatIds: chosen.find((one) => one.id === line.offerId)!.seatIds,
       })),
     );
     // Undoes everything, also the key, so the guest can try again.
-    if (!isHeld) throw refusal("soldOut", "Not enough tickets left");
+    if (no === "seatTaken")
+      throw refusal("seatTaken", "Someone else has one of these seats");
+    if (no) throw refusal("soldOut", "Not enough tickets left");
     return added.id;
   });
   // Without this second look, a double click could get an error for its own order.
@@ -94,6 +99,43 @@ export async function placeOrder(
 interface Item {
   offerId: string;
   orderQuantity: number;
+  seatIds: string[];
+}
+
+/** For a seated area: as many different seats of it as tickets. Otherwise none (RFC-006). */
+async function checkSeats(
+  db: Db,
+  lines: (Pick<Item, "orderQuantity" | "seatIds"> & {
+    seatedAreaId: string | null;
+  })[],
+): Promise<void> {
+  const seats = await findSeats(
+    db,
+    lines.flatMap((line) => line.seatIds),
+  );
+  const seen = new Set<string>();
+  for (const [index, line] of lines.entries()) {
+    const field = `orderedItem.${index}.seatIds`;
+    if (!line.seatedAreaId) {
+      if (line.seatIds.length > 0)
+        throw wrongField(field, "These tickets have no numbered seats");
+      continue;
+    }
+    if (line.seatIds.length !== line.orderQuantity)
+      throw wrongField(field, "Choose one seat for each ticket");
+    for (const [position, id] of line.seatIds.entries()) {
+      const found = seats.find((one) => one.id === id);
+      if (found?.seatMapAreaId !== line.seatedAreaId)
+        throw wrongField(
+          `${field}.${position}`,
+          "This seat isn't in the area of this ticket type",
+        );
+      // Also across lines: two ticket types can share an area.
+      if (seen.has(id))
+        throw wrongField(`${field}.${position}`, "Choose each seat once");
+      seen.add(id);
+    }
+  }
 }
 
 function read(input: PlaceOrderInput) {
@@ -110,10 +152,20 @@ function read(input: PlaceOrderInput) {
     count > mostTickets
   )
     throw refusal("invalidInput", `Choose 1 to ${mostTickets} tickets`);
-  const items = chosen.map((item): Item => {
+  const items = chosen.map((item, index): Item => {
     const offerId = readId("Offer", item.offerId);
     if (!offerId) throw refusal("notFound", "We can't find this ticket type");
-    return { offerId, orderQuantity: item.orderQuantity };
+    const field = `orderedItem.${index}.seatIds`;
+    const sent = item.seatIds ?? [];
+    if (sent.length > mostTickets)
+      throw wrongField(field, "Choose one seat for each ticket");
+    const seatIds = sent.map((id, position) => {
+      const seatId = readId("Seat", id);
+      if (!seatId)
+        throw wrongField(`${field}.${position}`, "We can't find this seat");
+      return seatId;
+    });
+    return { offerId, orderQuantity: item.orderQuantity, seatIds };
   });
   if (new Set(items.map((item) => item.offerId)).size < items.length)
     throw refusal("invalidInput", "Name each ticket type once");
@@ -147,7 +199,12 @@ const hashOf = (musicEventId: string, items: Item[]): string =>
       [
         musicEventId,
         ...items
-          .map((item) => `${item.offerId} ${item.orderQuantity}`)
+          // Seats only when there are any, so the hashes of old orders stay true.
+          .map((item) =>
+            [item.offerId, item.orderQuantity, ...item.seatIds.toSorted()].join(
+              " ",
+            ),
+          )
           .toSorted(),
       ].join("\n"),
     )

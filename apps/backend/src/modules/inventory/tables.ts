@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -25,6 +26,8 @@ export const stockPool = pgTable(
     id: id(),
     musicEventId: uuid("musicEventId").notNull(),
     name: text("name").notNull(),
+    /** The area of the seat map that these places are. Null without a seat map. */
+    seatMapAreaId: uuid("seatMapAreaId"),
     capacity: integer("capacity").notNull(),
     available: integer("available").notNull(),
   },
@@ -111,6 +114,34 @@ export const reservationItem = pgTable(
     // To count what is held of a ticket type.
     index("ReservationItem_stockId").on(table.stockId),
     check("ReservationItem_quantity", sql`${table.quantity} between 1 and 10`),
+  ],
+);
+
+/** A seat that someone holds or has. Nothing is saved for a free one (RFC-006). */
+export const seatAllocation = pgTable(
+  "SeatAllocation",
+  {
+    id: id(),
+    musicEventId: uuid("musicEventId").notNull(),
+    seatId: uuid("seatId").notNull(),
+    reservationItemId: uuid("reservationItemId")
+      .notNull()
+      .references(() => reservationItem.id),
+    /** The ticket with the same position gets this seat. */
+    position: integer("position").notNull(),
+    /** When the seat became free again. */
+    dateReleased: moment("dateReleased"),
+  },
+  (table) => [
+    // Why two people never get one seat.
+    uniqueIndex("SeatAllocation_seat")
+      .on(table.musicEventId, table.seatId)
+      .where(sql`${table.dateReleased} is null`),
+    uniqueIndex("SeatAllocation_place")
+      .on(table.reservationItemId, table.position)
+      .where(sql`${table.dateReleased} is null`),
+    index("SeatAllocation_reservationItemId").on(table.reservationItemId),
+    check("SeatAllocation_position", sql`${table.position} between 1 and 10`),
   ],
 );
 
