@@ -5,7 +5,7 @@ One program and one image ([ADR-006](../../docs/adr/006-tech-stack.md)). `src/ma
 | To | Run, at the top of the repo |
 | :--- | :--- |
 | Start it, with its database | `docker compose up --build backend worker payment-simulator email-simulator` |
-| Try it with requests | Open [`bruno/`](../../bruno/README.md) in the Bruno app |
+| Try it with requests | `docker compose up --build`, and open [`bruno/`](../../bruno/README.md) in the Bruno app |
 | Run all its checks | `./check.sh` |
 
 - **Every request to `/graphql`** needs the app key of the web app, in the header `x-app-key`. A visitor's session token goes in `authorization`, and the code of a link from an email in `x-link-code`.

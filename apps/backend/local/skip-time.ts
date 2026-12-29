@@ -40,7 +40,10 @@ const skip: RequestHandler<{ id: string; change: string }> = async (
   }
   const { rowCount } = await database.query(change, [uuid]);
   if (!rowCount) {
-    response.status(409).json({ message: "This order has nothing to skip" });
+    response.status(409).json({
+      message:
+        "This order has nothing to skip. Maybe the worker was first: start the folder again",
+    });
     return;
   }
   await database.query(`insert into pgboss.job (name) values ('finishOrders')`);

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { listQueries, queryIn } from "../local/list-queries.ts";
 
 describe("the queries of the Bruno collection", () => {
-  const known = listQueries(
+  const { known, unreadable } = listQueries(
     fileURLToPath(new URL("../../../bruno", import.meta.url)),
   );
 
@@ -16,6 +16,7 @@ describe("the queries of the Bruno collection", () => {
     const problems = Object.values(known).flatMap((query) =>
       validate(schema, parse(query)).map((problem) => problem.message),
     );
+    expect(unreadable).toEqual([]);
     expect(Object.keys(known)).not.toHaveLength(0);
     expect(problems).toEqual([]);
   });

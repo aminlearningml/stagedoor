@@ -1,5 +1,5 @@
 info:
-  name: See that the tickets are back on sale
+  name: See that the hold has ended
   type: graphql
   seq: 11
 

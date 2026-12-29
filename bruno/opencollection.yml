@@ -51,6 +51,7 @@ docs:
     - **Try your own values:** change the variables of a request, and send it.
     - **You changed a query?** The backend accepts only queries that it knows. Save the request, and run `docker compose up --detach --force-recreate bruno-queries backend`.
     - **"Skip to…"** saves you a wait of minutes. It changes the times of your order in the database.
+    - **Folder 4 has a clock.** After "Pay, but lose the answer", send the next requests within a minute. After that, the worker finds the payment by itself. Too late? Start the folder again.
     - **The demo concerts get old.** After about a month, run `docker compose down --volumes` and start again. This deletes your local orders.
   type: text/markdown
 bundled: false

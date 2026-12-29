@@ -31,11 +31,13 @@ runtime:
   scripts:
     - type: after-response
       code: |-
-        const forSale = (one) =>
-          ["inStock", "limitedAvailability"].includes(one.availability);
-        const concert = res.body.data.musicEvents.musicEvents.find(forSale);
+        // "inStock" means more than 10 left, so that a run never sells out by itself.
+        const inStock = (offer) => offer.availability === "inStock";
+        const concert = res.body.data.musicEvents.musicEvents.find((one) =>
+          one.offers.some(inStock),
+        );
         bru.setVar("concertId", concert.id);
-        bru.setVar("offerId", concert.offers.find(forSale).id);
+        bru.setVar("offerId", concert.offers.find(inStock).id);
     - type: tests
       code: |-
         test("has a concert with tickets for sale", () => {

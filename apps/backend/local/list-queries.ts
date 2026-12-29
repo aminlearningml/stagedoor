@@ -25,24 +25,32 @@ export function queryIn(file: string): string | null {
 
 const indentOf = (line: string) => line.length - line.trimStart().length;
 
-export function listQueries(folder: string): Record<string, string> {
+export function listQueries(folder: string) {
   const known: Record<string, string> = {};
-  for (const name of readdirSync(folder, { recursive: true, encoding: "utf8" }))
-    if (name.endsWith(".yml")) {
-      try {
-        const query = queryIn(readFileSync(join(folder, name), "utf8"));
-        if (query)
-          known[createHash("sha256").update(query).digest("hex")] = query;
-      } catch (error) {
-        throw new Error(`Can't read ${name}`, { cause: error });
-      }
+  /** Files whose query we can't read, such as a new request that is still empty. */
+  const unreadable: string[] = [];
+  for (const name of readdirSync(folder, {
+    recursive: true,
+    encoding: "utf8",
+  })) {
+    if (!name.endsWith(".yml")) continue;
+    try {
+      const query = queryIn(readFileSync(join(folder, name), "utf8"));
+      if (query)
+        known[createHash("sha256").update(query).digest("hex")] = query;
+    } catch {
+      unreadable.push(name);
     }
-  return known;
+  }
+  return { known, unreadable };
 }
 
 if (import.meta.main) {
   const [folder, target] = process.argv.slice(2) as [string, string];
-  const known = listQueries(folder);
+  const { known, unreadable } = listQueries(folder);
   writeFileSync(target, JSON.stringify(known));
   console.log(`Bruno has ${Object.keys(known).length} different queries`);
+  // One unfinished request must not keep the whole marketplace from starting.
+  for (const name of unreadable)
+    console.warn(`Left out ${name}: write its query on more than one line`);
 }
