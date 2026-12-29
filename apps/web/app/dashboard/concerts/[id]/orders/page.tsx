@@ -26,7 +26,7 @@ export default async function OrdersPage({
   const o = t.organizer.orders;
   if (!may(work.role, "MusicEvent.viewIncome"))
     return (
-      <ConcertFrame work={work} concert={concert} tab="orders">
+      <ConcertFrame t={t} work={work} concert={concert} tab="orders">
         <p>{o.forbidden}</p>
       </ConcertFrame>
     );
@@ -42,7 +42,7 @@ export default async function OrdersPage({
   };
 
   return (
-    <ConcertFrame work={work} concert={concert} tab="orders">
+    <ConcertFrame t={t} work={work} concert={concert} tab="orders">
       {orders.length === 0 ? (
         <p>{o.none}</p>
       ) : (

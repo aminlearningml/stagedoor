@@ -22,10 +22,11 @@ export default async function EditPage({
   const { id } = await params;
   const { work, concert } = await findPage(id, `${concertPath(id)}/edit`);
   if (concert.datePublished || concert.isExample) redirect(concertPath(id));
-  const { organizer: o } = await words();
+  const t = await words();
+  const o = t.organizer;
   const choices = await findChoices();
   return (
-    <Frame work={work} title={o.form.editTitle(concert.name)}>
+    <Frame t={t} work={work} title={o.form.editTitle(concert.name)}>
       <NeedsScript>
         <ConcertForm
           // A newer version is another form, with what is saved now.

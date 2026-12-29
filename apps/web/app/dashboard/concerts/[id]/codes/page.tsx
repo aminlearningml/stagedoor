@@ -35,7 +35,7 @@ export default async function CodesPage({
       : t.price(code.value, concert.priceCurrency);
 
   return (
-    <ConcertFrame work={work} concert={concert} tab="codes">
+    <ConcertFrame t={t} work={work} concert={concert} tab="codes">
       {!codes ? (
         <p>{o.forbidden}</p>
       ) : codes.length === 0 ? (

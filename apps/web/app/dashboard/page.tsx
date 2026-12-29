@@ -41,6 +41,7 @@ export default async function ConcertsPage({
 
   return (
     <Frame
+      t={t}
       work={work}
       title={o.concerts}
       aside={
@@ -75,6 +76,7 @@ export default async function ConcertsPage({
                 <TextLink href={`/dashboard/concerts/${concert.id}`}>
                   {concert.name}
                 </TextLink>
+                <br />
                 {concert.eventStatus === "postponed"
                   ? t.concerts.newDateToCome
                   : t.moment(concert.startDate, concert.location.timeZone)}

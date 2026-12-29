@@ -29,7 +29,7 @@ export default async function RequestsPage({
   const id = work.role.organizer.id;
   if (!may(work.role, "RefundRequest.decide"))
     return (
-      <Frame work={work} section="requests" title={o.title}>
+      <Frame t={t} work={work} section="requests" title={o.title}>
         <p>{o.forbidden}</p>
       </Frame>
     );
@@ -52,7 +52,7 @@ export default async function RequestsPage({
   };
 
   return (
-    <Frame work={work} section="requests" title={o.title}>
+    <Frame t={t} work={work} section="requests" title={o.title}>
       <p>{o.intro}</p>
       {isShared && (
         <Message>

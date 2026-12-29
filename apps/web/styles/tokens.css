@@ -65,6 +65,8 @@
   --on-narrow: flex;
 
   --menu-width: 13rem;
+  /* The side menu goes to the bottom of a wide screen. */
+  --frame-height: auto;
   /* A table is a list of cards on a narrow screen. */
   --table-display: block;
   --table-head-display: none;
@@ -81,6 +83,7 @@
     --banner-height: 18rem;
     --on-wide: flex;
     --on-narrow: none;
+    --frame-height: 100svh;
     --table-display: table;
     --table-head-display: table-header-group;
     --table-body-display: table-row-group;

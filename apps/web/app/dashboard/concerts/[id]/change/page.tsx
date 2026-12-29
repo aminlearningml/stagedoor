@@ -1,4 +1,5 @@
 import { Column, Columns } from "../../../../../components/columns.tsx";
+import { LinkRow } from "../../../../../components/link-row.tsx";
 import { Message } from "../../../../../components/message.tsx";
 import { NeedsScript } from "../../../../../components/needs-script.tsx";
 import { TextLink } from "../../../../../components/text-link.tsx";
@@ -37,7 +38,7 @@ export default async function ChangePage({
   const places = concert.isMovable ? (await findChoices()).places : [];
 
   return (
-    <Frame work={work} title={c.title(concert.name)}>
+    <Frame t={t} work={work} title={c.title(concert.name)}>
       <TextLink href={concertPath(concert.id)}>{o.tabs.sales}</TextLink>
       <p>
         {c.sold(new Intl.NumberFormat(t.locale).format(concert.sales.sold))}
@@ -80,13 +81,15 @@ export default async function ChangePage({
                 <>
                   <h2>{c.postpone}</h2>
                   <p>{c.postponeText}</p>
-                  <ChangeButton
-                    change="postpone"
-                    body={body}
-                    sure={{ question: c.postponeText, yes: c.postponeButton }}
-                  >
-                    {c.postponeButton}
-                  </ChangeButton>
+                  <LinkRow>
+                    <ChangeButton
+                      change="postpone"
+                      body={body}
+                      sure={{ question: c.postponeText, yes: c.postponeButton }}
+                    >
+                      {c.postponeButton}
+                    </ChangeButton>
+                  </LinkRow>
                 </>
               )}
               {concert.isCancellable && (

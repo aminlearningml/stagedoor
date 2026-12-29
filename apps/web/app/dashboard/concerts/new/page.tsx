@@ -25,7 +25,7 @@ export default async function NewConcertPage({
   const f = t.organizer.form;
   const id = work.role.organizer.id;
   return (
-    <Frame work={work} title={f.newTitle}>
+    <Frame t={t} work={work} title={f.newTitle}>
       {work.account.isShared && <p>{f.shared}</p>}
       <NeedsScript
         otherwise={

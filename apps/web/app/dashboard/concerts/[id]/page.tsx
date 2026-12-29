@@ -42,6 +42,7 @@ export default async function SalesPage({
 
   return (
     <ConcertFrame
+      t={t}
       work={work}
       concert={concert}
       tab="sales"
@@ -74,7 +75,7 @@ export default async function SalesPage({
         </p>
       )}
       {isDraft ? (
-        <Draft work={work} concert={concert} />
+        <Draft t={t} work={work} concert={concert} />
       ) : (
         <>
           <p>
@@ -89,7 +90,9 @@ export default async function SalesPage({
           <h2>{o.linkTitle}</h2>
           <TextLink href={`/concerts/${concert.id}`}>{o.openPage}</TextLink>
           <NeedsScript>
-            <CopyLink path={`/concerts/${concert.id}`} />
+            <LinkRow>
+              <CopyLink path={`/concerts/${concert.id}`} />
+            </LinkRow>
           </NeedsScript>
         </>
       )}
@@ -120,8 +123,16 @@ export default async function SalesPage({
   );
 }
 
-async function Draft({ work, concert }: { work: Work; concert: OwnConcert }) {
-  const { organizer: o } = await words();
+function Draft({
+  t,
+  work,
+  concert,
+}: {
+  t: Words;
+  work: Work;
+  concert: OwnConcert;
+}) {
+  const o = t.organizer;
   if (concert.isExample) return null;
   const body = { musicEventId: concert.id, version: concert.version };
   return (
@@ -178,7 +189,11 @@ function Types({
   if (concert.offers.length === 0) return <p>{o.noTypes}</p>;
   const isDraft = !concert.datePublished;
   const canPause =
-    !isDraft && !concert.isExample && may(work.role, "Offer.pause");
+    !isDraft &&
+    !concert.isExample &&
+    !concert.hasStarted &&
+    concert.eventStatus !== "cancelled" &&
+    may(work.role, "Offer.pause");
   const count = (value: number) =>
     new Intl.NumberFormat(t.locale).format(value);
   return (

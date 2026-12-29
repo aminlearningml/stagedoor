@@ -525,7 +525,7 @@ export const en = {
     change: {
       title: (name: string) => `Move or cancel ${name}`,
       sold: (count: string) =>
-        `${count} tickets are sold. Everyone with a ticket gets an email.`,
+        `Tickets sold: ${count}. Everyone with a ticket gets an email.`,
       move: "Move it",
       seatsStay: (venue: string) =>
         `A concert with numbered seats stays at ${venue}.`,

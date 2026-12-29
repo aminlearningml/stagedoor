@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { DashboardFrame } from "../../components/dashboard-frame.tsx";
-import { words } from "../../lib/words.ts";
+import type { Words } from "../../lib/texts/index.ts";
 import { SignOut } from "../account/sign-out.tsx";
 import { may, type Work } from "./work.ts";
 
@@ -10,20 +10,21 @@ export const requestsPath = (organizerId: string) =>
   `/dashboard/requests?organizer=${organizerId}`;
 
 /** The frame of an organiser page, with the menu of what this role may open. */
-export async function Frame({
+export function Frame({
+  t,
   work: { account, role },
   section = "concerts",
   title,
   aside,
   children,
 }: {
+  t: Words;
   work: Work;
   section?: "concerts" | "requests";
   title: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
 }) {
-  const t = await words();
   const { id, name } = role.organizer;
   return (
     <DashboardFrame

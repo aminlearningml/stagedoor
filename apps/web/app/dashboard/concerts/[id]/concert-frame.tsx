@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Tabs } from "../../../../components/tabs.tsx";
 import { findOwnConcert, type OwnConcert } from "../../../../lib/organizer.ts";
-import { words } from "../../../../lib/words.ts";
+import type { Words } from "../../../../lib/texts/index.ts";
 import { Frame } from "../../frame.tsx";
 import { findWork, may, type Work } from "../../work.ts";
 
@@ -21,20 +21,21 @@ export async function findPage(
 }
 
 /** The tabs of a published concert. */
-export async function ConcertFrame({
+export function ConcertFrame({
+  t,
   work,
   concert,
   tab,
   aside,
   children,
 }: {
+  t: Words;
   work: Work;
   concert: OwnConcert;
   tab: "sales" | "orders" | "codes";
   aside?: ReactNode;
   children: ReactNode;
 }) {
-  const t = await words();
   const o = t.organizer;
   const base = concertPath(concert.id);
   const path = {
@@ -51,7 +52,7 @@ export async function ConcertFrame({
       ),
   );
   return (
-    <Frame work={work} title={concert.name} aside={aside}>
+    <Frame t={t} work={work} title={concert.name} aside={aside}>
       <p>
         {concert.eventStatus === "postponed"
           ? t.concerts.newDateToCome

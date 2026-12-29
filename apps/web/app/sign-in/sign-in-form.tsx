@@ -100,7 +100,8 @@ export function SignInForm({
                   onPress={() =>
                     signIn(
                       { email: one.email, passphrase: one.passphrase },
-                      "/account",
+                      // A demo account is for the side of an organiser.
+                      next.startsWith("/dashboard") ? next : "/account",
                     )
                   }
                 >
