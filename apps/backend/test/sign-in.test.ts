@@ -380,9 +380,6 @@ describe("the tables", () => {
       `insert into "Role" (name, kind) values ('owner', 'platform')`,
     );
     await refuses(`insert into "Permission" (name) values ('MusicEvent.view')`);
-    await office.sql.query(
-      `insert into "Role" (name, kind) values ('support', 'platform')`,
-    );
     for (const kind of ["platform", "organizer"])
       await refuses(
         `insert into "OrganizationRole" ("userId", "organizationId", "roleId", kind)

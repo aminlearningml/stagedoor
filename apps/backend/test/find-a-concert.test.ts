@@ -120,6 +120,7 @@ async function concert(
       startDate: plan.start ?? inDays(30),
       datePublished: plan.published === undefined ? inDays(-1) : plan.published,
       eventStatus: plan.status ?? "scheduled",
+      isListed: true,
     },
   ])) as [string];
   const groups = await addMusicGroups(
