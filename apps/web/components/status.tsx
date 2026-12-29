@@ -25,7 +25,8 @@ export function Status({
       <svg className={styles.icon} viewBox="0 0 16 16" aria-hidden="true">
         <path d={icons[tone]} />
       </svg>
-      {children}
+      {/* One piece, so that a sentence with a time in it wraps as a sentence. */}
+      <span>{children}</span>
     </strong>
   );
 }

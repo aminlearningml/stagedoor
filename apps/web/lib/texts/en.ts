@@ -305,7 +305,7 @@ export const en = {
     take: (count: number) =>
       count === 1 ? "Take this ticket" : "Take these tickets",
     payNote: "You have at least 10 minutes to pay after this.",
-    giftNote: "It's yours at once.",
+    giftNote: "There is nothing to pay.",
     goesTo: "The confirmation goes to",
     dead: "This link doesn't work any more. If you took the tickets already, they are in My tickets. Otherwise ask for a new link.",
     unavailable: "We can't show this link right now. Try again in a minute.",
