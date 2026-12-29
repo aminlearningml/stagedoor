@@ -1,3 +1,6 @@
+import { Button } from "../../components/button.tsx";
+import { ConcertList, ConcertRow } from "../../components/concert-row.tsx";
+import { SearchField } from "../../components/search-field.tsx";
 import { ConcertDrawing } from "../../components/concert-drawing.tsx";
 import { DemoBand } from "../../components/demo-band.tsx";
 import { Message } from "../../components/message.tsx";
@@ -19,6 +22,26 @@ export default function ComponentsPage() {
         <ThemeSample key={theme} theme={theme}>
           <Logo />
           <DemoBand />
+          <SearchField
+            action="/"
+            name="search"
+            label="Name, artist, venue or city"
+            submit="Search"
+          />
+          <p>
+            <Button>Primary</Button>{" "}
+            <Button variant="secondary">Secondary</Button>
+          </p>
+          <ConcertList>
+            <ConcertRow
+              href="/"
+              seed="0199b3f0-0000-7000-8000-000000000002"
+              name="Néon Sauvage"
+              lines={["Saturday 10 July 2027", "Paradiso, Amsterdam"]}
+              label={<Status tone="bad">Sold out</Status>}
+              price="From €27.50"
+            />
+          </ConcertList>
           <ConcertDrawing seed="0199b3f0-0000-7000-8000-000000000001" />
           <Message>
             <p>We can&apos;t find this concert.</p>

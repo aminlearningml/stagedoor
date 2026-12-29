@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./logo.tsx";
 import styles from "./page-frame.module.css";
@@ -13,7 +14,9 @@ export function PageFrame({
   return (
     <div className={styles.frame}>
       <header>
-        <Logo />
+        <Link href="/" className={styles.home}>
+          <Logo />
+        </Link>
       </header>
       <main>
         <h1>{title}</h1>

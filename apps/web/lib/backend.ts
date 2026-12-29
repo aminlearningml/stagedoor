@@ -1,6 +1,15 @@
 import type { TypedDocumentString } from "../generated/graphql.ts";
 import { logError } from "./log.ts";
 
+/** The backend answered, and said no. */
+export class BackendRefused extends Error {
+  readonly code: string | undefined;
+  constructor(code: string | undefined) {
+    super(`the backend refused the question: ${code}`);
+    this.code = code;
+  }
+}
+
 /** Asks the backend one of the known queries. Throws when there is no usable answer. */
 export async function askBackend<Data, Variables>(
   query: TypedDocumentString<Data, Variables>,
@@ -22,7 +31,7 @@ export async function askBackend<Data, Variables>(
     };
     if (body.data && !body.errors) return body.data;
     const code = body.errors?.[0]?.extensions?.code;
-    throw new Error(`the backend refused the question: ${code}`);
+    throw new BackendRefused(code);
   } catch (error) {
     // A failed fetch says why only in its cause.
     const cause =

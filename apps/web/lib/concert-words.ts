@@ -46,3 +46,22 @@ export function concertNews(concert: Concert): Label | null {
     return { tone: "warning", words: "New date" };
   return null;
 }
+
+/** The label of a concert in the list, where there is less room. */
+export function listLabel(
+  concert: Pick<Concert, "eventStatus"> & {
+    availability?: string | null | undefined;
+  },
+): Label | null {
+  if (concert.eventStatus === "cancelled")
+    return { tone: "bad", words: "Cancelled" };
+  if (concert.eventStatus === "postponed")
+    return { tone: "warning", words: "Postponed" };
+  if (concert.availability === "soldOut")
+    return { tone: "bad", words: "Sold out" };
+  if (concert.availability === "limitedAvailability")
+    return { tone: "warning", words: "Few left" };
+  if (concert.eventStatus === "rescheduled")
+    return { tone: "warning", words: "New date" };
+  return null;
+}
