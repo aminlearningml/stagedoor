@@ -3,6 +3,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import pg from "pg";
@@ -50,6 +51,16 @@ async function buy(page: Page, name?: string) {
   if (name) await address(page).fill(name);
   await page.getByRole("button", { name: /^Pay/ }).click();
   await expect(tickets(page)).toBeVisible();
+}
+
+/** Presses Tab until this has the focus, so it can surely be reached without a mouse. */
+async function tabTo(page: Page, target: Locator) {
+  await expect(target).toBeVisible();
+  for (let presses = 0; presses < 40; presses++) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((one) => one === document.activeElement)) break;
+  }
+  await expect(target).toBeFocused();
 }
 
 const address = (page: Page) =>
@@ -580,16 +591,20 @@ for (const colorScheme of ["light", "dark"] as const) {
         timeout: 15_000,
       });
       await isFine();
-      await page.getByRole("link", { name: "Open the demo inbox" }).focus();
+      await tabTo(
+        page,
+        page.getByRole("link", { name: "Open the demo inbox" }),
+      );
       await page.keyboard.press("Enter");
       await expect(page.getByRole("link", { name: subject })).toBeVisible();
       await isFine();
-      await page.getByRole("link", { name: subject }).focus();
+      await tabTo(page, page.getByRole("link", { name: subject }));
       await page.keyboard.press("Enter");
       const plain = page.getByRole("button", { name: "Show as plain text" });
       await expect(plain).toBeVisible();
       await isFine();
-      await plain.focus();
+      await tabTo(page, page.frameLocator("iframe").getByRole("link"));
+      await tabTo(page, plain);
       await page.keyboard.press("Enter");
       await expect(page.getByText(/Open your order: http/)).toBeVisible();
       await isFine();
