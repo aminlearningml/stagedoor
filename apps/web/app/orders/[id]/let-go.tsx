@@ -15,8 +15,9 @@ export function LetGo({ orderId }: { orderId: string }) {
     startTransition(async () => {
       setHasFailed(false);
       const { code } = await sendChange(`/api/orders/${orderId}/cancel`);
-      // orderClosed: something else ended it first, and the page shows what.
-      if (code && code !== "orderClosed") setHasFailed(true);
+      // Something else ended it first, or it is being paid. The page shows which.
+      if (code && code !== "orderClosed" && code !== "paymentOpen")
+        setHasFailed(true);
       router.refresh();
     });
 

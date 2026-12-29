@@ -1,6 +1,6 @@
 # RFC-002: Hold Tickets and Pay
 
-**Status:** Approved
+**Status:** Implemented
 
 This is the design of steps 4 and 5 in the [roadmap](../00-roadmap.md). It relies on [ADR-002](../adr/002-parts-of-the-system.md), [ADR-003](../adr/003-data-model.md), [ADR-004](../adr/004-idempotent-purchases.md) and [ADR-006](../adr/006-tech-stack.md).
 
@@ -27,7 +27,7 @@ F5 and F6 of [RFC-001](001-find-a-concert.md) apply here too: the demo band is o
 | :--- | :--- |
 | `/concerts/<id>` | Now with a number to choose per ticket type, the total, and "Hold tickets" |
 | `/orders/<id>` | One order, from held to paid |
-| `/orders` | My orders, newest first. Every page links to it |
+| `/orders` | My orders, with those for the same concert together. The concert with the newest order comes first. Every page links to it |
 
 ### The order page
 
@@ -44,6 +44,9 @@ F5 and F6 of [RFC-001](001-find-a-concert.md) apply here too: the demo band is o
 
 - **We show a time, not a countdown,** because the [design guide](../design/design-guide.md) says never to rush someone. It is in the guest's own time zone.
 - **There is no code to scan on a ticket yet.** Nothing can scan it before Phase 3.
+
+### My orders
+Each concert appears once, with its orders under it. **We group them only on the screen.** Each order stays separate, because it has its own payment, hold and refund. An order that expired or was let go comes last. With several orders that count, the concert also says how many tickets are paid and how many are held.
 
 ### Paying (step 5)
 **There is no card form.** The guest chooses what the simulated payment does: succeed, be declined, or lose its answer. So nobody can type a real card number, and everyone can try the failures.

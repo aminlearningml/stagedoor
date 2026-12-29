@@ -61,7 +61,7 @@ test("a guest holds tickets, finds the order again and lets it go", async ({
 
   await page.getByRole("link", { name: "My orders" }).click();
   await expect(page).toHaveURL("/orders");
-  await page.getByRole("link", { name: concertName }).click();
+  await page.getByRole("link", { name: /Held, not paid yet/ }).click();
   await page.getByRole("button", { name: "Let these tickets go" }).click();
   await expect(page.getByText("You let these tickets go.")).toBeVisible();
   await expect(
@@ -293,7 +293,7 @@ test("a double click holds once", async ({ page }) => {
   await hold(page).dblclick();
   await expect(page).toHaveURL(/\/orders\/ord_/);
   await page.goto("/orders");
-  await expect(page.getByRole("link", { name: concertName })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Held/ })).toHaveCount(1);
   await expect(page.getByText("1 ticket", { exact: true })).toBeVisible();
 });
 
@@ -504,7 +504,7 @@ test("each new hold keeps the same guest for 7 days again", async ({
   const [after] = await context.cookies();
   expect((after!.expires - Date.now() / 1000) / 86_400).toBeCloseTo(7, 1);
   await page.goto("/orders");
-  const names = page.getByRole("main").getByRole("listitem");
+  const names = page.getByRole("main").getByRole("region");
   await expect(names).toHaveCount(2);
   await expect(names.first()).toContainText("The Buttonwood Band");
   await expect(names.last()).toContainText(concertName);
@@ -641,7 +641,7 @@ test("a retry after the order was let go holds the tickets again", async ({
   await expect(page.getByText(/We didn't get an answer/)).toBeVisible();
   await page.unroute("**/api/orders");
   await page.getByRole("link", { name: "My orders" }).click();
-  await page.getByRole("link", { name: concertName }).click();
+  await page.getByRole("link", { name: /Held, not paid yet/ }).click();
   await page.getByRole("button", { name: "Let these tickets go" }).click();
   await expect(page.getByText("You let these tickets go.")).toBeVisible();
   await openConcert(page);

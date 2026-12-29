@@ -1,5 +1,5 @@
 import type { Label } from "./concert-words.ts";
-import type { Order } from "./orders.ts";
+import type { Order, OrderPage } from "./orders.ts";
 
 /** The label of an order in the list (RFC-002). */
 const labels: Record<Order["orderStatus"], Label> = {
@@ -9,8 +9,12 @@ const labels: Record<Order["orderStatus"], Label> = {
   cancelled: { tone: "quiet", words: "Let go" },
 };
 
-export const orderLabel = (orderStatus: Order["orderStatus"]): Label =>
-  labels[orderStatus];
+export const orderLabel = (
+  order: Pick<OrderPage["orders"][number], "orderStatus" | "payment">,
+): Label =>
+  order.orderStatus === "paymentDue" && order.payment?.paymentStatus === "open"
+    ? { tone: "warning", words: "Checking your payment" }
+    : labels[order.orderStatus];
 
 /** Such as "1 ticket" or "3 tickets". */
 export const ticketCount = (count: number): string =>
