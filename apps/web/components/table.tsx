@@ -17,23 +17,22 @@ export function Table({
   columns: string[];
   rows: TableRow[];
 }) {
-  // The roles are written out, because a browser forgets them when the display changes.
   return (
-    <table role="table" aria-label={label} className={styles.table}>
-      <thead role="rowgroup" className={styles.head}>
-        <tr role="row">
+    <table aria-label={label} className={styles.table}>
+      <thead className={styles.head}>
+        <tr>
           {columns.map((column, index) => (
-            <th role="columnheader" key={index} className={styles.header}>
+            <th key={index} className={styles.header}>
               {column}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody role="rowgroup" className={styles.body}>
+      <tbody className={styles.body}>
         {rows.map((row) => (
-          <tr role="row" key={row.id} className={styles.row}>
+          <tr key={row.id} className={styles.row}>
             {row.cells.map((cell, index) => (
-              <td role="cell" key={index} className={styles.cell}>
+              <td key={index} className={styles.cell}>
                 <span className={styles.label} aria-hidden="true">
                   {columns[index]}
                 </span>
