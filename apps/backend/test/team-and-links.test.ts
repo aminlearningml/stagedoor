@@ -125,11 +125,14 @@ describe("the team", () => {
       `update "MusicEvent" set "datePublished" = null where id = $1`,
       [at.uuid],
     );
+    await office.sql.query(
+      `delete from "MusicEventTerms" where "musicEventId" = $1`,
+      [at.uuid],
+    );
     const published = await office.ask("publish", mila, {
       input: { musicEventId: at.id, version: 1 },
     });
-    // It gets past the permission: whatever else is missing is not about the role.
-    expect(published.code).not.toBe("forbidden");
+    expect(published.code).toBeUndefined();
 
     // Their own organiser is still possible.
     expect(
@@ -521,5 +524,102 @@ describe("links of an organiser", () => {
       "linkExpired",
     );
     expect(await refused("withdrawLink", by.manager, withdraw)).toBeUndefined();
+  });
+
+  it("stops the links of a manager who was removed", async () => {
+    const { by, at } = await withLimit();
+    const { code } = await link(by, at, "gift");
+    const team = await data<Team>("team", by.owner, { organizerId: by.id });
+    const manager = team.members.find(
+      (one) => one.roleName === "eventManager",
+    )!;
+    await data("removeMember", by.owner, {
+      input: { organizerId: by.id, memberId: manager.id },
+    });
+    expect(await data("linkedTickets", undefined, { code })).toBeNull();
+    expect(
+      (await take(await office.guest(), code, "noa@example.com")).code,
+    ).toBe("linkExpired");
+  });
+
+  it("leaves no ticket when someone takes a link while the owner cancels", async () => {
+    const { by, at } = await withLimit();
+    const gift = await link(by, at, "gift");
+    const paid = await link(by, at);
+    const [first, second] = [await office.guest(), await office.guest()];
+    await Promise.all([
+      take(first, gift.code, "one@example.com"),
+      take(second, paid.code),
+      data("cancelConcert", by.owner, {
+        input: { musicEventId: at.id, version: 1 },
+      }),
+    ]);
+    await office.handleChanges();
+    await office.runJob();
+    const now = await sharingOf(by, at);
+    expect(now.sales).toMatchObject({ sold: 0, held: 0, left: 20 });
+    expect(
+      now.sharing.invitations.map((row) => row.invitationStatus),
+    ).not.toContain("open");
+  });
+
+  it("isn't done with a cancellation while a link is still open", async () => {
+    const { by, at } = await withLimit();
+    const open = await link(by, at);
+    await data("cancelConcert", by.owner, {
+      input: { musicEventId: at.id, version: 1 },
+    });
+    const handled = async () =>
+      (
+        await office.sql.query(
+          `select "dateHandled" from "MusicEventChange" where "musicEventId" = $1`,
+          [at.uuid],
+        )
+      ).rows[0]!.dateHandled;
+    // Someone is taking the link right now, so the job can't end it.
+    await office.sql.query("begin");
+    await office.sql.query(
+      `select 1 from "TicketInvitation" where "musicEventId" = $1 for update`,
+      [at.uuid],
+    );
+    await office.handleChanges();
+    await office.sql.query("rollback");
+    expect(await handled()).toBeNull();
+    await office.handleChanges();
+    expect(await handled()).not.toBeNull();
+    expect((await take(await office.guest(), open.code)).code).toBe(
+      "linkExpired",
+    );
+  });
+
+  it("keeps one answer when a link is taken and withdrawn at once", async () => {
+    const { by, at } = await withLimit();
+    const made = await link(by, at, "gift");
+    const guest = await office.guest();
+    const [got, gone] = await Promise.all([
+      take(guest, made.code, "one@example.com"),
+      office.ask("withdrawLink", by.manager, {
+        input: { ticketInvitationId: made.invitation.id },
+      }),
+    ]);
+    expect([got.code, gone.code]).toContain(undefined);
+    expect([got.code, gone.code].filter(Boolean)).toHaveLength(1);
+    expect((await sharingOf(by, at)).sales.sold).toBe(got.code ? 0 : 1);
+    expect(await at.mismatches()).toEqual([]);
+  });
+
+  it("puts the tickets back on sale when the friend doesn't pay in time", async () => {
+    const { by, at } = await withLimit();
+    const { code } = await link(by, at);
+    const guest = await office.guest();
+    const made = taken(await take(guest, code));
+    await office.timeIsUp(at, 10);
+    await office.runJob();
+    expect((await office.pay(guest, made.id)).code).toBe("orderClosed");
+    expect((await sharingOf(by, at)).sales).toMatchObject({
+      sold: 0,
+      held: 0,
+      left: 20,
+    });
   });
 });

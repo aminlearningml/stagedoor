@@ -177,7 +177,7 @@ type PlatformRole @cacheControl(maxAge: 0, scope: PRIVATE) {
 
 type OrganizationRole @cacheControl(maxAge: 0, scope: PRIVATE) {
   organizer: Organization!
-  "Such as owner or staff."
+  "Such as owner or eventManager."
   roleName: String!
   "Such as MusicEvent.publish. A screen shows only what these allow."
   permissions: [String!]!

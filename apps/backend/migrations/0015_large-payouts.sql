@@ -1,0 +1,1 @@
+ALTER TABLE "Payout" ALTER COLUMN "amountInCents" SET DATA TYPE bigint;

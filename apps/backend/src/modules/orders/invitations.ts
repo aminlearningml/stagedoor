@@ -208,7 +208,11 @@ async function shareOffer(db: Db, caller: Caller, input: ShareOfferInput) {
   if (!offer) throw notFound;
   if (offer.isWithdrawn)
     throw refusal("notForSale", "These tickets aren't on sale any more");
-  await checkSeats(db, [{ ...offer, orderQuantity: ticketCount, seatIds }]);
+  await checkSeats(
+    db,
+    [{ ...offer, orderQuantity: ticketCount, seatIds }],
+    () => "seatIds",
+  );
 
   const code = newSecret();
   const invitation = await db.transaction(async (transaction) => {
@@ -333,7 +337,11 @@ async function findWorkingSale(db: Db, found: Invitation) {
     !concert ||
     concert.eventStatus === "cancelled" ||
     hasStarted(concert, await databaseNow(db)) ||
-    (await findOrganizerStanding(db, sale.organizerId)).isBlocked
+    (await findOrganizerStanding(db, sale.organizerId)).isBlocked ||
+    // A removed person can do nothing from that moment (RFC-007, F10).
+    !(await findPermissions(db, found.createdByUserId, sale.organizerId))?.has(
+      "TicketInvitation.edit",
+    )
   )
     return undefined;
   const offer = sale.offers.find((one) => one.id === found.offerId)!;

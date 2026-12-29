@@ -136,6 +136,7 @@ export async function checkSeats(
   lines: (Pick<Item, "orderQuantity" | "seatIds"> & {
     seatedAreaId: string | null;
   })[],
+  fieldOf = (line: number) => `orderedItem.${line}.seatIds`,
 ): Promise<void> {
   const seats = await findSeats(
     db,
@@ -143,7 +144,7 @@ export async function checkSeats(
   );
   const seen = new Set<string>();
   for (const [index, line] of lines.entries()) {
-    const field = `orderedItem.${index}.seatIds`;
+    const field = fieldOf(index);
     if (!line.seatedAreaId) {
       if (line.seatIds.length > 0)
         throw wrongField(field, "These tickets have no numbered seats");
