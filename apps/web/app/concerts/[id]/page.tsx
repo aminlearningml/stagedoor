@@ -17,7 +17,8 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const concert = await load((await params).id);
-  return { title: concert === "unavailable" ? "Concert" : concert?.name };
+  if (concert === null) return { title: "Not found" };
+  return { title: concert === "unavailable" ? "Concert" : concert.name };
 }
 
 export default async function ConcertPage({ params }: Props) {

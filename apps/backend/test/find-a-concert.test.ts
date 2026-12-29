@@ -15,7 +15,7 @@ import { createServer } from "../src/server.ts";
 import { freshDatabase } from "./fresh-database.ts";
 
 const fields =
-  "id name eventStatus startDate organizer { name } performer { name } availability lowPrice offers { name availability }";
+  "id name eventStatus hasStarted startDate organizer { name } performer { name } availability lowPrice offers { name availability }";
 const knownQueries = {
   list: `query($search: String, $first: Int, $after: String) { musicEvents(search: $search, first: $first, after: $after) { musicEvents { ${fields} } nextCursor } }`,
   one: `query($id: ID!) { musicEvent(id: $id) { ${fields} } }`,
@@ -29,6 +29,7 @@ interface Concert {
   availability: string | null;
   lowPrice: string | null;
   offers: { name: string; availability: string }[];
+  hasStarted: boolean;
 }
 
 interface Answer {
@@ -262,6 +263,24 @@ describe("the labels", () => {
       vi.useRealTimers();
     }
   });
+});
+
+describe("whether a concert has started", () => {
+  it.each([
+    ["is still to come", 1, "scheduled", false],
+    ["began a quarter of an hour ago", -0.01, "scheduled", true],
+    ["was cancelled and its date has passed", -1, "cancelled", true],
+    ["is postponed and its old date has passed", -1, "postponed", false],
+  ] as const)(
+    "is answered for one that %s",
+    async (when, days, status, hasStarted) => {
+      const id = await concert(`Started ${when}`, {
+        start: inDays(days),
+        status,
+      });
+      expect((await one(id))?.hasStarted).toBe(hasStarted);
+    },
+  );
 });
 
 describe("a concert that isn't published", () => {
