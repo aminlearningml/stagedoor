@@ -6,10 +6,11 @@
   color: var(--text);
 }
 
-.light {
+/* Two classes, so this wins over the tokens in whatever order the files load. */
+.sample.light {
   color-scheme: light;
 }
 
-.dark {
+.sample.dark {
   color-scheme: dark;
 }

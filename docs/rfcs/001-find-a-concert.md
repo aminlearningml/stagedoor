@@ -1,6 +1,6 @@
 # RFC-001: Find a Concert
 
-**Status:** Approved
+**Status:** Implemented
 
 This is the design of step 3 in the [roadmap](../00-roadmap.md). It relies on [ADR-002](../adr/002-parts-of-the-system.md), [ADR-003](../adr/003-data-model.md), [ADR-006](../adr/006-tech-stack.md) and [ADR-008](../adr/008-interface-components.md).
 

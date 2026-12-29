@@ -6,12 +6,12 @@ Customers find and buy tickets. Organisers offer them through a dashboard or an 
 
 This repo shows how the system gets built as much as the system itself: the questions, the options, the decisions and the measured results.
 
-**Status:** the design [decisions](docs/adr/) are made, including the tech stack. The programs start and check each other, but the marketplace can't do anything yet. The [roadmap](docs/00-roadmap.md) shows the steps we take to build it.
+**Status:** the design [decisions](docs/adr/) are made, including the tech stack. Visitors can find a concert and see its tickets, but can't buy them yet. The [roadmap](docs/00-roadmap.md) shows the steps we take to build it.
 
 ## Start It
 You need Docker and Git.
 
-`docker compose up --build` starts everything. Then open http://localhost:3000, which shows whether each part works. `docker compose down` stops it all.
+`docker compose up --build` starts everything. Then open http://localhost:3000, which lists the concerts. http://localhost:3000/status shows whether each part works. `docker compose down` stops it all.
 
 ## Check It
 

@@ -1,9 +1,10 @@
+// The tokens first, so that the style of a component can change what they set.
+import "../styles/tokens.css";
+import "../styles/base.css";
 import { GeistSans } from "geist/font/sans";
 import type { ReactNode } from "react";
 import { DemoBand } from "../components/demo-band.tsx";
 import { productName } from "../lib/product.ts";
-import "../styles/tokens.css";
-import "../styles/base.css";
 
 // Every title says "demo", and search engines are asked not to list any page (RFC-001).
 export const metadata = {
