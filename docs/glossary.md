@@ -13,9 +13,9 @@
 | **Stage, phase, milestone** | A stage contains phases. A phase contains milestones. A milestone is one checkbox in the roadmap. |
 | **Increment** | What one pull request adds. Usually it is a whole milestone, with a commit for each part. |
 | **ADR** | One decision: the options, the choice and why. |
-| **RFC** | The design of one feature, written before its code. It starts with the user stories: what someone can do, and why. |
-| **Coder, tester, reviewer** | The roles Claude takes when it builds. The tester and the reviewer start without the coder's context, so they judge the work with a fresh view. A security reviewer checks everything before a release. |
-| **Feature** | A change in what a customer, an organiser, a visitor, an API client or an AI model can see or do. Repairing something so it does what its RFC says is not a feature. |
+| **RFC** | The design of one large part, written before its code. It starts with the user stories: what someone can do, and why. |
+| **Coder, reviewer** | The roles Claude takes when it builds. The coder writes the code and its tests. The reviewer starts without the coder's context, challenges each design, and reviews changes to money, tickets, sign-in, permissions and links that give access. A security reviewer checks everything before a release. |
+| **Small change, large part** | A large part is a new capability, or a change to architecture, data, security or cost. A small change is a fix, text, or one clear request. |
 | **Trial** | Throwaway code that helps us choose. It never enters `main`. What we learned does, as a result. |
 | **Release** | A version the Owner tested and made public. |
 
@@ -75,7 +75,7 @@ The numbers W1 to W17 match parallex. T is for testing, S for the structure of t
 | # | Rule |
 | :--- | :--- |
 | W9 | Stack, data source and architecture choices need an Accepted ADR first. A trial is allowed before that. |
-| W10 | A feature needs an RFC that is Approved on `main` before its code. A trial, a repair or a change to the docs does not. |
+| W10 | A large part needs an RFC that is Approved on `main` before its code. A small change does not. |
 | W12 | An ADR or RFC has a three-digit number, and its file name starts with it: `ADR-001` is `docs/adr/001-short-name.md`. |
 | W13 | A status only moves forward. ADR: Proposed, then Accepted or Rejected. An Accepted ADR can become Superseded by a newer one. RFC: Draft, then Approved, then Implemented. A Draft or Approved RFC can become Stopped, with the reason. |
 | W14 | Every ADR that a document links to exists, and the links never go in a circle. |
@@ -86,9 +86,9 @@ The numbers W1 to W17 match parallex. T is for testing, S for the structure of t
 | # | Rule |
 | :--- | :--- |
 | W1 | A change reaches `main` only through a pull request, and every pull request points at `main`. The one exception is the very first commit, which is empty, because a pull request needs a `main` to compare with. |
-| W2 | Every check has passed, including a scan for passwords and keys. The scan also runs before a push. |
+| W2 | Every check that the change needs has passed. The scan for passwords and keys always runs, also before a push. A change to only `.md` files needs only the text checks. |
 | W3 | A pull request does one thing and can be undone in one step. |
-| W4 | The Owner can explain what the change does and why. The pull request makes that possible: it shows how to try the change, which decisions Claude made, and what the tester and the reviewer found. |
+| W4 | The Owner can explain what the change does and why. The pull request makes that possible: it shows how to try the change, which decisions Claude made, what the reviewer found, and what isn't tested. |
 | W6 | `CLAUDE.md` and the docs are still true after the change. |
 | W8 | Claude may work alone up to an open pull request. Only the Owner merges. |
 | W17 | Claude asks the Owner before it changes anything that enforces these rules: the checks, their scripts, the GitHub workflows, or Claude's settings and hooks. Such a change gets its own pull request. |

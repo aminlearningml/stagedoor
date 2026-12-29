@@ -15,10 +15,14 @@ Read only what your task needs.
 
 `docs/research/` is background. Open it only when a task asks for it.
 
+## First choose the lane
+- **Small change** (a fix, text, one clear request): use the `build-step` skill and do it at once. No design document.
+- **Large part** (a new capability, or a change to architecture, data, security or cost): use the `design-step` skill first, then `build-step`.
+
 ## Always
 - **Once per clone:** `git config core.hooksPath .githooks`, so a key is stopped before it is pushed.
-- **Before a pull request:** `./check.sh` passes.
-- **A new feature:** use the `design-step` skill first. It says what the Owner decides, and when a design is ready to build.
-- **Building or repairing code:** use the `build-step` skill. It says who does what, and when to ask the Owner.
+- **Before a pull request:** `./check.sh` passes. While you work, run only the tests that the change touches.
+- **Spend little:** read only what the task needs, and start no agents beyond the ones the skills name.
+- **Writing to the Owner:** the decision first, in simple language (ASD-STE100), at most about 120 words. Use a drawing where it replaces text.
 - **Generated files** are never edited by hand, and never read without a reason. Change their source and generate them again.
 - **A new module follows the first one** as its example. We write no generator for it until the same code exists three times.
