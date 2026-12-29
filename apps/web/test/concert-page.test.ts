@@ -16,7 +16,7 @@ const answer = () =>
 function backend(lastDigit: number) {
   vi.stubEnv("BACKEND_URL", "http://backend");
   return {
-    id: `01890000-0000-7000-8000-00000000000${lastDigit}`,
+    id: `con_0189000000007000800000000000000${lastDigit}`,
     fetch: vi.spyOn(globalThis, "fetch").mockImplementation(answer),
   };
 }

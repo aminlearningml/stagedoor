@@ -9,6 +9,7 @@ import {
   addPerformers,
   addPlaces,
 } from "../src/modules/catalog/index.ts";
+import { readId, writeId } from "../src/ids.ts";
 import { addOrganizations } from "../src/modules/identity/index.ts";
 import { addStock, addStockPools } from "../src/modules/inventory/index.ts";
 import { createServer } from "../src/server.ts";
@@ -96,7 +97,7 @@ interface Ticket {
   status?: "active" | "paused" | "withdrawn";
 }
 
-/** One concert. All its tickets share one pool of places. */
+/** One concert, by its readable ID. All its tickets share one pool of places. */
 async function concert(
   name: string,
   plan: {
@@ -165,7 +166,7 @@ async function concert(
       available: ticket.left ?? 500,
     })),
   );
-  return musicEventId;
+  return writeId("MusicEvent", musicEventId);
 }
 
 async function ask(id: keyof typeof knownQueries, variables = {}) {
@@ -303,7 +304,7 @@ describe("a concert that isn't published", () => {
   );
 
   it("looks the same as an address that is wrong", async () => {
-    for (const id of ["nonsense", "01890000-0000-7000-8000-000000000000"])
+    for (const id of ["nonsense", "con_01890000000070008000000000000000"])
       expect(await ask("one", { id })).toEqual({ data: { musicEvent: null } });
   });
 });
@@ -443,7 +444,10 @@ describe("the database", () => {
   });
 
   it.each([-1, 11])("refuses a counter of %i out of 10", async (available) => {
-    const musicEventId = await concert(`Counter ${available}`);
+    const musicEventId = readId(
+      "MusicEvent",
+      await concert(`Counter ${available}`),
+    ) as string;
     const pool = { musicEventId, name: "Box", capacity: 10 };
     await expect(addStockPools(db, [{ ...pool, available }])).rejects.toThrow();
     const [stockPoolId] = (await addStockPools(db, [
