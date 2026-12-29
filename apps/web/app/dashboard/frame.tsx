@@ -24,7 +24,7 @@ const paths = {
 /** The frame of an organiser page, with the menu of what this role may open. */
 export function Frame({
   t,
-  work: { account, role },
+  work: { account, role, isVisit },
   section = "concerts",
   title,
   aside,
@@ -52,9 +52,14 @@ export function Frame({
           ? [{ href: requestsPath(id), name: t.organizer.requestsMenu }]
           : []),
         // Also for an event manager, who can leave the team there.
-        { href: teamPagePath(id), name: t.organizer.teamMenu },
+        ...(isVisit
+          ? []
+          : [{ href: teamPagePath(id), name: t.organizer.teamMenu }]),
         ...(may(role, "Payout.view")
           ? [{ href: moneyPath(id), name: t.organizer.moneyMenu }]
+          : []),
+        ...(account.platformRole
+          ? [{ href: "/admin/organisers", name: t.productName }]
           : []),
         ...account.organizationRole
           .filter((other) => other.organizer.id !== id)

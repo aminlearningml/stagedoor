@@ -4,7 +4,7 @@ import { Tabs } from "../../../../components/tabs.tsx";
 import { findOwnConcert, type OwnConcert } from "../../../../lib/organizer.ts";
 import type { Words } from "../../../../lib/texts/index.ts";
 import { Frame } from "../../frame.tsx";
-import { findWork, may, type Work } from "../../work.ts";
+import { findWork, may, requireAccount, type Work } from "../../work.ts";
 
 export const concertPath = (id: string) => `/dashboard/concerts/${id}`;
 
@@ -14,7 +14,7 @@ export async function findPage(
   path = concertPath(id),
 ): Promise<{ work: Work; concert: OwnConcert }> {
   // Signs in first: without a session, the backend can't say whose concert it is.
-  await findWork(path);
+  await requireAccount(path);
   const concert = await findOwnConcert(id);
   if (!concert) notFound();
   return { work: await findWork(path, concert.organizer.id), concert };

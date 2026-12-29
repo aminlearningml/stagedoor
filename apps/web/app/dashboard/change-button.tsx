@@ -8,14 +8,23 @@ import { useWords } from "../../components/visitor.tsx";
 import { sendChange, type ChangeAnswer } from "../../lib/send-change.ts";
 import { useChange } from "../use-change.ts";
 
+/** The organiser pages and those of Stagedoor have their own changes and words. */
+type Area = "organizer" | "admin";
+
 /** Why a change didn't work. */
-export function Refusal({ answer: { code, field } }: { answer: ChangeAnswer }) {
-  const { organizer, common } = useWords();
+export function Refusal({
+  answer: { code, field },
+  area = "organizer",
+}: {
+  answer: ChangeAnswer;
+  area?: Area;
+}) {
+  const t = useWords();
   if (!code) return null;
-  const known = field && organizer.fields[fieldKey(field)];
+  const known = field && t[area].fields[fieldKey(field)];
   return (
     <Message isAlert>
-      <p>{known || (organizer.refused[code] ?? common.failed)}</p>
+      <p>{known || (t[area].refused[code] ?? t.common.failed)}</p>
     </Message>
   );
 }
@@ -28,7 +37,7 @@ export const fieldKey = (field: string): string => {
     : first!;
 };
 
-/** One change of the organiser pages, by its name. */
+/** One change of the organiser pages or of those of Stagedoor, by its name. */
 export function ChangeButton({
   change: name,
   body,
@@ -38,7 +47,9 @@ export function ChangeButton({
   sure,
   then,
   isDisabled = false,
+  area = "organizer",
 }: {
+  area?: Area;
   change: string;
   body: object;
   children: string;
@@ -57,7 +68,7 @@ export function ChangeButton({
 
   const send = () =>
     change(async () => {
-      const result = await sendChange(`/api/organizer/${name}`, body);
+      const result = await sendChange(`/api/${area}/${name}`, body);
       setAsking(false);
       if (result.code) router.refresh();
       else if (then) router.push(then);
@@ -91,7 +102,7 @@ export function ChangeButton({
       >
         {children}
       </Button>
-      <Refusal answer={answer} />
+      <Refusal answer={answer} area={area} />
     </>
   );
 }

@@ -1,10 +1,11 @@
+import { redirect } from "next/navigation";
 import { Message } from "../../../../components/message.tsx";
 import { NeedsScript } from "../../../../components/needs-script.tsx";
 import { findChoices } from "../../../../lib/organizer.ts";
 import { words } from "../../../../lib/words.ts";
 import { ConcertForm } from "../../concert-form.tsx";
 import { concertsPath, Frame } from "../../frame.tsx";
-import { findWork } from "../../work.ts";
+import { findWork, may } from "../../work.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,9 @@ export default async function NewConcertPage({
     "/dashboard/concerts/new",
     (await searchParams).organizer,
   );
+  // Such as support, who looks at an organiser and can change nothing there.
+  if (!may(work.role, "MusicEvent.edit"))
+    redirect(concertsPath(work.role.organizer.id));
   const t = await words();
   const f = t.organizer.form;
   const id = work.role.organizer.id;

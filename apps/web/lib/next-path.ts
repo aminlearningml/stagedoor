@@ -4,7 +4,7 @@
  */
 export const nextPath = (wanted: unknown): string =>
   typeof wanted === "string" &&
-  /^\/(?:account|concerts|dashboard|inbox|join|orders|tickets-for-you)(?:\/\w+)*$/.test(
+  /^\/(?:account|admin|concerts|dashboard|inbox|join|orders|tickets-for-you)(?:\/\w+)*$/.test(
     wanted,
   )
     ? wanted

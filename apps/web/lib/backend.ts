@@ -61,6 +61,7 @@ const usual = new Set([
   "linkUsed",
   "teamLimit",
   "alreadyMember",
+  "waitingForOrganizer",
 ]);
 
 /**

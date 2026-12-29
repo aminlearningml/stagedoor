@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { graphql } from "../generated/index.ts";
 import type { CurrentUserQuery } from "../generated/graphql.ts";
 import { askBackend, BackendRefused } from "./backend.ts";
+import { saveLanguage } from "./language.ts";
 
 // Two sessions that never mix (RFC-004, section 6, and RFC-005, section 11). The guest of this
 // browser stays when someone signs in, because their orders and emails depend on it.
@@ -25,6 +26,7 @@ const who = graphql(`
       id
       name
       email
+      language
       isShared
       organizationRole {
         roleName
@@ -36,6 +38,7 @@ const who = graphql(`
       }
       platformRole {
         roleName
+        permissions
       }
     }
   }
@@ -74,6 +77,20 @@ export const forgetAccountSession = async (): Promise<void> => {
   (await cookies()).delete(accountCookie);
 };
 
+/** The language that someone chose stays for a year. */
+export const keepLanguage = async (
+  language: string,
+  isSecure: boolean,
+): Promise<void> => {
+  (await cookies()).set("language", language, {
+    maxAge: 365 * 24 * 60 * 60,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isSecure,
+    path: "/",
+  });
+};
+
 /** Gives the visitor a guest session of 7 days, or their own one 7 days again. */
 export async function startSession(isSecure: boolean): Promise<void> {
   const token = await guestToken();
@@ -83,6 +100,9 @@ export async function startSession(isSecure: boolean): Promise<void> {
     { ...(token && { token }), isChange: true },
   );
   await keepSession(guestCookie, startGuestSession, isSecure);
+  // A new guest has English. Their emails should come in the language of this browser.
+  if ((await cookieOf("language")) === "nl")
+    await saveLanguage("nl", startGuestSession.token).catch(() => {});
 }
 
 /** Who is signed in, or null. Asked once for each page that we make. */

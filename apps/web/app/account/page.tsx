@@ -88,6 +88,11 @@ function Work({ t, account }: { t: Words; account: Account }) {
     <>
       <h2>{t.account.workTitle}</h2>
       <RowList rows={rows} />
+      {account.platformRole && (
+        <ButtonLink href="/admin" variant="secondary">
+          {t.account.adminLink}
+        </ButtonLink>
+      )}
       {account.organizationRole.length > 0 && (
         <ButtonLink href="/dashboard" variant="secondary">
           {t.account.dashboardLink}
