@@ -307,9 +307,10 @@ it("refuses a fifth send, an unknown status and the same report twice, in the da
   await expect(change(`"sendNumber" = 5`)).rejects.toThrow(
     "Message_sendNumber",
   );
-  await expect(change(`"messageStatus" = 'opened'`)).rejects.toThrow(
-    "violates check constraint",
-  );
+  await expect(
+    // Without this date, no other rule refuses it.
+    change(`"messageStatus" = 'opened', "nextAttemptDate" = null`),
+  ).rejects.toThrow("Message_messageStatus");
   const report = () =>
     office.sql.query(
       `insert into "MessageHistory" ("messageId", "sendNumber", kind, "providerEventId")
