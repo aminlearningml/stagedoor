@@ -13,7 +13,6 @@ graphql:
           token
         }
       }
-  auth: inherit
 
 runtime:
   scripts:
