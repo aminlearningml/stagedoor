@@ -40,7 +40,7 @@ const query = graphql(`
 
 export type Concert = NonNullable<ConcertQuery["musicEvent"]>;
 
-const isId = /^musicEvent_[0-9a-f]{32}$/;
+const isId = /^con_[0-9a-f]{32}$/;
 
 const ask = keepFor(10_000, async (id: string) => {
   const data = await askBackend(query, { id });

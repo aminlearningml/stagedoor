@@ -16,7 +16,7 @@ async function demo(name: string, venue?: string): Promise<Demo> {
   });
   await client.connect();
   const { rows } = await client.query<Demo>(
-    `select 'musicEvent_' || replace(e."id"::text, '-', '') as "id", e."startDate", e."doorTime", p."timeZone" from "MusicEvent" e join "Place" p on p."id" = e."placeId" where e."name" = $1 and p."name" = coalesce($2, p."name") order by e."startDate" limit 1`,
+    `select 'con_' || replace(e."id"::text, '-', '') as "id", e."startDate", e."doorTime", p."timeZone" from "MusicEvent" e join "Place" p on p."id" = e."placeId" where e."name" = $1 and p."name" = coalesce($2, p."name") order by e."startDate" limit 1`,
     [name, venue ?? null],
   );
   await client.end();
@@ -185,7 +185,7 @@ test("hides a concert that isn't published like a wrong address", async ({
 }) => {
   for (const address of [
     await addressOf("Secret Season"),
-    "/concerts/musicEvent_01890000000070008000000000000000",
+    "/concerts/con_01890000000070008000000000000000",
   ]) {
     const response = await page.goto(address);
     expect(response?.status()).toBe(404);

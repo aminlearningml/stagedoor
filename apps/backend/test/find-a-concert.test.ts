@@ -300,10 +300,7 @@ describe("a concert that isn't published", () => {
   );
 
   it("looks the same as an address that is wrong", async () => {
-    for (const id of [
-      "nonsense",
-      "musicEvent_01890000000070008000000000000000",
-    ])
+    for (const id of ["nonsense", "con_01890000000070008000000000000000"])
       expect(await ask("one", { id })).toEqual({ data: { musicEvent: null } });
   });
 });
