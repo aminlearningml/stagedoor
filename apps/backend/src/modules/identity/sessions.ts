@@ -1,14 +1,12 @@
 import { and, eq, gt, sql } from "drizzle-orm";
-import { createHash, randomBytes } from "node:crypto";
+import type { Caller } from "../../caller.ts";
 import type { Db } from "../../database.ts";
+import { refusal } from "../../errors.ts";
+import { hashOf, newSecret } from "./secrets.ts";
 import { session, user } from "./tables.ts";
 
 // By the database's clock (conventions, time).
 const inSevenDays = sql`now() + interval '7 days'`;
-
-// The token is long and random, so it needs no slow hash as a password does.
-const hashOf = (token: string): string =>
-  createHash("sha256").update(token).digest("hex");
 
 const isCurrent = (token: string) =>
   and(eq(session.tokenHash, hashOf(token)), gt(session.expires, sql`now()`));
@@ -26,7 +24,7 @@ export async function startGuestSession(
       .returning({ expires: session.expires });
     if (continued) return { token, expires: continued.expires };
   }
-  const newToken = randomBytes(32).toString("base64url");
+  const newToken = newSecret();
   const expires = await db.transaction(async (transaction) => {
     const [guest] = await transaction
       .insert(user)
@@ -55,4 +53,12 @@ export async function findSessionUser(
     .from(session)
     .where(isCurrent(token));
   return found?.userId ?? null;
+}
+
+/** The user who is calling. Whatever belongs to one user starts here. */
+export async function currentUser(db: Db, caller: Caller): Promise<string> {
+  const userId =
+    caller.sessionToken && (await findSessionUser(db, caller.sessionToken));
+  if (!userId) throw refusal("unauthenticated", "There is no session");
+  return userId;
 }

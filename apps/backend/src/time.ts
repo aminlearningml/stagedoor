@@ -1,5 +1,5 @@
 /// <reference lib="esnext.temporal" />
-// The one place that turns a time at a venue into a moment (conventions, time).
+// The one place that turns a time at a venue into a moment, and back (conventions, time).
 
 /** A time on the clock of a venue, such as "2027-07-10" at "20:00" in Europe/Amsterdam. */
 export function momentAt(timeZone: string, day: string, time: string): Date {
@@ -26,3 +26,23 @@ export function nextClockChange(timeZone: string, moment: Date): string {
   if (!change) throw new Error(`The clock of ${timeZone} never changes`);
   return change.toPlainDate().toString();
 }
+
+/** Such as "Saturday 10 July 2027", on the calendar of the venue. */
+export const dayInWords = (timeZone: string, moment: Date): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
+    .format(moment)
+    .replace(",", "");
+
+/** Such as "20:00", on the clock of the venue. */
+export const timeInWords = (timeZone: string, moment: Date): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(moment);

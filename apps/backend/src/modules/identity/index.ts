@@ -1,8 +1,16 @@
 import { eq, inArray } from "drizzle-orm";
 import type { Db } from "../../database.ts";
+import { refusal } from "../../errors.ts";
 import { organization, user } from "./tables.ts";
 
-export { findSessionUser, startGuestSession } from "./sessions.ts";
+export { findLinkUser, makeLinkCode, revokeLinks } from "./order-links.ts";
+export { currentUser, findSessionUser, startGuestSession } from "./sessions.ts";
+
+/** Only made-up addresses, so we never send anything to a real inbox. */
+export function checkEmail(email: string): void {
+  if (!/^[a-z0-9._+-]{1,64}@example\.com$/i.test(email))
+    throw refusal("invalidInput", "Use an address that ends in @example.com");
+}
 
 export async function saveEmail(
   db: Db,

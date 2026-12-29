@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectDatabase } from "../src/database.ts";
 import { createServer } from "../src/server.ts";
-import { fakePayments } from "./fake-payments.ts";
+import { fakeOutside } from "./fake-outside.ts";
 import type { PartChecks } from "../src/system-parts.ts";
 
 const withKey = { "x-app-key": "test-app-key" };
@@ -20,7 +20,7 @@ const checks: PartChecks = {
 async function listen(partChecks: PartChecks) {
   const server = (
     await createServer({
-      payments: fakePayments(),
+      ...fakeOutside(),
       appKey: "test-app-key",
       checks: partChecks,
       db: database.db,
