@@ -1,4 +1,8 @@
 .button {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
   min-width: var(--press-size);
   min-height: var(--press-size);
   padding: var(--space-8) var(--space-16);
@@ -6,7 +10,13 @@
   border-radius: var(--corner);
   font: inherit;
   font-weight: var(--weight-strong);
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.wide {
+  width: 100%;
 }
 
 .primary {
@@ -19,10 +29,15 @@
   color: var(--action);
 }
 
+.button:hover {
+  text-decoration: underline;
+}
+
 .button[data-busy],
 .button[data-disabled] {
   border-color: var(--border);
   background: var(--surface);
   color: var(--text-quiet);
+  text-decoration: none;
   cursor: default;
 }

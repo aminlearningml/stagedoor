@@ -1,6 +1,8 @@
+import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ConcertNotFound from "../app/concerts/[id]/not-found.tsx";
-import { Refusal } from "../app/concerts/[id]/hold-form.tsx";
+import { Refusal } from "../app/concerts/[id]/hold-button.tsx";
+import SeatsPage from "../app/concerts/[id]/seats/page.tsx";
 import ConcertPage, { generateMetadata } from "../app/concerts/[id]/page.tsx";
 import FrontPage from "../app/page.tsx";
 import type { ConcertPage as List } from "../lib/concert-list.ts";
@@ -12,6 +14,7 @@ vi.mock("next/navigation", async (original) => ({
   ...(await original<object>()),
   useRouter: () => ({}),
 }));
+vi.mock("../app/keep-fresh.tsx", () => ({ KeepFresh: () => null }));
 vi.mock("../components/logo.tsx", () => ({ Logo: () => null }));
 
 afterEach(() => {
@@ -31,6 +34,8 @@ const offer = (name: string, more: Partial<Offer> = {}): Offer => ({
   name,
   priceInCents: 5500,
   priceCurrency: "EUR",
+  feeInCents: 300,
+  seatMapArea: null,
   validFrom: "2027-01-01T09:00:00Z",
   availability: "inStock",
   ...more,
@@ -60,6 +65,7 @@ const concert = (more: Partial<Concert> = {}): Concert => ({
     { id: "2", name: "Ivy Calder" },
   ],
   offers: [offer("Balcony seat")],
+  lastChange: null,
   ...more,
 });
 
@@ -137,7 +143,7 @@ describe("the page of a concert", () => {
         ],
         location: newYork,
       });
-      expect(rows).toContain(`Standing ${label} €55.00`);
+      expect(rows).toContain(`Standing ${label} €55.00 with €3.00 fee`);
       expect(buttons).toEqual([]);
       expect(words).not.toContain("Turn on JavaScript");
     },
@@ -150,9 +156,9 @@ describe("the page of a concert", () => {
         offer("Seated", { availability: "limitedAvailability" }),
       ],
     });
-    expect(rows).toContain("Standing Sold out €55.00");
+    expect(rows).toContain("Standing Sold out €55.00 with €3.00 fee");
     expect(rows.at(-1)).toMatch(/^Seated Few left €55\.00/);
-    expect(buttons).toEqual(["−", "+", "Hold tickets"]);
+    expect(buttons).toEqual(["−", "+", "Use code", "Hold tickets"]);
     // Only someone whose browser runs no scripts sees this.
     expect(words).toContain("Turn on JavaScript to hold tickets.");
   });
@@ -176,6 +182,42 @@ describe("the page of a concert", () => {
   });
 
   it.each([
+    [
+      { kind: "rescheduled", previousStartDate: lateInNewYork.startDate },
+      "Moved from Saturday 10 July 2027",
+    ],
+    [
+      { kind: "placeChanged", previousLocation: { name: "Paradiso" } },
+      "Moved from Paradiso",
+    ],
+  ] as const)("says what changed after %o", async (change, news) => {
+    const { words } = await visitConcert({
+      eventStatus: "rescheduled",
+      lastChange: {
+        previousStartDate: null,
+        previousLocation: null,
+        ...change,
+      },
+      location: newYork,
+    });
+    expect(words).toContain(news);
+  });
+
+  it("says which part of the price is our fee, and leads to the numbered seats", async () => {
+    const id = newId();
+    const { rows, link } = await visitConcert({
+      id,
+      offers: [
+        offer("Balcony", { seatMapArea: { id: "sma_1", kind: "seated" } }),
+      ],
+    });
+    expect(rows).toContain(
+      "Balcony €55.00 with €3.00 fee Numbered seats Choose seats",
+    );
+    expect(link("Choose seats")).toBe(`/concerts/${id}/seats?part=off_Balcony`);
+  });
+
+  it.each([
     ["the backend doesn't know", newId()],
     ["can't exist", "nothing-here"],
   ])("isn't there for an address that %s", async (_what, id) => {
@@ -183,9 +225,71 @@ describe("the page of a concert", () => {
     const params = Promise.resolve({ id });
     await expect(ConcertPage({ params })).rejects.toThrow(/404/);
     expect(await generateMetadata({ params })).toEqual({ title: "Not found" });
-    const page = shown(ConcertNotFound());
+    const page = shown(await ConcertNotFound());
     expect(page.words).toContain("We can't find this concert.");
     expect(page.link("All concerts")).toBe("/");
+  });
+});
+
+const seat = (id: string, seatNumber: number) => ({
+  id,
+  rowName: "B",
+  seatNumber,
+  x: seatNumber - 1,
+  y: 1,
+  isAccessible: seatNumber === 1,
+});
+
+const seated = (name: string, more: Partial<Offer> = {}) =>
+  offer(name, {
+    seatMapArea: { id: `sma_${name}`, kind: "seated" },
+    ...more,
+  });
+
+async function visitSeats(offers: Offer[], part?: string) {
+  const musicEvent = concert({ offers });
+  const asked = backendAnswers({
+    Concert: { musicEvent },
+    Seats: { seats: [seat("sea_1", 1), seat("sea_2", 2)] },
+    TakenSeats: { takenSeatIds: ["sea_2"] },
+  });
+  const page = await SeatsPage({
+    params: Promise.resolve({ id: musicEvent.id }),
+    searchParams: Promise.resolve({ part }),
+  });
+  return { ...shown(page), asked, id: musicEvent.id };
+}
+
+describe("choosing seats", () => {
+  it("shows every seat of the chosen part, and which ones are taken", async () => {
+    const { html, asked, link, id } = await visitSeats(
+      [seated("Balcony"), seated("Block 101")],
+      "off_Block 101",
+    );
+    expect(html).toContain('aria-label="Row B, seat 1, Room for a wheelchair"');
+    expect(html).toMatch(
+      /aria-label="Row B, seat 2, Taken"[^>]*aria-disabled="true"/,
+    );
+    expect(asked.at(-1)!.variables).toEqual({
+      musicEventId: id,
+      seatMapAreaId: "sma_Block 101",
+    });
+    expect(link("Back to the concert")).toBe(`/concerts/${id}`);
+  });
+
+  it("offers only parts that are for sale", async () => {
+    const { words } = await visitSeats([
+      seated("Balcony", { availability: "soldOut" }),
+      seated("Block 102"),
+      offer("Standing"),
+    ]);
+    expect(words).toContain("Block 102, €55.00");
+    expect(words).not.toMatch(/Balcony|Standing/);
+  });
+
+  it("says so when there are no seats to choose", async () => {
+    const { words } = await visitSeats([offer("Standing")]);
+    expect(words).toContain("There are no numbered seats for sale");
   });
 });
 
@@ -194,8 +298,16 @@ describe("holding tickets that can't be held", () => {
     ["soldOut", "Not enough tickets left. Choose fewer, or another type."],
     ["notForSale", "These tickets aren't on sale any more."],
     ["alreadyHolding", "You already hold tickets for this concert."],
+    [
+      "seatTaken",
+      "Someone else just took one of these seats. Choose your seats again.",
+    ],
+    ["codeNotValid", "The discount code doesn't work any more."],
+    ["keyReused", "We couldn't hold these tickets."],
   ])("says why after %s", (code, words) => {
-    const { html, ...page } = shown(Refusal({ answer: { code } }));
+    const { html, ...page } = shown(
+      createElement(Refusal, { answer: { code } }),
+    );
     expect(page.words).toContain(words);
     expect(html).toContain('role="alert"');
   });
@@ -224,6 +336,9 @@ async function visitList(
   const page = await FrontPage({ searchParams: Promise.resolve(searchParams) });
   return { ...shown(page), asked };
 }
+
+const shapes = (drawing: string | undefined) =>
+  drawing?.replace(/ class="[^"]*"/, "");
 
 /** One concert in the list. The search is there because the plain list is remembered. */
 const visitRow = async (more: Partial<Listed> = {}) => {
@@ -256,12 +371,13 @@ describe("the list of concerts", () => {
     [{ eventStatus: "rescheduled" }, "New date"],
   ] as const)("with %o says %s", async (more, label) => {
     const { row } = await visitRow(more);
-    expect(row).toContain(`New York ${label} From`);
+    expect(row).toContain(`New York From US$30.00 ${label}`);
     expect(row).toContain(lateInNewYork.day);
   });
 
   it("says that a concert is postponed, without its old date", async () => {
     const { row } = await visitRow({ eventStatus: "postponed" });
+    expect(row).toContain("New date to come");
     expect(row).toContain("Postponed");
     expect(row).not.toContain("July");
   });
@@ -271,10 +387,11 @@ describe("the list of concerts", () => {
     const page = await visitConcert({ id });
     const list = await visitRow({ id });
     const other = await visitRow({ id: newId() });
-    expect(list.drawings).toHaveLength(1);
-    expect(list.drawings).toEqual(page.drawings);
-    expect(list.drawings).not.toEqual(other.drawings);
-    expect(list.drawings[0]).toContain('aria-hidden="true"');
+    // The first one belongs to the search.
+    expect(list.drawings).toHaveLength(2);
+    expect(shapes(list.drawings[1])).toBe(shapes(page.drawings[0]));
+    expect(shapes(list.drawings[1])).not.toBe(shapes(other.drawings[1]));
+    expect(list.drawings[1]).toContain('aria-hidden="true"');
     expect(list.html + page.html).not.toContain("<img");
   });
 

@@ -1,8 +1,12 @@
 /** What our own server answered. "noAnswer" means that the change may have been made. */
 export interface ChangeAnswer {
   code?: string;
+  /** The field with a mistake, such as "passphrase". */
+  field?: string;
   orderId?: string | null;
   hasEnded?: boolean;
+  /** What each ticket type costs with a discount code, by its ID. */
+  prices?: Record<string, number>;
 }
 
 /** Sends a change from the browser to our own server. Never throws. */

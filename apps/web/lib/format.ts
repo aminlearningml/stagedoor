@@ -1,30 +1,36 @@
 // The one place where the web app turns a moment or an amount into words (conventions, time).
 
-/** Such as "Saturday 10 July 2027", in the time zone of the venue. */
-export const formatDay = (moment: string, timeZone: string): string =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  })
-    .format(new Date(moment))
-    .replace(",", "");
+/** The formats of one language, such as "en-GB". */
+export function formatsIn(locale: string) {
+  const day = (moment: string, timeZone: string): string =>
+    new Intl.DateTimeFormat(locale, {
+      timeZone,
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
+      .format(new Date(moment))
+      .replace(",", "");
 
-/** Such as "20:30", in the time zone of the venue. */
-export const formatTime = (moment: string, timeZone: string): string =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(moment));
+  const time = (moment: string, timeZone: string): string =>
+    new Intl.DateTimeFormat(locale, {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(moment));
 
-/** Such as "Saturday 10 July 2027, 20:30". */
-export const formatMoment = (moment: string, timeZone: string): string =>
-  `${formatDay(moment, timeZone)}, ${formatTime(moment, timeZone)}`;
-
-export const formatPrice = (cents: number, currency: string): string =>
-  new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(
-    cents / 100,
-  );
+  return {
+    /** Such as "Saturday 10 July 2027", in the time zone of the venue. */
+    day,
+    /** Such as "20:30", in the time zone of the venue. */
+    time,
+    /** Such as "Saturday 10 July 2027, 20:30". */
+    moment: (moment: string, timeZone: string): string =>
+      `${day(moment, timeZone)}, ${time(moment, timeZone)}`,
+    price: (cents: number, currency: string): string =>
+      new Intl.NumberFormat(locale, { style: "currency", currency }).format(
+        cents / 100,
+      ),
+  };
+}

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { wordsIn } from "../lib/texts/index.ts";
 import { concertTotal, groupByConcert } from "../lib/order-groups.ts";
 import type { OrderPage } from "../lib/orders.ts";
 
@@ -34,11 +35,11 @@ it("puts the orders of a concert together, and those that ended last", () => {
 it("counts only tickets that are paid or held, and only over several orders", () => {
   const paid = order("1", "a", "paid", 2);
   const ended = order("2", "a", "expired", 7);
-  expect(concertTotal([paid, ended])).toBeUndefined();
-  expect(concertTotal([paid, order("3", "a", "paid", 3), ended])).toBe(
-    "5 tickets paid",
-  );
-  expect(concertTotal([order("4", "a", "paymentDue"), paid, ended])).toBe(
-    "2 tickets paid, 1 ticket held",
-  );
+  expect(concertTotal(wordsIn("en"), [paid, ended])).toBeUndefined();
+  expect(
+    concertTotal(wordsIn("en"), [paid, order("3", "a", "paid", 3), ended]),
+  ).toBe("5 tickets paid");
+  expect(
+    concertTotal(wordsIn("en"), [order("4", "a", "paymentDue"), paid, ended]),
+  ).toBe("2 tickets paid, 1 ticket held");
 });

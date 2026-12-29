@@ -1,18 +1,17 @@
 import { Message } from "../../../components/message.tsx";
 import { PageFrame } from "../../../components/page-frame.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
+import { words } from "../../../lib/words.ts";
 
 // The same for a wrong address and for the email of someone else.
-export default function EmailNotFound() {
+export default async function EmailNotFound() {
+  const { common, inbox } = await words();
   return (
-    <PageFrame title="Not found">
+    <PageFrame title={common.notFound}>
       <Message>
-        <p>
-          We can&apos;t find this email. You can only see it in the browser you
-          ordered with, for 7 days.
-        </p>
+        <p>{inbox.notFound}</p>
       </Message>
-      <TextLink href="/inbox">All emails</TextLink>
+      <TextLink href="/inbox">{inbox.all}</TextLink>
     </PageFrame>
   );
 }

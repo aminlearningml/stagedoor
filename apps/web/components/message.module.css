@@ -1,5 +1,7 @@
 .message {
-  padding: var(--space-4) var(--space-16);
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-16);
   background: var(--surface);
   border-radius: var(--corner);
 }

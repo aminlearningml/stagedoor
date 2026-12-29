@@ -1,0 +1,32 @@
+.hero {
+  background: var(--stage);
+  color: var(--on-stage);
+}
+
+/* Two classes, so this wins over the tokens in whatever order the files load. */
+.hero.dark {
+  color-scheme: dark;
+}
+
+.inside {
+  display: flex;
+  max-width: var(--page-width);
+  margin: 0 auto;
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: var(--space-24);
+  padding: var(--space-36) var(--space-16);
+}
+
+.title {
+  font-size: var(--size-hero);
+}
+
+.picture {
+  display: var(--on-wide);
+  flex: 1;
+}

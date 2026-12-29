@@ -1,77 +1,134 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { ButtonLink } from "../../../components/button.tsx";
 import { LocalTime } from "../../../components/local-time.tsx";
 import { Message } from "../../../components/message.tsx";
 import { NeedsScript } from "../../../components/needs-script.tsx";
 import { PageFrame } from "../../../components/page-frame.tsx";
 import { Status } from "../../../components/status.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
-import { formatPrice } from "../../../lib/format.ts";
-import { orderLabel } from "../../../lib/order-words.ts";
 import { linkCode } from "../../../lib/order-link.ts";
-import { findLinkedOrder, findOrder, type Order } from "../../../lib/orders.ts";
-import { Confirmation } from "./confirmation.tsx";
+import { orderLabel } from "../../../lib/order-words.ts";
+import {
+  findLinkedOrder,
+  findOrder,
+  type LinkedOrder,
+  type Order,
+} from "../../../lib/orders.ts";
+import { waitingRequest } from "../../../lib/refund-words.ts";
+import { findAccount } from "../../../lib/session.ts";
+import type { Words } from "../../../lib/texts/index.ts";
+import { words } from "../../../lib/words.ts";
 import { KeepFresh } from "../../keep-fresh.tsx";
+import { Confirmation } from "./confirmation.tsx";
 import { LetGo } from "./let-go.tsx";
 import { LinkedOrderPage } from "./linked-order-page.tsx";
-import { RefundRow, Summary, Tickets } from "./order-content.tsx";
+import {
+  changeWords,
+  Refunds,
+  Summary,
+  Tickets,
+  whenAndWhere,
+} from "./order-content.tsx";
 import { Pay } from "./pay.tsx";
+import { Requests } from "./requests.tsx";
 
 // An order is asked on every visit, and never kept.
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Your order" };
+export const generateMetadata = async () => ({
+  title: (await words()).order.title,
+});
 
 type Props = { params: Promise<{ id: string }> };
 
 export default async function OrderPage({ params }: Props) {
-  const order = await load((await params).id);
-  if (order === null) notFound();
-  if (order === "unavailable") {
+  const t = await words();
+  const found = await load((await params).id);
+  if (found === null) notFound();
+  if (found === "unavailable") {
     return (
-      <PageFrame title="Your order">
+      <PageFrame title={t.order.title}>
         <KeepFresh />
         <Message>
-          <p>We can&apos;t show your order right now. Try again in a minute.</p>
+          <p>{t.order.unavailable}</p>
         </Message>
       </PageFrame>
     );
   }
-  if ("linked" in order) return <LinkedOrderPage order={order.linked} />;
-  const { musicEvent, priceCurrency } = order;
-  const label = orderLabel(order);
-  const refund = order.payment?.refund;
+  if ("linked" in found) return <LinkedOrderPage t={t} order={found.linked} />;
+  const { order, accountEmail } = found;
+  const { musicEvent } = order;
+  const label = orderLabel(t, order);
+  const refunds = order.payment?.refunds ?? [];
   // Until we know what happened to the payment, there is nothing to press.
   const isChecking = order.payment?.paymentStatus === "open";
-  const isRefunding = refund != null && refund.refundStatus !== "complete";
+  const isRefunding = refunds.some((one) => one.refundStatus !== "complete");
   const isHeld = order.orderStatus === "paymentDue";
-  const total = formatPrice(order.totalInCents, priceCurrency);
+  const waiting = waitingRequest(order);
+  const canReturn = order.refundOption !== "none";
   return (
-    <PageFrame title="Your order">
-      <h2>{musicEvent.name}</h2>
-      <p>
-        <Status tone={label.tone}>{label.words}</Status>
-      </p>
+    <PageFrame
+      title={musicEvent.name}
+      above={
+        <p>
+          <Status tone={label.tone}>{label.words}</Status>
+        </p>
+      }
+    >
+      <p>{whenAndWhere(t, musicEvent)}</p>
       {/* Read aloud when it changes, because the page updates itself. */}
       <div aria-live="polite">
-        <Message>{news(order)}</Message>
+        <Message>
+          {news(t, order)}
+          {order.orderStatus === "paid" &&
+            changeWords(t, order).map((sentence) => (
+              <p key={sentence}>{sentence}</p>
+            ))}
+        </Message>
       </div>
       {order.orderStatus === "paid" && (
-        <Tickets orderedItem={order.orderedItem} />
+        <Tickets
+          t={t}
+          orderedItem={order.orderedItem}
+          askedIds={new Set(waiting?.tickets.map((ticket) => ticket.id))}
+          renderAction={(ticket) =>
+            canReturn && (
+              <TextLink href={`/orders/${order.id}/return?ticket=${ticket.id}`}>
+                {t.refund.returnOne}
+              </TextLink>
+            )
+          }
+        />
       )}
+      {canReturn && order.refundOption === "atOnce" && (
+        <ButtonLink variant="secondary" href={`/orders/${order.id}/return`}>
+          {t.refund.returnTickets}
+        </ButtonLink>
+      )}
+      <Requests
+        requests={order.refundRequests}
+        organizerName={musicEvent.organizer.name}
+      />
       {order.confirmation && (
-        <Confirmation orderId={order.id} confirmation={order.confirmation} />
+        <Confirmation
+          t={t}
+          orderId={order.id}
+          confirmation={order.confirmation}
+          isAccount={accountEmail !== null}
+        />
       )}
-      {refund && <RefundRow refund={refund} />}
-      <Summary {...order} />
-      {(isHeld || isChecking || isRefunding) && (
+      <Refunds t={t} refunds={refunds} />
+      {!isHeld && <h2>{t.order.payment}</h2>}
+      <Summary t={t} {...order} />
+      {(isHeld || isChecking || isRefunding || waiting) && (
         <KeepFresh everySeconds={isChecking ? 5 : 20} />
       )}
       {isHeld && (
         <NeedsScript
           otherwise={
             <Message>
-              <p>Turn on JavaScript to pay, or to let these tickets go.</p>
+              <p>{t.order.needsScript}</p>
             </Message>
           }
         >
@@ -80,64 +137,50 @@ export default async function OrderPage({ params }: Props) {
               orderId={order.id}
               // Made up, and the same after a refresh.
               suggestedName={`guest-${order.id.slice(-4)}`}
-              total={total}
+              accountEmail={accountEmail}
+              total={t.price(order.totalInCents, order.priceCurrency)}
             />
           )}
           <LetGo orderId={order.id} isChecking={isChecking} />
         </NeedsScript>
       )}
-      <TextLink href={`/concerts/${musicEvent.id}`}>Go to the concert</TextLink>
+      <TextLink href={`/concerts/${musicEvent.id}`}>
+        {t.order.toConcert}
+      </TextLink>
     </PageFrame>
   );
 }
 
-// The words of RFC-002.
-function news(order: Order): ReactNode {
+// The words of RFC-002, and of RFC-006 for tickets that went back.
+function news(t: Words, order: Order): ReactNode {
   const paymentStatus = order.payment?.paymentStatus;
-  if (order.orderStatus === "paid")
-    return <p>These tickets are yours. Enjoy the concert.</p>;
-  if (order.orderStatus === "cancelled")
-    return <p>You let these tickets go.</p>;
+  if (order.orderStatus === "paid") return <p>{t.order.enjoy}</p>;
+  if (order.orderStatus === "cancelled") {
+    if (order.musicEvent.eventStatus === "cancelled" && hadTickets(order))
+      return <p>{t.order.concertCancelled}</p>;
+    return <p>{hadTickets(order) ? t.order.returned : t.order.letGo}</p>;
+  }
   if (order.orderStatus === "expired") {
-    if (paymentStatus === "complete")
-      return <p>Your payment came too late. You get the full amount back.</p>;
+    if (paymentStatus === "complete") return <p>{t.order.tooLate}</p>;
     return (
       <>
-        <p>
-          Your tickets are back on sale, because they weren&apos;t paid in time.
-        </p>
-        {paymentStatus === "open" && (
-          <p>
-            We&apos;re still checking your payment. If you were charged, you get
-            the full amount back.
-          </p>
-        )}
+        <p>{t.order.backOnSale}</p>
+        {paymentStatus === "open" && <p>{t.order.maybeCharged}</p>}
       </>
     );
   }
-  if (paymentStatus === "open")
-    return (
-      <p>
-        We&apos;re checking your payment. You won&apos;t be charged twice. This
-        takes about two minutes at most, and this page updates itself.
-      </p>
-    );
+  if (paymentStatus === "open") return <p>{t.order.checking}</p>;
   return (
     <>
       {/* Declined, or it never arrived: nothing was paid in both cases. */}
-      {paymentStatus && (
-        <p>
-          Your payment didn&apos;t go through. You haven&apos;t been charged.
-          Try again.
-        </p>
-      )}
+      {paymentStatus && <p>{t.order.declined}</p>}
       <p>
         {order.isLate ? (
-          "Your time is up. These tickets can go back on sale at any moment."
+          t.order.late
         ) : (
           <>
-            Your tickets are held until <LocalTime moment={order.expires} />.
-            Pay to keep them.
+            {t.order.heldUntil} <LocalTime moment={order.expires} />.{" "}
+            {t.order.payToKeep}
           </>
         )}
       </p>
@@ -145,13 +188,32 @@ function news(order: Order): ReactNode {
   );
 }
 
+/** Tickets exist only after the payment, so this order was paid once. */
+const hadTickets = (order: Order): boolean =>
+  order.orderedItem.some((item) => item.tickets.length > 0);
+
 /** Null when there is nothing to show, and "linked" for someone who only has the link. */
-async function load(id: string) {
+async function load(
+  id: string,
+): Promise<
+  | { order: Order; accountEmail: string | null }
+  | { linked: LinkedOrder | null }
+  | "unavailable"
+  | null
+> {
   try {
     const order = await findOrder(id);
-    const code = order ? undefined : await linkCode();
-    return code ? { linked: await findLinkedOrder(id, code) } : order;
+    if (order) {
+      const account = await findAccount();
+      return {
+        order,
+        // A shared demo account buys nothing: then the guest of this browser is the customer.
+        accountEmail: account && !account.isShared ? account.email : null,
+      };
+    }
+    const code = await linkCode();
+    return code ? { linked: await findLinkedOrder(id, code) } : null;
   } catch {
-    return "unavailable" as const;
+    return "unavailable";
   }
 }

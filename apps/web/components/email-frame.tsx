@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button } from "./button.tsx";
 import { NeedsScript } from "./needs-script.tsx";
+import { useWords } from "./visitor.tsx";
 import styles from "./email-frame.module.css";
 
 /**
@@ -17,6 +18,7 @@ export function EmailFrame({
   html: string;
   text: string;
 }) {
+  const { inbox } = useWords();
   const [isPlain, setIsPlain] = useState(false);
   return (
     <div className={styles.email}>
@@ -34,7 +36,7 @@ export function EmailFrame({
       )}
       <NeedsScript>
         <Button variant="secondary" onPress={() => setIsPlain(!isPlain)}>
-          {isPlain ? "Show the email with its layout" : "Show as plain text"}
+          {isPlain ? inbox.withLayout : inbox.asText}
         </Button>
       </NeedsScript>
     </div>

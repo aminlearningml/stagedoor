@@ -1,8 +1,9 @@
 .band {
-  margin: 0;
-  padding: var(--space-12) var(--space-16);
+  max-width: none;
+  padding: var(--space-8) var(--space-16);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
+  color: var(--text-quiet);
   font-size: var(--size-14);
   text-align: center;
 }

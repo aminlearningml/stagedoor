@@ -1,0 +1,12 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-8);
+}
+
+.field {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+}

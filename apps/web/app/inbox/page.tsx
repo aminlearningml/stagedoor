@@ -5,22 +5,23 @@ import { PageFrame } from "../../components/page-frame.tsx";
 import { RowList } from "../../components/row-list.tsx";
 import { TextLink } from "../../components/text-link.tsx";
 import { findEmails } from "../../lib/inbox.ts";
+import { words } from "../../lib/words.ts";
 import { KeepFresh } from "../keep-fresh.tsx";
 
 // Asked on every visit, and never kept.
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Demo inbox" };
+export const generateMetadata = async () => ({
+  title: (await words()).inbox.title,
+});
 
 export default async function InboxPage() {
+  const { inbox } = await words();
   return (
-    <PageFrame title="Demo inbox">
+    <PageFrame title={inbox.title}>
       <Message>
-        <p>This is a demo inbox. Nothing is sent to a real address.</p>
-        <p>
-          Tip: copy the link in an email and open it in a private window. That
-          shows what the link is for.
-        </p>
+        <p>{inbox.what}</p>
+        <p>{inbox.tip}</p>
       </Message>
       {await list()}
       <KeepFresh />
@@ -29,16 +30,14 @@ export default async function InboxPage() {
 }
 
 async function list(): Promise<ReactNode> {
+  const { inbox } = await words();
   let emails;
   try {
     emails = await findEmails();
   } catch {
-    return (
-      <p>We can&apos;t show your emails right now. Try again in a minute.</p>
-    );
+    return <p>{inbox.unavailable}</p>;
   }
-  if (emails.length === 0)
-    return <p>No emails yet. You get one after you pay for tickets.</p>;
+  if (emails.length === 0) return <p>{inbox.empty}</p>;
   return (
     <RowList
       rows={emails.map((email) => ({

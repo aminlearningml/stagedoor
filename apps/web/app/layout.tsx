@@ -4,8 +4,10 @@ import "../styles/base.css";
 import { GeistSans } from "geist/font/sans";
 import type { ReactNode } from "react";
 import { DemoBand } from "../components/demo-band.tsx";
-import { Language } from "../components/language.tsx";
+import { Visitor } from "../components/visitor.tsx";
 import { productName } from "../lib/product.ts";
+import { findAccount } from "../lib/session.ts";
+import { visitorLanguage, words } from "../lib/words.ts";
 
 // Every title says "demo", and search engines are asked not to list any page (RFC-001).
 export const metadata = {
@@ -16,16 +18,33 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const language = await visitorLanguage();
+  const { aboutSite } = await words();
   return (
-    <html lang="en" className={GeistSans.variable}>
+    <html lang={language} className={GeistSans.variable}>
       <body>
-        {/* A landmark, so that a screen reader can find it. */}
-        <aside aria-label="About this website">
-          <DemoBand />
-        </aside>
-        <Language>{children}</Language>
+        <Visitor facts={{ language, isSignedIn: await isSignedIn() }}>
+          {/* A landmark, so that a screen reader can find it. */}
+          <aside aria-label={aboutSite}>
+            <DemoBand />
+          </aside>
+          {children}
+        </Visitor>
       </body>
     </html>
   );
+}
+
+/** A page about concerts must not fail because we can't tell who is looking. */
+async function isSignedIn(): Promise<boolean> {
+  try {
+    return (await findAccount()) !== null;
+  } catch {
+    return false;
+  }
 }

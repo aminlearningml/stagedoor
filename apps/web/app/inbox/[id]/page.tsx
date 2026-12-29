@@ -5,33 +5,38 @@ import { Message } from "../../../components/message.tsx";
 import { PageFrame } from "../../../components/page-frame.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { findEmail } from "../../../lib/inbox.ts";
+import { words } from "../../../lib/words.ts";
 
 // Asked on every visit, and never kept.
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Email" };
+export const generateMetadata = async () => ({
+  title: (await words()).inbox.email,
+});
 
 type Props = { params: Promise<{ id: string }> };
 
 export default async function EmailPage({ params }: Props) {
   const email = await load((await params).id);
   if (email === null) notFound();
+  const { inbox } = await words();
   if (email === "unavailable")
     return (
-      <PageFrame title="Email">
+      <PageFrame title={inbox.email}>
         <Message>
-          <p>We can&apos;t show this email right now. Try again in a minute.</p>
+          <p>{inbox.oneUnavailable}</p>
         </Message>
-        <TextLink href="/inbox">All emails</TextLink>
+        <TextLink href="/inbox">{inbox.all}</TextLink>
       </PageFrame>
     );
   return (
     <PageFrame title={email.subject}>
       <p>
-        To {email.toRecipient}, <LocalTime moment={email.dateReceived} hasDay />
+        {inbox.to(email.toRecipient)}{" "}
+        <LocalTime moment={email.dateReceived} hasDay />
       </p>
       <EmailFrame subject={email.subject} html={email.html} text={email.text} />
-      <TextLink href="/inbox">All emails</TextLink>
+      <TextLink href="/inbox">{inbox.all}</TextLink>
     </PageFrame>
   );
 }

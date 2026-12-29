@@ -1,5 +1,6 @@
 "use client";
 import { Button, Group, Input, NumberField } from "react-aria-components";
+import { useWords } from "./visitor.tsx";
 import styles from "./ticket-stepper.module.css";
 
 /** Chooses how many tickets of one type. */
@@ -14,9 +15,10 @@ export function TicketStepper({
   max: number;
   onChange: (value: number) => void;
 }) {
+  const { choose } = useWords();
   return (
     <NumberField
-      aria-label={`Number of tickets: ${ticketType}`}
+      aria-label={choose.howMany(ticketType)}
       value={value}
       minValue={0}
       maxValue={max}

@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { formatMoment, formatTime } from "../lib/format.ts";
+import { useWords } from "./visitor.tsx";
 
 const never = () => () => {};
 
@@ -13,7 +13,8 @@ export function LocalTime({
   /** Also the day, for something that wasn't just now. */
   hasDay?: boolean;
 }) {
-  const format = hasDay ? formatMoment : formatTime;
+  const t = useWords();
+  const format = hasDay ? t.moment : t.time;
   const words = useSyncExternalStore(
     never,
     () => format(moment, Intl.DateTimeFormat().resolvedOptions().timeZone),

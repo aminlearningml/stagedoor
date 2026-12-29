@@ -1,5 +1,10 @@
-import { Button } from "../../components/button.tsx";
-import { ConcertList, ConcertRow } from "../../components/concert-row.tsx";
+import { Button, ButtonLink } from "../../components/button.tsx";
+import { Column, Columns } from "../../components/columns.tsx";
+import { ItemCard, ItemCards } from "../../components/item-card.tsx";
+import { LinkRow } from "../../components/link-row.tsx";
+import { SearchHero } from "../../components/search-hero.tsx";
+import { TicketTypeRow, TicketTypes } from "../../components/ticket-type.tsx";
+import { ConcertCard, ConcertCards } from "../../components/concert-card.tsx";
 import { ConcertOrders } from "../../components/concert-orders.tsx";
 import { SearchField } from "../../components/search-field.tsx";
 import { ConcertDrawing } from "../../components/concert-drawing.tsx";
@@ -16,6 +21,7 @@ import { PageFrame } from "../../components/page-frame.tsx";
 import { RowList } from "../../components/row-list.tsx";
 import { Status } from "../../components/status.tsx";
 import { ThemeSample } from "../../components/theme-sample.tsx";
+import { SeatSample } from "./seat-sample.tsx";
 import { FieldSamples } from "./field-samples.tsx";
 import { StepperSample } from "./stepper-sample.tsx";
 
@@ -38,10 +44,17 @@ export default function ComponentsPage() {
           <p>
             <Button>Primary</Button>{" "}
             <Button variant="secondary">Secondary</Button>{" "}
-            <Button isDisabled>Disabled</Button> <Button isPending>Busy</Button>
+            <Button isDisabled>Disabled</Button> <Button isPending>Busy</Button>{" "}
+            <ButtonLink variant="secondary" href="/">
+              A link
+            </ButtonLink>
           </p>
-          <ConcertList>
-            <ConcertRow
+          <Button isWide>Wide</Button>
+          <SearchHero title="Find a concert">
+            <p>The search goes here.</p>
+          </SearchHero>
+          <ConcertCards>
+            <ConcertCard
               href="/"
               seed="0199b3f0-0000-7000-8000-000000000002"
               name="Néon Sauvage"
@@ -49,7 +62,7 @@ export default function ComponentsPage() {
               label={<Status tone="bad">Sold out</Status>}
               price="From €27.50"
             />
-          </ConcertList>
+          </ConcertCards>
           <ConcertOrders
             seed="0199b3f0-0000-7000-8000-000000000003"
             name="Amber Hollow"
@@ -77,13 +90,54 @@ export default function ComponentsPage() {
           <p>
             Doors open at 19:30 <ZoneNote timeZone="Pacific/Auckland" />
           </p>
-          <StepperSample />
+          <Columns>
+            <Column>
+              <TicketTypes>
+                <TicketTypeRow
+                  name="Standing"
+                  price="€30.84"
+                  oldPrice="€34.27"
+                  label={<Status tone="warning">Few left</Status>}
+                >
+                  <StepperSample />
+                </TicketTypeRow>
+                <TicketTypeRow
+                  name="Balcony"
+                  price="€47.79"
+                  detail="with €2.79 fee"
+                  seats="Row B, seats 11 and 12"
+                >
+                  <Button variant="secondary">Change seats</Button>
+                </TicketTypeRow>
+              </TicketTypes>
+            </Column>
+            <Column>
+              <ItemCards label="Tickets">
+                <ItemCard name="Balcony" detail="Row B, seat 12">
+                  <TextLink href="/orders">Return</TextLink>
+                </ItemCard>
+                <ItemCard name="Balcony" detail="Row B, seat 11">
+                  <Status tone="warning">Asked back</Status>
+                </ItemCard>
+              </ItemCards>
+              <LinkRow>
+                <TextLink href="/">One link</TextLink>
+                <TextLink href="/">Another link</TextLink>
+              </LinkRow>
+            </Column>
+          </Columns>
+          <SeatSample />
           <FieldSamples />
           <OrderSummary
             lines={[
-              { ticketType: "Standing", quantity: 2, price: "€55.00" },
-              { ticketType: "Balcony seat", quantity: 1, price: "€42.50" },
+              { label: "2 × Standing", price: "€55.00" },
+              {
+                label: "1 × Balcony",
+                detail: "Row B, seat 12",
+                price: "€42.50",
+              },
             ]}
+            totalLabel="Total"
             total="€97.50"
           />
           <p>

@@ -21,5 +21,16 @@
 }
 
 .total {
-  font-weight: var(--weight-strong);
+  max-width: none;
+  margin-top: var(--space-8);
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--line);
+  font-weight: var(--weight-title);
+  font-size: var(--size-18);
+}
+
+.detail {
+  display: block;
+  color: var(--text-quiet);
+  font-size: var(--size-14);
 }

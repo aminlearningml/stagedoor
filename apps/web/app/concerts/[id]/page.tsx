@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Column, Columns } from "../../../components/columns.tsx";
 import { ConcertDrawing } from "../../../components/concert-drawing.tsx";
 import { Message } from "../../../components/message.tsx";
 import { PageFrame } from "../../../components/page-frame.tsx";
@@ -6,14 +7,12 @@ import { RowList } from "../../../components/row-list.tsx";
 import { Status } from "../../../components/status.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { ZoneNote } from "../../../components/zone-note.tsx";
-import {
-  concertNews,
-  isForSale,
-  offerLabel,
-} from "../../../lib/concert-words.ts";
+import { concertNews } from "../../../lib/concert-words.ts";
 import { findConcert, type Concert } from "../../../lib/concert.ts";
-import { formatDay, formatTime } from "../../../lib/format.ts";
+import type { Words } from "../../../lib/texts/index.ts";
+import { words } from "../../../lib/words.ts";
 import { HoldForm } from "./hold-form.tsx";
+import { ticketTypesOf } from "./ticket-types.tsx";
 
 // Asked on every visit. lib/concert.ts decides how long an answer is kept.
 export const dynamic = "force-dynamic";
@@ -22,61 +21,61 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const concert = await load((await params).id);
-  if (concert === null) return { title: "Not found" };
-  return { title: concert === "unavailable" ? "Concert" : concert.name };
+  const t = await words();
+  if (concert === null) return { title: t.common.notFound };
+  return {
+    title: concert === "unavailable" ? t.concert.title : concert.name,
+  };
 }
 
 export default async function ConcertPage({ params }: Props) {
   const concert = await load((await params).id);
   if (concert === null) notFound();
+  const t = await words();
   if (concert === "unavailable") {
     return (
-      <PageFrame title="Concert">
+      <PageFrame title={t.concert.title}>
         <Message>
-          <p>
-            We can&apos;t show the concerts right now. Try again in a minute.
-          </p>
+          <p>{t.concerts.unavailable}</p>
         </Message>
       </PageFrame>
     );
   }
-  const { location } = concert;
-  const news = concertNews(concert);
+  const news = concertNews(t, concert);
   return (
-    <PageFrame title={concert.name}>
-      <ConcertDrawing seed={concert.id} />
-      {news && (
-        <p>
-          <Status tone={news.tone}>{news.words}</Status>
-        </p>
-      )}
-      <RowList rows={facts(concert)} />
-      <h2>Tickets</h2>
-      <HoldForm
-        concertId={concert.id}
-        ticketTypes={concert.offers.map((offer) => {
-          const label = offerLabel(offer, location.timeZone);
-          return {
-            id: offer.id,
-            name: offer.name,
-            priceInCents: offer.priceInCents,
-            priceCurrency: offer.priceCurrency,
-            isForSale: isForSale(offer),
-            label: label && <Status tone={label.tone}>{label.words}</Status>,
-          };
-        })}
-      />
-      <TextLink href="/">All concerts</TextLink>
+    <PageFrame
+      width="wide"
+      title={concert.name}
+      banner={<ConcertDrawing seed={concert.id} size="banner" />}
+    >
+      <Columns>
+        <Column>
+          {news && (
+            <p>
+              <Status tone={news.tone}>{news.words}</Status>
+            </p>
+          )}
+          <RowList rows={facts(t, concert)} />
+        </Column>
+        <Column>
+          <h2>{t.choose.title}</h2>
+          <HoldForm
+            concertId={concert.id}
+            ticketTypes={ticketTypesOf(t, concert)}
+          />
+        </Column>
+      </Columns>
+      <TextLink href="/">{t.nav.allConcerts}</TextLink>
     </PageFrame>
   );
 }
 
-function facts(concert: Concert) {
+function facts(t: Words, concert: Concert) {
   const { location, doorTime, startDate, endDate } = concert;
   const { timeZone } = location;
   const time = (moment: string) => (
     <span>
-      {formatTime(moment, timeZone)} <ZoneNote timeZone={timeZone} />
+      {t.time(moment, timeZone)} <ZoneNote timeZone={timeZone} />
     </span>
   );
   // The old date of a postponed concert is no longer its date.
@@ -85,29 +84,34 @@ function facts(concert: Concert) {
       ? []
       : [
           {
-            label: "Date",
-            value: <span>{formatDay(startDate, timeZone)}</span>,
+            label: t.concert.date,
+            value: <span>{t.day(startDate, timeZone)}</span>,
           },
-          ...(doorTime ? [{ label: "Doors open", value: time(doorTime) }] : []),
-          { label: "Starts", value: time(startDate) },
-          ...(endDate ? [{ label: "Ends", value: time(endDate) }] : []),
+          ...(doorTime
+            ? [{ label: t.concert.doors, value: time(doorTime) }]
+            : []),
+          { label: t.concert.starts, value: time(startDate) },
+          ...(endDate ? [{ label: t.concert.ends, value: time(endDate) }] : []),
         ];
   return [
     ...when,
     {
-      label: "Who plays",
+      label: t.concert.whoPlays,
       value: <span>{concert.performer.map((one) => one.name).join(", ")}</span>,
     },
-    { label: "Venue", value: <span>{location.name}</span> },
+    { label: t.concert.venue, value: <span>{location.name}</span> },
     {
-      label: "Address",
+      label: t.concert.address,
       value: (
         <span>
           {location.streetAddress}, {location.addressLocality}
         </span>
       ),
     },
-    { label: "Organiser", value: <span>{concert.organizer.name}</span> },
+    {
+      label: t.concert.organizer,
+      value: <span>{concert.organizer.name}</span>,
+    },
   ];
 }
 

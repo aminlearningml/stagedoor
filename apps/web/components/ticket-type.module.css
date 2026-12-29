@@ -1,0 +1,37 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  padding: var(--space-16) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.name,
+.label,
+.seats {
+  display: block;
+}
+
+.name {
+  font-weight: var(--weight-title);
+}
+
+.detail,
+.seats,
+.price s {
+  color: var(--text-quiet);
+  font-size: var(--size-14);
+}

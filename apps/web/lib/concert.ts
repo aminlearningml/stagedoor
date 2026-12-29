@@ -31,8 +31,20 @@ const query = graphql(`
         name
         priceInCents
         priceCurrency
+        feeInCents
         validFrom
         availability
+        seatMapArea {
+          id
+          kind
+        }
+      }
+      lastChange {
+        kind
+        previousStartDate
+        previousLocation {
+          name
+        }
       }
     }
   }

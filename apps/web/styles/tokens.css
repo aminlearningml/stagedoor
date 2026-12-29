@@ -16,6 +16,14 @@
   --warning: light-dark(#7d4b00, #f2c66d);
   --bad: light-dark(#b0201a, #ffa198);
 
+  /* The same in light and in dark: the dark block at the top, and the drawings. */
+  --stage: #0f1c26;
+  --on-stage: #ffffff;
+  --light: #c4ebf3;
+  --drawing-petrol: #0b6075;
+  --drawing-sky: #7cd0e3;
+  --drawing-night: #14212b;
+
   --size-14: 0.875rem;
   --size-16: 1rem;
   --size-18: 1.125rem;
@@ -23,6 +31,7 @@
   --size-28: 1.75rem;
   --size-34: 2.125rem;
   --size-52: 3.25rem;
+  --size-hero: clamp(2.125rem, 6vi, 3.25rem);
   --weight-text: 400;
   --weight-title: 650;
   --weight-strong: 700;
@@ -40,8 +49,28 @@
   --corner: 0.5rem;
   --focus-ring: 3px;
   --press-size: 2.75rem;
-  --drawing-height: 8rem;
+  --drawing-height: 9.5rem;
+  --banner-height: 11rem;
   --email-height: 30rem;
   --column-width: 14rem;
-  --page-width: 40rem;
+  --plan-height: 70svh;
+  --card-width: 15rem;
+  --reading-width: 40rem;
+  --text-width: 30rem;
+  --half-width: 20rem;
+  --page-width: 75rem;
+
+  /* The value of "display" for what only fits on one kind of screen. */
+  --on-wide: none;
+  --on-narrow: flex;
+}
+
+/* The one place that knows when a screen is wide. */
+@media (min-width: 48rem) {
+  :root,
+  [data-theme] {
+    --banner-height: 18rem;
+    --on-wide: flex;
+    --on-narrow: none;
+  }
 }
