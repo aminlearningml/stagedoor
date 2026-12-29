@@ -28,7 +28,7 @@ The tables and fields below are examples. Which ones exist is decided in the ADR
 - **A status leaves out the prefix that schema.org uses.** `orderStatus: "cancelled"` is easier to read than `orderStatus: "OrderCancelled"`. Where schema.org has the status, we use its word. A public page for search engines adds the prefix again.
 - **Spelling follows schema.org:** `Organization` with a z, and `cancelled` with two l's.
 - **"Event" alone is unclear,** because it can be a concert or something that happened. So a concert is always `MusicEvent` in a name. `eventStatus` is an exception, because it is a schema.org name.
-- **No abbreviations,** except `id`, `url` and other ones that everybody knows.
+- **No abbreviations,** except `id`, `url` and other ones that everybody knows. The prefix of an ID is short on purpose (see [Values](#3-values)).
 
 **The cost of one spelling:** some databases, such as PostgreSQL, turn a name into lower case unless it has quotes. So SQL that we write by hand needs them: `select "startDate" from "MusicEvent"`. `Order` and `User` need quotes in any case, because those words mean something in SQL.
 
@@ -75,7 +75,8 @@ In schema.org a name with "date" can include a time, and ours always does. A dat
 | :--- | :--- | :--- |
 | **Money** | Stored once, as a whole number of cents, so nothing is lost by rounding. The API gives both `priceInCents` and schema.org's `price`, which the backend calculates. A request sends only the cents | `"priceInCents": 5000, "price": "50.00"` |
 | **Currency** | ISO 4217, always next to an amount | `EUR` |
-| **ID** | A UUID. Outside the database it is text that nobody takes apart. We use version 7, which sorts by time, so new rows stay together in an index | `0198c2f0-…` |
+| **ID in the database** | A UUID. We use version 7, which sorts by time, so new rows stay together in an index | `0198c2f0-7b3e-…` |
+| **ID outside the database,** such as in the API, an address or a log | A prefix of three letters, an underscore, and the UUID without hyphens. The prefix comes from the everyday word and isn't the table's name. The list is in `apps/backend/src/ids.ts`. An ID with another prefix, or none, is not found | `con_0198c2f07b3e…` |
 | **Secret code,** such as in a ticket or a link | Fully random, never an ID, because version 7 shows when it was made | `ticketToken` |
 | **Country and language** | ISO 3166-1 and BCP 47 | `NL`, `nl-NL` |
 | **Unknown or not there** | `null`, never an empty text or 0 | `"dateSent": null` |
@@ -88,7 +89,7 @@ Our API uses GraphQL, as [ADR-006](adr/006-tech-stack.md) decides. The file `sch
 | What | Rule | Example |
 | :--- | :--- | :--- |
 | **Type** | The name of the table | `MusicEvent` |
-| **Query for one thing** | The type in camelCase | `musicEvent(id: "…")` |
+| **Query for one thing** | The type in camelCase | `musicEvent(id: "con_…")` |
 | **Query for a list** | Its plural | `musicEvents(first: 20)` |
 | **Change** (a mutation) | A verb first, then what it changes | `placeOrder`, `cancelMusicEvent` |
 | **Input of a change** | One `input`, with a type that is named after the change | `PlaceOrderInput` |

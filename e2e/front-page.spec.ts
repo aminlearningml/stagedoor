@@ -26,7 +26,7 @@ async function demo(name: string) {
     startDate: Date;
     timeZone: string;
   }>(
-    'select e."id", e."startDate", p."timeZone" from "MusicEvent" e join "Place" p on p."id" = e."placeId" where e."name" = $1 order by e."startDate" limit 1',
+    `select 'con_' || replace(e."id"::text, '-', '') as "id", e."startDate", p."timeZone" from "MusicEvent" e join "Place" p on p."id" = e."placeId" where e."name" = $1 order by e."startDate" limit 1`,
     [name],
   );
   return concert!;
@@ -140,7 +140,7 @@ test("lists every upcoming concert once, soonest first, up to a last page", asyn
   page,
 }) => {
   const expected = await ask<{ id: string }>(
-    'select "id" from "MusicEvent" where "datePublished" <= now() and "startDate" > now() order by "startDate", "id"',
+    `select 'con_' || replace(e."id"::text, '-', '') as "id" from "MusicEvent" e where "datePublished" <= now() and "startDate" > now() order by "startDate", e."id"`,
   );
   const later = page.getByRole("link", { name: "Later concerts" });
   const seen: string[] = [];
