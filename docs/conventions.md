@@ -136,6 +136,16 @@ GraphQL usually answers with HTTP status 200, also when there is an error. So a 
 - **The text below it says why,** when the title isn't enough.
 - **A branch is short, in kebab-case, and starts with a verb:** `add-glossary`. Branches that Claude's tools name themselves, such as `claude/…`, are fine too.
 
-## 7. Who Guards This
+## 7. Text for the Owner
+
+Questions, designs and pull requests follow the ideas of [ASD-STE100](https://www.asd-ste100.org/), a standard for simple technical English. We follow its style, not its dictionary.
+
+- **One idea per sentence.** An instruction has at most 20 words, and another sentence at most 25.
+- **One word has one meaning,** and we use the same word each time. The [glossary](glossary.md) has our words.
+- **Active and present:** "The worker sends the email", not "The email will be sent".
+- **A list or a table** for three or more things.
+- **A drawing** when something has steps, or parts that talk to each other.
+
+## 8. Who Guards This
 
 A script can check most of this page: the titles in Git, file names, names in the database, and times without a zone. We add each check in its own pull request, together with the first file it guards. Until then, Claude follows this page and the Owner sees it in the pull request.

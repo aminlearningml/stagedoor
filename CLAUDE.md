@@ -18,6 +18,7 @@ Read only what your task needs.
 ## Always
 - **Once per clone:** `git config core.hooksPath .githooks`, so a key is stopped before it is pushed.
 - **Before a pull request:** `./check.sh` passes.
+- **A new feature:** use the `design-step` skill first. It says what the Owner decides, and when a design is ready to build.
 - **Building or repairing code:** use the `build-step` skill. It says who does what, and when to ask the Owner.
 - **Generated files** are never edited by hand, and never read without a reason. Change their source and generate them again.
 - **A new module follows the first one** as its example. We write no generator for it until the same code exists three times.
