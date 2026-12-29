@@ -19,4 +19,4 @@ The [Bruno](https://www.usebruno.com/) app sends requests to the backend, withou
 ## Check It
 
 - **Once, after you clone:** `git config core.hooksPath .githooks` scans for passwords and keys before every push.
-- **Any time:** `./check.sh` runs every check. GitHub runs the same file on every pull request.
+- **Any time:** `./check.sh` runs every check. GitHub runs the same file on every pull request. When only `.md` files changed, it runs only the text checks.

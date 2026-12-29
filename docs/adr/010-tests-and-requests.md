@@ -43,7 +43,10 @@ The repo has a collection of requests for each backend feature: the normal flow 
 - A small helper program, the time skipper, changes the times of one order in the database. So Bruno can show an ended hold or a refund without a wait of minutes. It is only in `compose.yaml`, and not in the image.
 - Production doesn't use `compose.yaml`. Its settings never name the second list, open that port or start the time skipper, and a check guards this when those settings arrive in step 2.
 
-### 3. A target for the check
+### 3. Text changes run only the text checks
+When every changed file ends in `.md`, `./check.sh` scans for keys and checks the ADRs and RFCs, and builds nothing. Any other file runs everything. The weak spot: a test that reads an `.md` file would be skipped, so no test may depend on one.
+
+### 4. A target for the check
 `./check.sh` takes at most **2 minutes** on GitHub. This is a target, not a measurement. When it takes longer, we look at the slowest part first.
 
 ## Why These
