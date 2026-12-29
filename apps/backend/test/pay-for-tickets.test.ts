@@ -154,6 +154,81 @@ describe("paying", () => {
     expect(lines).not.toContain("example.com");
     expect(lines).not.toContain(guest);
   });
+
+  it("does nothing without the app key, also with the owner's session", async () => {
+    const { guest, id } = await heldOrder();
+    const response = await fetch(office.api, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${guest}`,
+      },
+      body: JSON.stringify({
+        id: "pay",
+        variables: {
+          input: {
+            orderId: id,
+            outcome: "succeed",
+            email: "guest-7f3a@example.com",
+          },
+        },
+      }),
+    });
+    expect(response.status).toBe(401);
+    expect(await count("Payment", id)).toBe(0);
+  });
+
+  it("can still be let go after a decline", async () => {
+    const { concert, guest, id } = await heldOrder();
+    await office.pay(guest, id, "decline");
+    const { order } = await office.cancel(guest, id);
+    expect(order?.orderStatus).toBe("cancelled");
+    expect((await concert.left()).types).toEqual([5]);
+  });
+
+  it.each(["User", "Message"])(
+    "leaves no email address in the log when saving the %s breaks",
+    async (table) => {
+      const { guest, id } = await heldOrder();
+      await office.sql.query(
+        `alter table "${table}" add constraint broken check (false) not valid`,
+      );
+      try {
+        await office.pay(guest, id);
+      } finally {
+        await office.sql.query(`alter table "${table}" drop constraint broken`);
+      }
+      expect(log).toHaveBeenCalled();
+      expect(JSON.stringify(log.mock.calls)).not.toContain("example.com");
+    },
+  );
+
+  it("gives tickets or the money back when letting go and the job come at the same moment", async () => {
+    const orders = await Promise.all(
+      Array.from({ length: 10 }, () => heldOrder()),
+    );
+    for (const { concert } of orders) await office.timeIsUp(concert);
+    await Promise.all([
+      ...orders.flatMap(({ guest, id }) => [
+        office.pay(guest, id),
+        office.cancel(guest, id),
+      ]),
+      office.runJob(),
+      office.runJob(),
+    ]);
+    // For a refund that still has to be sent.
+    await office.runJob();
+    for (const { concert, id, now } of orders) {
+      const { orderStatus, payment } = await now();
+      const isPaid = orderStatus === "paid";
+      expect(await count("Ticket", id)).toBe(isPaid ? 2 : 0);
+      expect((await concert.left()).types).toEqual([isPaid ? 3 : 5]);
+      if (isPaid) expect(payment?.refund).toBeNull();
+      else if (payment?.paymentStatus === "complete")
+        expect(payment.refund?.refundStatus).toBe("complete");
+      expect(await concert.mismatches()).toEqual([]);
+    }
+  });
 });
 
 describe("a payment without an answer", () => {
@@ -282,6 +357,56 @@ it("tries a failed refund again, with the next number", async () => {
     [`${refund!.id}-1`, "failed"],
     [`${refund!.id}-2`, "complete"],
   ]);
+});
+
+it("sends the money back once when the answer about a refund is lost", async () => {
+  const { concert, guest, id, now } = await heldOrder();
+  office.payments.beforeAnswer = async () => {
+    await office.timeIsUp(concert, 5);
+    await office.runJob();
+  };
+  await office.pay(guest, id);
+  const refund = office.payments.refund.bind(office.payments);
+  const lost = vi
+    .spyOn(office.payments, "refund")
+    .mockImplementationOnce(async (asked) => {
+      await refund(asked);
+      throw new Error("the answer is lost");
+    });
+  await office.runJob();
+  expect((await now()).payment?.refund?.refundStatus).toBe("open");
+  await office.runJob();
+  lost.mockRestore();
+  const found = (await now()).payment!.refund!;
+  expect(found.refundStatus).toBe("complete");
+  const keys = [...office.payments.refunds.keys()].filter((key) =>
+    key.startsWith(found.id),
+  );
+  expect(keys).toEqual([`${found.id}-1`]);
+});
+
+it("asks about every open payment, also when the oldest five get no answer", async () => {
+  const orders = [];
+  for (let made = 0; made < 6; made += 1) {
+    const held = await heldOrder();
+    const { order } = await office.pay(held.guest, held.id, "loseAnswer");
+    orders.push({ ...held, paymentId: order!.payment!.id });
+  }
+  await office.waitAMinute();
+  const oldest = orders.slice(0, 5).map(({ paymentId }) => paymentId);
+  const settle = office.payments.settle.bind(office.payments);
+  const unanswered = vi
+    .spyOn(office.payments, "settle")
+    .mockImplementation(async (id) => {
+      if (oldest.includes(id)) throw new Error("no answer");
+      return settle(id);
+    });
+  try {
+    await office.runJob();
+  } finally {
+    unanswered.mockRestore();
+  }
+  expect((await orders[5]!.now()).orderStatus).toBe("paid");
 });
 
 it("finds other payments when the answer about some is missing", async () => {

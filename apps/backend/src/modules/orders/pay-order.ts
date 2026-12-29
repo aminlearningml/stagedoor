@@ -200,33 +200,28 @@ export async function finishRefunds(
   );
 }
 
-/** Whether the work was done. If not, the next run of the job tries again. */
+/** Never throws. What didn't work now, the next run of the job tries again. */
 async function orLog(
   message: string,
   paymentId: string,
   work: () => Promise<void>,
-): Promise<boolean> {
+): Promise<void> {
   try {
     await work();
-    return true;
   } catch (error) {
     log("error", message, {
       paymentId: writeId("Payment", paymentId),
       error: errorText(error),
     });
-    return false;
   }
 }
 
-/** A few at once. It stops when a whole group gets no answer: then the provider is down. */
+/** A few at once, so that a provider that never answers can't keep the job busy for long. */
 async function inGroups<Row>(
   rows: Row[],
-  work: (row: Row) => Promise<boolean>,
+  work: (row: Row) => Promise<void>,
 ): Promise<void> {
-  const size = 5;
-  for (let start = 0; start < rows.length; start += size) {
-    const group = rows.slice(start, start + size);
-    const done = await Promise.all(group.map(work));
-    if (group.length === size && !done.includes(true)) return;
-  }
+  const size = 20;
+  for (let start = 0; start < rows.length; start += size)
+    await Promise.all(rows.slice(start, start + size).map(work));
 }
