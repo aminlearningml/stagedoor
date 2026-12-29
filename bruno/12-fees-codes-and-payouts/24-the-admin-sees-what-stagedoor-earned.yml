@@ -23,9 +23,9 @@ runtime:
         bru.setVar("token", bru.getVar("admin"));
     - type: tests
       code: |-
-        test("has fees in euros", () => {
-          const euros = res.body.data.platformIncome.find((one) => one.priceCurrency === "EUR");
-          expect(Number(euros.fees)).to.be.at.least(4.86);
+        test("has fees in dollars", () => {
+          const dollars = res.body.data.platformIncome.find((one) => one.priceCurrency === "USD");
+          expect(Number(dollars.fees)).to.be.at.least(4.86);
         });
 
 settings:

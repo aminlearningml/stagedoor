@@ -27,11 +27,11 @@ runtime:
     - type: after-response
       code: |-
         const { places, musicGroups } = res.body.data;
-        bru.setVar("placeId", places.find((one) => one.name === "Paradiso").id);
+        bru.setVar("placeId", places.find((one) => one.name === "Bowery Ballroom").id);
         bru.setVar("actId", musicGroups[0].id);
     - type: tests
       code: |-
-        test("has Paradiso", () => {
+        test("has Bowery Ballroom", () => {
           expect(bru.getVar("placeId")).to.match(/^ven_/);
         });
 

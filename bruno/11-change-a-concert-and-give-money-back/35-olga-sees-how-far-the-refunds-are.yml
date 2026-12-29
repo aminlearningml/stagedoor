@@ -39,7 +39,7 @@ runtime:
       code: |-
         test("gave everything back", () => {
           const { musicEventRefunds, organizerOrders } = res.body.data;
-          expect(musicEventRefunds.refunded).to.equal("100.00");
+          expect(musicEventRefunds.refunded).to.equal("105.97");
           expect(organizerOrders.orders).to.have.length(1);
         });
 

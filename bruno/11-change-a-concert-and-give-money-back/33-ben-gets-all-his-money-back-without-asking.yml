@@ -40,10 +40,10 @@ runtime:
         await waitUntil(req, (data) => data.order.orderStatus === "cancelled" && data.order.payment.refunds.every((one) => one.refundStatus === "complete"));
     - type: tests
       code: |-
-        test("has €100.00 back for 4 tickets", () => {
+        test("has €105.97 back for 4 tickets", () => {
           const { order } = res.body.data;
           expect(order.orderStatus).to.equal("cancelled");
-          expect(order.refunded).to.equal("100.00");
+          expect(order.refunded).to.equal("105.97");
         });
 
 settings:

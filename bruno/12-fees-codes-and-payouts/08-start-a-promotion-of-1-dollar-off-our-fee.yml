@@ -1,5 +1,5 @@
 info:
-  name: Start a promotion of 1 euro off our fee
+  name: Start a promotion of 1 dollar off our fee
   type: graphql
   seq: 8
 
@@ -19,7 +19,7 @@ graphql:
           "name": "Bruno week",
           "kind": "amount",
           "value": 100,
-          "priceCurrency": "EUR",
+          "priceCurrency": "USD",
           "validFrom": "{{from}}",
           "validThrough": "{{through}}"
         }

@@ -28,7 +28,7 @@ runtime:
       code: |-
         test("got \"Cancelled\"", () => {
           const email = res.body.data.messages.find((one) => one.subject.startsWith("Cancelled"));
-          expect(email.text).to.contain("You get €50.00 back");
+          expect(email.text).to.contain("You get €53.98 back");
         });
 
 settings:
