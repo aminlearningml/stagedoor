@@ -5,6 +5,7 @@ import { readId } from "../../ids.ts";
 import { currentDashboardUser, findPermissions } from "../identity/index.ts";
 import { readCursor, writeCursor } from "./cursor.ts";
 import {
+  atOneMoment,
   completeForOrganizer,
   findForOrganizer,
   findOneForOrganizer,
@@ -78,19 +79,26 @@ export function catalogQueries(
       checkFirst(first);
       const position = readAfter(after);
 
-      const now = await databaseNow(db);
-      const rows = await findForOrganizer(db, now, {
-        organizerId,
-        list,
-        after: position,
-        limit: first + 1,
+      return atOneMoment(db, async (transaction) => {
+        const now = await databaseNow(transaction);
+        const rows = await findForOrganizer(transaction, now, {
+          organizerId,
+          list,
+          after: position,
+          limit: first + 1,
+        });
+        const page = rows.slice(0, first);
+        const last = page.at(-1)?.musicEvent;
+        return {
+          musicEvents: await completeForOrganizer(
+            transaction,
+            now,
+            page,
+            permissions,
+          ),
+          nextCursor: rows.length > first && last ? writeCursor(last) : null,
+        };
       });
-      const page = rows.slice(0, first);
-      const last = page.at(-1)?.musicEvent;
-      return {
-        musicEvents: await completeForOrganizer(db, now, page, permissions),
-        nextCursor: rows.length > first && last ? writeCursor(last) : null,
-      };
     },
 
     // Null for a wrong ID, for one that is gone and for another organiser: they look the same.
@@ -98,14 +106,22 @@ export function catalogQueries(
       const userId = await currentDashboardUser(db, caller);
       const uuid = readId("MusicEvent", id);
       if (!uuid) return null;
-      const now = await databaseNow(db);
-      const rows = await findOneForOrganizer(db, now, uuid);
-      const [row] = rows;
-      const permissions =
-        row && (await checkMayView(db, userId, row.musicEvent.organizerId));
-      if (!permissions) return null;
-      const [found] = await completeForOrganizer(db, now, rows, permissions);
-      return found ?? null;
+      return atOneMoment(db, async (transaction) => {
+        const now = await databaseNow(transaction);
+        const rows = await findOneForOrganizer(transaction, now, uuid);
+        const [row] = rows;
+        const permissions =
+          row &&
+          (await checkMayView(transaction, userId, row.musicEvent.organizerId));
+        if (!permissions) return null;
+        const [found] = await completeForOrganizer(
+          transaction,
+          now,
+          rows,
+          permissions,
+        );
+        return found ?? null;
+      });
     },
   };
 }

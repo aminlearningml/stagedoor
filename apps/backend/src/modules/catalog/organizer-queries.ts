@@ -33,6 +33,19 @@ import {
 } from "./queries.ts";
 import { musicEvent, offer, place } from "./tables.ts";
 
+/**
+ * Reads everything at one moment. Otherwise a colleague who saves a draft in between could
+ * leave a ticket type without its counter.
+ */
+export const atOneMoment = <Result>(
+  db: Db,
+  work: (transaction: Db) => Promise<Result>,
+): Promise<Result> =>
+  db.transaction(work, {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+
 /** One of the lists of an organiser. The caller must have checked the permission. */
 export function findForOrganizer(
   db: Db,
@@ -107,19 +120,18 @@ export async function completeForOrganizer(
 ): Promise<OrganizerMusicEvent[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.musicEvent.id);
-  const [performers, offers, organizers, counts] = await Promise.all([
-    findPerformers(db, ids),
-    db
-      .select()
-      .from(offer)
-      .where(inArray(offer.musicEventId, ids))
-      .orderBy(asc(offer.priceInCents), asc(offer.name), asc(offer.id)),
-    organizationNames(
-      db,
-      rows.map((row) => row.musicEvent.organizerId),
-    ),
-    countTickets(db, ids),
-  ]);
+  // One by one, because this runs in a transaction, which has one connection.
+  const performers = await findPerformers(db, ids);
+  const offers = await db
+    .select()
+    .from(offer)
+    .where(inArray(offer.musicEventId, ids))
+    .orderBy(asc(offer.priceInCents), asc(offer.name), asc(offer.id));
+  const organizers = await organizationNames(
+    db,
+    rows.map((row) => row.musicEvent.organizerId),
+  );
+  const counts = await countTickets(db, ids);
   const sales = (count: TicketCount, cents: number): TicketSales => ({
     ...count,
     ...(permissions.has("MusicEvent.viewIncome")
