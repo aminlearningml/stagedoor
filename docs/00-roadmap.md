@@ -48,6 +48,7 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 **An organiser sells**
 - [x] **10. Sign in as an organiser: the backend.** There are demo accounts for an owner and for staff, and each can do and see what their role allows. *Needs 6.*
 - [x] **11. Put a concert on sale: the backend.** An organiser creates a concert, publishes it, and sees how many tickets are sold. The Owner tries it with requests. *Needs 10.*
+
 **The screens for the whole backend** come in four parts, in this order. They take the place of step 13, and also have the screens for steps 14 to 20 of phase 3.
 - [x] **13a. Customers with an account.** Sign in, seats, discount codes, paying and returning tickets, and the shared components for the other parts. *Needs 8, 14, 16 and 17.*
 - [ ] **13b. Organisers sell.** The dashboard, concerts and their tickets, sales, discount codes and refund requests. That updates the screens in [RFC-004](rfcs/004-organiser-dashboard.md). *Needs 13a.*
