@@ -13,6 +13,10 @@ x-database-url: &database-url postgres://postgres@database/postgres
 # reach this backend.
 x-web-app-key: &web-app-key only-for-your-own-computer
 
+# Signs the reports of the email simulator (ADR-006). Also no secret: it says "only for your
+# own computer" in base64, which Standard Webhooks asks for.
+x-email-webhook-secret: &email-webhook-secret whsec_b25seSBmb3IgeW91ciBvd24gY29tcHV0ZXI=
+
 # A certificate for a machine behind its own proxy. Without one, it is the empty file
 # no-extra-ca.crt: Docker asks for permission to read a file outside the repo.
 x-build: &build
@@ -127,6 +131,10 @@ services:
   email-simulator:
     build: { <<: *build, target: email-simulator }
     init: true
+    volumes: [email-data:/data]
+    environment:
+      REPORT_URL: http://backend:4000/webhooks/email
+      EMAIL_WEBHOOK_SECRET: *email-webhook-secret
     healthcheck:
       <<: *health
       test:
@@ -161,6 +169,7 @@ services:
 volumes:
   database-data:
   payment-data:
+  email-data:
 
 secrets:
   ca:
