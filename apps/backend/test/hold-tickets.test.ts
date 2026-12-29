@@ -497,6 +497,11 @@ describe("the job that releases late holds", () => {
     const concert = await office.concert([5]);
     await office.place(await office.guest(), concert, [2]);
     await office.timeIsUp(concert);
+    // A job that the previous version had, and this one doesn't.
+    const old = await startJobs(office.url, {
+      everyMinute: { releaseLateHolds: async () => {} },
+    });
+    await old.stop();
     const jobs = await startJobs(office.url, {
       everyMinute: { finishOrders: office.runJob },
     });
@@ -506,9 +511,9 @@ describe("the job that releases late holds", () => {
         { timeout: 10_000, interval: 200 },
       );
       const { rows } = await office.sql.query(
-        `select cron from pgboss.schedule where name = 'finishOrders'`,
+        `select name, cron from pgboss.schedule`,
       );
-      expect(rows).toEqual([{ cron: "* * * * *" }]);
+      expect(rows).toEqual([{ name: "finishOrders", cron: "* * * * *" }]);
     } finally {
       await jobs.stop();
     }

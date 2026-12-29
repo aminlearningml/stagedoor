@@ -104,8 +104,19 @@ describe("paying", () => {
     const answers = await Promise.all(
       Array.from({ length: 10 }, () => office.pay(guest, id)),
     );
-    for (const { code } of answers)
+    for (const { code, order } of answers) {
       expect([undefined, "orderClosed"]).toContain(code);
+      // Never half of each, such as unpaid with tickets.
+      if (order)
+        expect([
+          ["paymentDue", "open", 0],
+          ["paid", "complete", 2],
+        ]).toContainEqual([
+          order.orderStatus,
+          order.payment?.paymentStatus,
+          order.orderedItem[0]!.tickets.length,
+        ]);
+    }
     expect((await now()).orderStatus).toBe("paid");
     expect(await count("Payment", id)).toBe(1);
     expect(await count("Ticket", id)).toBe(2);

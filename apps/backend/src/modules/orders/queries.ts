@@ -26,29 +26,39 @@ export async function findOrders(
   customerId: string,
   options: { where?: SQL | undefined; limit: number },
 ): Promise<Order[]> {
-  const rows = await db
-    .select()
-    .from(order)
-    .where(and(eq(order.customerId, customerId), options.where))
-    .orderBy(desc(order.id))
-    .limit(options.limit);
+  // All of it at one moment. Otherwise an order that is being paid right now could come back
+  // unpaid, but with its tickets.
+  const { rows, items, holdEnds, tickets, payments } = await db.transaction(
+    async (transaction) => {
+      const found = await transaction
+        .select()
+        .from(order)
+        .where(and(eq(order.customerId, customerId), options.where))
+        .orderBy(desc(order.id))
+        .limit(options.limit);
+      const ids = found.map((row) => row.id);
+      return {
+        rows: found,
+        items: await transaction
+          .select()
+          .from(orderItem)
+          .where(inArray(orderItem.orderId, ids))
+          .orderBy(asc(orderItem.id)),
+        holdEnds: await findHoldEnds(transaction, ids),
+        tickets: await findTickets(transaction, ids),
+        payments: await transaction
+          .select()
+          .from(payment)
+          .leftJoin(refund, eq(refund.paymentId, payment.id))
+          .where(inArray(payment.orderId, ids))
+          .orderBy(desc(payment.id)),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
   if (rows.length === 0) return [];
-  const ids = rows.map((row) => row.id);
-  const [items, holdEnds, musicEvents, tickets, payments] = await Promise.all([
-    db
-      .select()
-      .from(orderItem)
-      .where(inArray(orderItem.orderId, ids))
-      .orderBy(asc(orderItem.id)),
-    findHoldEnds(db, ids),
-    findMusicEvents(db, [...new Set(rows.map((row) => row.musicEventId))]),
-    findTickets(db, ids),
-    db
-      .select()
-      .from(payment)
-      .leftJoin(refund, eq(refund.paymentId, payment.id))
-      .where(inArray(payment.orderId, ids))
-      .orderBy(desc(payment.id)),
+  const musicEvents = await findMusicEvents(db, [
+    ...new Set(rows.map((row) => row.musicEventId)),
   ]);
   return rows.map((row) => {
     const musicEvent = musicEvents.find((one) => one.id === row.musicEventId);
