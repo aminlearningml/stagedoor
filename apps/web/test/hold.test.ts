@@ -66,3 +66,19 @@ it("makes a new key for other tickets or another concert", async () => {
   await holdTickets("d", three, store);
   expect(new Set(keys()).size).toBe(3);
 });
+
+it("starts a new checkout when a retry finds an order that has ended", async () => {
+  const store = tab();
+  answerOrder = () => {
+    throw new Error("connection lost");
+  };
+  await holdTickets("c", two, store);
+  answerOrder = () =>
+    keys().length === 2
+      ? Response.json({ orderId: "old", hasEnded: true })
+      : Response.json({ orderId: "new", hasEnded: false });
+  expect(await holdTickets("c", two, store)).toMatchObject({ orderId: "new" });
+  const [first, retry, next] = keys();
+  expect(retry).toBe(first);
+  expect(next).not.toBe(first);
+});

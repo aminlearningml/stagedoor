@@ -68,7 +68,7 @@ export function HoldForm({
     }
     setAnswer(next);
     setIsPending(false);
-    // Shows what is left now.
+    // Shows what is left. The web app keeps a concert for 10 seconds, so this can lag a little.
     if (next.code !== "noAnswer") router.refresh();
   }
 

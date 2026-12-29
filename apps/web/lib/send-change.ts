@@ -2,6 +2,7 @@
 export interface ChangeAnswer {
   code?: string;
   orderId?: string | null;
+  hasEnded?: boolean;
 }
 
 /** Sends a change from the browser to our own server. Never throws. */

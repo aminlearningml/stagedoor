@@ -617,3 +617,35 @@ test.describe("without scripts, on the page of a concert", () => {
     await expect(page.getByRole("textbox")).toHaveCount(0);
   });
 });
+
+test.describe("on a German device", () => {
+  test.use({ locale: "de-DE" });
+  test("names the buttons in English, as the rest of the page", async ({
+    page,
+  }) => {
+    await openConcert(page);
+    await expect(add(page, "Balcony seat")).toBeVisible();
+  });
+});
+
+test("a retry after the order was let go holds the tickets again", async ({
+  page,
+}) => {
+  await openConcert(page);
+  await page.route("**/api/orders", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await add(page, "Balcony seat").click();
+  await hold(page).click();
+  await expect(page.getByText(/We didn't get an answer/)).toBeVisible();
+  await page.unroute("**/api/orders");
+  await page.getByRole("link", { name: "My orders" }).click();
+  await page.getByRole("link", { name: concertName }).click();
+  await page.getByRole("button", { name: "Let these tickets go" }).click();
+  await expect(page.getByText("You let these tickets go.")).toBeVisible();
+  await openConcert(page);
+  await add(page, "Balcony seat").click();
+  await hold(page).click();
+  await expect(page.getByText(/held until/)).toBeVisible();
+});

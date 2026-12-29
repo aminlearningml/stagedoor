@@ -29,6 +29,10 @@ export async function holdTickets(
     orderedItem: choices,
   });
   if (answer.code !== "noAnswer") store.removeItem(place);
+  // The lost answer was about an order that has ended since. So this is a new checkout, and
+  // its key is new, because we just forgot the old one (ADR-004).
+  if (answer.hasEnded && key === known)
+    return holdTickets(musicEventId, choices, store);
   return answer;
 }
 

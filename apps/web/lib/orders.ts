@@ -67,6 +67,7 @@ const place = graphql(`
   mutation PlaceOrder($input: PlaceOrderInput!) {
     placeOrder(input: $input) {
       id
+      orderStatus
     }
   }
 `);
@@ -123,8 +124,8 @@ const asChange = async () => {
   return { isChange: true, ...(token && { token }) };
 };
 
-export const placeOrder = async (input: PlaceOrderInput): Promise<string> =>
-  (await askBackend(place, { input }, await asChange())).placeOrder.id;
+export const placeOrder = async (input: PlaceOrderInput) =>
+  (await askBackend(place, { input }, await asChange())).placeOrder;
 
 export const cancelOrder = async (orderId: string): Promise<void> => {
   await askBackend(cancel, { input: { orderId } }, await asChange());

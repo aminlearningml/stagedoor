@@ -24,6 +24,7 @@ export default async function OrderPage({ params }: Props) {
   if (order === "unavailable") {
     return (
       <PageFrame title="Your order">
+        <KeepFresh />
         <Message>
           <p>We can&apos;t show your order right now. Try again in a minute.</p>
         </Message>
