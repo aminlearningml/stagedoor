@@ -1,8 +1,18 @@
 import type { Db } from "../../database.ts";
 import { refusal } from "../../errors.ts";
-import type { QueryResolvers } from "../../generated/graphql.ts";
-import { readId } from "../../ids.ts";
+import type {
+  MutationResolvers,
+  QueryResolvers,
+} from "../../generated/graphql.ts";
+import { readId, writeId } from "../../ids.ts";
 import { currentDashboardUser, findPermissions } from "../identity/index.ts";
+import {
+  createDraft,
+  deleteDraft,
+  publish,
+  setPaused,
+  updateDraft,
+} from "./changes.ts";
 import { readCursor, writeCursor } from "./cursor.ts";
 import {
   atOneMoment,
@@ -10,9 +20,12 @@ import {
   findForOrganizer,
   findOneForOrganizer,
 } from "./organizer-queries.ts";
+import { offerNames } from "./music-event-rules.ts";
 import {
   complete,
   databaseNow,
+  findMusicGroups,
+  findPlaces,
   findPublished,
   findUpcoming,
 } from "./queries.ts";
@@ -24,9 +37,19 @@ export function catalogQueries(
   db: Db,
 ): Pick<
   QueryResolvers,
-  "musicEvent" | "musicEvents" | "organizerMusicEvent" | "organizerMusicEvents"
+  | "musicEvent"
+  | "musicEvents"
+  | "musicGroups"
+  | "offerNames"
+  | "organizerMusicEvent"
+  | "organizerMusicEvents"
+  | "places"
 > {
   return {
+    places: () => findPlaces(db),
+    musicGroups: () => findMusicGroups(db),
+    offerNames: () => [...offerNames],
+
     async musicEvents(_parent, { search, first, after }) {
       checkFirst(first);
       const text = search ?? "";
@@ -123,6 +146,36 @@ export function catalogQueries(
         return found ?? null;
       });
     },
+  };
+}
+
+export function catalogChanges(
+  db: Db,
+): Pick<
+  MutationResolvers,
+  | "createMusicEvent"
+  | "deleteMusicEvent"
+  | "pauseOffer"
+  | "publishMusicEvent"
+  | "resumeOffer"
+  | "updateMusicEvent"
+> {
+  return {
+    createMusicEvent: async (_parent, { input }, caller) =>
+      createDraft(db, await currentDashboardUser(db, caller), input),
+    updateMusicEvent: async (_parent, { input }, caller) =>
+      updateDraft(db, await currentDashboardUser(db, caller), input),
+    deleteMusicEvent: async (_parent, { input }, caller) =>
+      writeId(
+        "MusicEvent",
+        await deleteDraft(db, await currentDashboardUser(db, caller), input),
+      ),
+    publishMusicEvent: async (_parent, { input }, caller) =>
+      publish(db, await currentDashboardUser(db, caller), input),
+    pauseOffer: async (_parent, { input }, caller) =>
+      setPaused(db, await currentDashboardUser(db, caller), input, true),
+    resumeOffer: async (_parent, { input }, caller) =>
+      setPaused(db, await currentDashboardUser(db, caller), input, false),
   };
 }
 

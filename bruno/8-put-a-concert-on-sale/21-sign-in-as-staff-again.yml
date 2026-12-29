@@ -1,0 +1,41 @@
+info:
+  name: Sign in as staff again
+  type: graphql
+  seq: 21
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SignIn($input: SignInInput!) {
+        signIn(input: $input) {
+          token
+          expires
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "email": "{{staffEmail}}",
+          "passphrase": "{{staffPassphrase}}"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("token", res.body.data.signIn.token);
+    - type: tests
+      code: |-
+        test("gives a session", () => {
+          expect(res.body.data.signIn.token).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

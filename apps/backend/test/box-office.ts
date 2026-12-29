@@ -45,8 +45,19 @@ const knownQueries = {
     "{ demoAccounts { email passphrase name roleName organizer { id name } } }",
   organizerList: `query($organizerId: ID!, $list: OrganizerMusicEventList!, $first: Int, $after: String) { organizerMusicEvents(organizerId: $organizerId, list: $list, first: $first, after: $after) { musicEvents { ${organizerFields} } nextCursor } }`,
   organizerOne: `query($id: ID!) { organizerMusicEvent(id: $id) { ${organizerFields} } }`,
+  create: `mutation($input: CreateMusicEventInput!) { createMusicEvent(input: $input) { ${organizerFields} } }`,
+  update: `mutation($input: UpdateMusicEventInput!) { updateMusicEvent(input: $input) { ${organizerFields} } }`,
+  delete:
+    "mutation($input: DeleteMusicEventInput!) { deleteMusicEvent(input: $input) }",
+  publish: `mutation($input: PublishMusicEventInput!) { publishMusicEvent(input: $input) { ${organizerFields} } }`,
+  pause: `mutation($input: PauseOfferInput!) { pauseOffer(input: $input) { ${organizerFields} } }`,
+  resume: `mutation($input: ResumeOfferInput!) { resumeOffer(input: $input) { ${organizerFields} } }`,
+  choices:
+    "{ places { id name priceCurrency timeZone maximumAttendeeCapacity } musicGroups { id name } offerNames }",
   publicOne:
     "query($id: ID!) { musicEvent(id: $id) { id offers { id availability } } }",
+  publicSearch:
+    "query($search: String) { musicEvents(first: 50, search: $search) { musicEvents { id } } }",
   publicList: "{ musicEvents(first: 50) { musicEvents { id } } }",
   start: "mutation { startGuestSession { token } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,
@@ -131,6 +142,8 @@ interface Answer {
   order: OrderAnswer | null;
   orders: { orders: OrderAnswer[]; nextCursor: string | null } | undefined;
   code: string | undefined;
+  /** The field that is wrong, with the code invalidInput. */
+  field: string | undefined;
 }
 
 type OfferRow = Parameters<typeof addOffers>[1][number];
@@ -210,7 +223,7 @@ export async function openBoxOffice() {
     });
     const { data, errors } = (await response.json()) as {
       data?: Record<string, unknown> | null;
-      errors?: { extensions: { code: string } }[];
+      errors?: { extensions: { code: string; field?: string } }[];
     };
     return {
       data,
@@ -223,6 +236,7 @@ export async function openBoxOffice() {
         null) as OrderAnswer | null,
       orders: data?.["orders"] as Answer["orders"],
       code: errors?.[0]?.extensions.code,
+      field: errors?.[0]?.extensions.field,
     };
   }
 
@@ -230,6 +244,7 @@ export async function openBoxOffice() {
 
   return {
     organizerId: organizerId!,
+    placeId: placeId!,
 
     addOrganizer: async (name: string) =>
       (await addOrganizations(db, [{ name }]))[0]!,

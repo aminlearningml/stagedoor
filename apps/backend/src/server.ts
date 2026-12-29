@@ -15,7 +15,7 @@ import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
-import { catalogQueries } from "./modules/catalog/index.ts";
+import { catalogChanges, catalogQueries } from "./modules/catalog/index.ts";
 import { identityChanges, identityQueries } from "./modules/identity/index.ts";
 import { inboxQueries, type SendSoon } from "./modules/notifications/index.ts";
 import { orderChanges, orderQueries } from "./modules/orders/index.ts";
@@ -42,6 +42,7 @@ export async function createServer(options: {
     DateTime: dateTime,
     Mutation: {
       ...identityChanges(options.db),
+      ...catalogChanges(options.db),
       ...orderChanges(options.db, options.payments, options.sendSoon),
     },
     Query: {

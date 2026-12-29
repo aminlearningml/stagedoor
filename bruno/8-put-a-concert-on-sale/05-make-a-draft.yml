@@ -1,0 +1,91 @@
+info:
+  name: Make a draft
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation CreateMusicEvent($input: CreateMusicEventInput!) {
+        createMusicEvent(input: $input) {
+          id
+          name
+          version
+          datePublished
+          isExample
+          expires
+          startDate
+          location {
+            name
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "organizerId": "{{organizerId}}",
+          "musicEvent": {
+            "performerIds": ["{{performerId}}"],
+            "placeId": "{{placeId}}",
+            "startDate": "{{startDate}}",
+            "capacity": 200,
+            "offers": [
+              {
+                "name": "Standing",
+                "priceInCents": 2500,
+                "capacity": 100,
+                "validFrom": "{{validFrom}}"
+              }
+            ]
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("concertId", res.body.data.createMusicEvent.id);
+    - type: tests
+      code: |-
+        test("is saved, and not published yet", () => {
+          const draft = res.body.data.createMusicEvent;
+          expect(draft.version).to.equal(1);
+          expect(draft.datePublished).to.equal(null);
+          expect(draft.sales.left).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,86 @@
+info:
+  name: Refuse to change a published concert
+  type: graphql
+  seq: 15
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation UpdateMusicEvent($input: UpdateMusicEventInput!) {
+        updateMusicEvent(input: $input) {
+          id
+          name
+          version
+          datePublished
+          isExample
+          expires
+          startDate
+          location {
+            name
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "musicEventId": "{{concertId}}",
+          "version": 2,
+          "musicEvent": {
+            "performerIds": ["{{performerId}}"],
+            "placeId": "{{placeId}}",
+            "startDate": "{{startDate}}",
+            "capacity": 120,
+            "offers": [
+              {
+                "name": "Standing",
+                "priceInCents": 2000,
+                "capacity": 100,
+                "validFrom": "{{validFrom}}"
+              }
+            ]
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("is already published", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("alreadyPublished");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

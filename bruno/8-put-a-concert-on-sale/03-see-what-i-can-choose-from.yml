@@ -1,0 +1,52 @@
+info:
+  name: See what I can choose from
+  type: graphql
+  seq: 3
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query OrganizerChoices {
+        places {
+          id
+          name
+          addressLocality
+          timeZone
+          priceCurrency
+          maximumAttendeeCapacity
+        }
+        musicGroups {
+          id
+          name
+        }
+        offerNames
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("placeId", res.body.data.places[0].id);
+        bru.setVar("performerId", res.body.data.musicGroups[0].id);
+        // Late enough to come after our own examples in every list.
+        const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString();
+        bru.setVar("startDate", inDays(500));
+        bru.setVar("validFrom", inDays(-1));
+    - type: tests
+      code: |-
+        test("has venues, artists and names for ticket types", () => {
+          const { places, musicGroups, offerNames } = res.body.data;
+          expect(places).to.not.be.empty;
+          expect(musicGroups).to.not.be.empty;
+          expect(offerNames).to.include("Standing");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

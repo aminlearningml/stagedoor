@@ -1,0 +1,67 @@
+info:
+  name: Refuse to pause a draft
+  type: graphql
+  seq: 13
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PauseOffer($input: PauseOfferInput!) {
+        pauseOffer(input: $input) {
+          id
+          name
+          version
+          datePublished
+          isExample
+          expires
+          startDate
+          location {
+            name
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: |-
+      { "input": { "offerId": "{{offerId}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("is not published yet", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("notPublished");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

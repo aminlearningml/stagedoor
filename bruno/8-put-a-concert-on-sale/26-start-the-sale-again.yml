@@ -1,0 +1,67 @@
+info:
+  name: Start the sale again
+  type: graphql
+  seq: 26
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation ResumeOffer($input: ResumeOfferInput!) {
+        resumeOffer(input: $input) {
+          id
+          name
+          version
+          datePublished
+          isExample
+          expires
+          startDate
+          location {
+            name
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: |-
+      { "input": { "offerId": "{{offerId}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the tickets are for sale again", () => {
+          expect(res.body.data.resumeOffer.offers[0].availability).to.equal("inStock");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

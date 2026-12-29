@@ -8,4 +8,4 @@ generates:
       contextType: ../caller.ts#Caller
       enumsAsTypes: true
       scalars:
-        DateTime: { input: string, output: Date }
+        DateTime: { input: Date, output: Date }

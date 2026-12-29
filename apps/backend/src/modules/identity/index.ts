@@ -4,6 +4,7 @@ import { refusal } from "../../errors.ts";
 import { organization, user } from "./tables.ts";
 
 export { findLinkUser, makeLinkCode, revokeLinks } from "./order-links.ts";
+export { saveAuditEntry } from "./audit.ts";
 export { addRegisteredUser, findOrganizer } from "./add-user.ts";
 export { identityChanges, identityQueries } from "./resolvers.ts";
 export { findPermissions, isRegistered, type Permission } from "./roles.ts";

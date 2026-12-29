@@ -73,3 +73,38 @@ export async function addStock(
 ): Promise<void> {
   await db.insert(stock).values(rows);
 }
+
+/**
+ * Gives a draft its places, which all its ticket types share, and removes the ones it had. Only
+ * for a draft: nobody can hold tickets of one, so no reservation refers to its counters.
+ */
+export async function replacePlaces(
+  db: Db,
+  musicEventId: string,
+  capacity: number,
+  offers: { offerId: string; capacity: number }[],
+): Promise<void> {
+  await removePlaces(db, musicEventId);
+  const [stockPoolId] = await addStockPools(db, [
+    { musicEventId, name: "Places", capacity, available: capacity },
+  ]);
+  if (offers.length === 0) return;
+  await addStock(
+    db,
+    offers.map((offer) => ({
+      ...offer,
+      musicEventId,
+      stockPoolId: stockPoolId!,
+      available: offer.capacity,
+    })),
+  );
+}
+
+/** Only for a draft, like replacePlaces. */
+export async function removePlaces(
+  db: Db,
+  musicEventId: string,
+): Promise<void> {
+  await db.delete(stock).where(eq(stock.musicEventId, musicEventId));
+  await db.delete(stockPool).where(eq(stockPool.musicEventId, musicEventId));
+}

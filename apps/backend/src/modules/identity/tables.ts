@@ -186,3 +186,33 @@ export const guestAccessToken = pgTable(
   },
   (table) => [index("GuestAccessToken_orderId").on(table.orderId)],
 );
+
+/** Who changed what at an organiser (ADR-003). It never holds a password, a token or an address. */
+export const auditEntry = pgTable(
+  "AuditEntry",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    actorKind: text("actorKind", { enum: ["user"] }).notNull(),
+    actorUserId: uuid("actorUserId")
+      .notNull()
+      .references(() => user.id),
+    organizationId: uuid("organizationId")
+      .notNull()
+      .references(() => organization.id),
+    /** The table, a dot, and what happened, such as MusicEvent.published. */
+    action: text("action").notNull(),
+    subjectKind: text("subjectKind", {
+      enum: ["MusicEvent", "Offer"],
+    }).notNull(),
+    /** No foreign key: the entry stays when its subject is deleted. */
+    subjectId: uuid("subjectId").notNull(),
+  },
+  (table) => [
+    check("AuditEntry_actorKind", sql`${table.actorKind} in ('user')`),
+    check(
+      "AuditEntry_subjectKind",
+      sql`${table.subjectKind} in ('MusicEvent', 'Offer')`,
+    ),
+  ],
+);
