@@ -1,5 +1,5 @@
 info:
-  name: Sign in as staff again
+  name: Sign in as the event manager again
   type: graphql
   seq: 21
 
@@ -17,8 +17,8 @@ graphql:
     variables: |-
       {
         "input": {
-          "email": "{{staffEmail}}",
-          "passphrase": "{{staffPassphrase}}"
+          "email": "{{eventManagerEmail}}",
+          "passphrase": "{{eventManagerPassphrase}}"
         }
       }
   auth: inherit
