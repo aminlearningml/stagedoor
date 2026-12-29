@@ -20,6 +20,13 @@ async function sql<Row extends pg.QueryResultRow>(
   return rows;
 }
 
+// checks/apps.sh runs everything twice: first with every part working, and then without the
+// payment simulator. Then nobody can pay, and payment-simulator-stopped.spec.ts takes over.
+test.skip(
+  Boolean(process.env["STOPPED_PART"]),
+  "these need the payment simulator, and ran when it worked",
+);
+
 const concertName = "Juniper & the Tides";
 
 /** Holds seats as a visitor would, and stays on the page of the order. */
