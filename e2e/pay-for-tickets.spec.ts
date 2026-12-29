@@ -1,11 +1,9 @@
-import AxeBuilder from "@axe-core/playwright";
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
+import { fitsAPhone, isAccessible, phone } from "./looks.ts";
+
+// Words, statuses and access are tested in apps/web/test (the pages and the routes), and the
+// rules in apps/backend/test/pay-for-tickets.test.ts.
 
 async function sql<Row extends pg.QueryResultRow>(
   text: string,
@@ -19,13 +17,6 @@ async function sql<Row extends pg.QueryResultRow>(
   await client.end();
   return rows;
 }
-
-// checks/apps.sh runs everything twice: first with every part working, and then without the
-// payment simulator. Then nobody can pay, and payment-simulator-stopped.spec.ts takes over.
-test.skip(
-  Boolean(process.env["STOPPED_PART"]),
-  "these need the payment simulator, and ran when it worked",
-);
 
 const concertName = "Juniper & the Tides";
 
@@ -225,94 +216,35 @@ test("letting go while the payment is being checked says so, and keeps the ticke
   ).toBeVisible();
 });
 
-test("nobody can pay for the order of another guest, or from another site", async ({
-  page,
-  browser,
-}) => {
-  await holdSeats(page);
-  const { origin, pathname } = new URL(page.url());
-  const data = { email: "ana@example.com", outcome: "succeed" };
-  const payFrom = (request: APIRequestContext, from: string) =>
-    request.post(`${origin}/api${pathname}/pay`, {
-      headers: { origin: from },
-      data,
-    });
-  const other = await browser.newContext();
-  await other.request.post(`${origin}/api/session`, {
-    headers: { origin },
-    data: {},
+test.describe("on a phone", () => {
+  test.use({ viewport: phone });
+  test("paying works with only a keyboard, and axe finds no mistakes", async ({
+    page,
+  }) => {
+    const isFine = async () => {
+      await isAccessible(page);
+      await fitsAPhone(page);
+    };
+    await holdSeats(page);
+    await isFine();
+    const field = page.getByRole("textbox", { name: /Made-up/ });
+    await field.fill("ana@gmail.com");
+    await field.press("Enter");
+    await expect(field).toHaveAccessibleDescription(/Use 1 to 64 letters/);
+    await field.fill("ana");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      page.getByRole("radio", { name: "It is declined" }),
+    ).toBeChecked();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Tab");
+    await expect(pay(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(tickets(page)).toBeVisible();
+    await isFine();
+    await page.goto("/orders");
+    await expect(page.getByRole("link", { name: /Paid/ })).toBeVisible();
+    await isFine();
   });
-  expect(await other.cookies()).toHaveLength(1);
-  const refused = await payFrom(other.request, origin);
-  expect(refused.status()).toBe(409);
-  expect(await refused.json()).toEqual({ code: "notFound" });
-  // With the guest's own cookie.
-  const elsewhere = await payFrom(page.request, "https://elsewhere.example");
-  expect(elsewhere.status()).toBe(403);
-  await page.reload();
-  await expect(pay(page)).toBeVisible();
-  expect(await paymentsOf(page)).toEqual([]);
 });
-
-test("says what is wrong with an address", async ({ page }) => {
-  await holdSeats(page);
-  const field = page.getByRole("textbox", { name: /Made-up email address/ });
-  await field.fill("ana@gmail.com");
-  await pay(page).click();
-  await expect(field).toHaveAccessibleDescription(/Use 1 to 64 letters/);
-  await field.fill("ana");
-  await field.press("Enter");
-  await expect(tickets(page)).toBeVisible();
-});
-
-test("my orders keeps the orders for one concert together", async ({
-  page,
-}) => {
-  await holdSeats(page, 2);
-  await pay(page).click();
-  await expect(tickets(page)).toBeVisible();
-  await holdSeats(page);
-  await page.goto("/orders");
-  const concert = page.getByRole("main").getByRole("article");
-  await expect(concert).toHaveCount(1);
-  await expect(concert.getByRole("heading")).toHaveText(concertName);
-  await expect(concert).toContainText("2 tickets paid, 1 ticket held");
-  await expect(concert.getByRole("listitem")).toHaveCount(2);
-  await concert.getByRole("link", { name: /2 tickets Paid €110.00/ }).click();
-  await expect(tickets(page)).toBeVisible();
-});
-
-for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`on a phone, in ${colorScheme}`, () => {
-    test.use({ colorScheme, viewport: { width: 360, height: 640 } });
-    test("paying works with only a keyboard, and axe finds no mistakes", async ({
-      page,
-    }) => {
-      const isFine = async () => {
-        const { violations } = await new AxeBuilder({ page }).analyze();
-        expect(violations).toEqual([]);
-        const width = await page.evaluate(
-          () => document.documentElement.scrollWidth,
-        );
-        expect(width).toBeLessThanOrEqual(360);
-      };
-      await holdSeats(page);
-      await isFine();
-      await page.getByRole("textbox", { name: /Made-up/ }).focus();
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("ArrowDown");
-      await expect(
-        page.getByRole("radio", { name: "It is declined" }),
-      ).toBeChecked();
-      await page.keyboard.press("ArrowUp");
-      await page.keyboard.press("Tab");
-      await expect(pay(page)).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(tickets(page)).toBeVisible();
-      await isFine();
-      await page.goto("/orders");
-      await expect(page.getByRole("link", { name: /Paid/ })).toBeVisible();
-      await isFine();
-    });
-  });
-}

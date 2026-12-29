@@ -14,4 +14,7 @@ compose up --detach --wait --wait-timeout 90
 compose run --rm e2e
 # The page must also say when something is wrong.
 compose stop payment-simulator
-compose run --rm --no-deps --env STOPPED_PART="Payment simulator" e2e
+# Only the tests about that: the others showed in the first run whether they pass (ADR-010).
+compose run --rm --no-deps --env STOPPED_PART="Payment simulator" e2e \
+  npx playwright test --config e2e/playwright.config.ts --trace off \
+  payment-simulator-stopped status-page

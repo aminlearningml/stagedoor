@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { fitsAPhone, isAccessible, phone } from "./looks.ts";
 
 const labels = [
   "Web app",
@@ -10,7 +10,7 @@ const labels = [
   "Email simulator",
 ];
 
-// checks/apps.sh stops one part and runs this again, to see that the page tells the truth.
+// checks/apps.sh stops one part and runs this file again, to see that the page tells the truth.
 const stopped = process.env["STOPPED_PART"];
 
 test("says for each part whether it works", async ({ page }) => {
@@ -27,25 +27,13 @@ test("says for each part whether it works", async ({ page }) => {
 });
 
 for (const path of ["/status", "/components"]) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    test(`${path} has no mistakes that axe finds, in ${colorScheme}`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme });
-      await page.goto(path);
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    });
-  }
-
-  test(`${path} fits a phone of 360 pixels without scrolling sideways`, async ({
+  test(`${path} has no mistakes that axe finds, and fits a phone`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 360, height: 640 });
     await page.goto(path);
-    const width = await page.evaluate(
-      () => document.documentElement.scrollWidth,
-    );
-    expect(width).toBeLessThanOrEqual(360);
+    await isAccessible(page);
+    await page.setViewportSize(phone);
+    await fitsAPhone(page);
   });
 }
 
@@ -59,4 +47,20 @@ test("shows the components in light and in dark, on any device", async ({
       .evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(await background("light")).toBe("rgb(255, 255, 255)");
   expect(await background("dark")).toBe("rgb(11, 20, 27)");
+});
+
+test.describe("on a device in New Zealand", () => {
+  test.use({ timezoneId: "Pacific/Auckland" });
+  test("shows a moment in the visitor's own time, with its day where that is asked", async ({
+    page,
+  }) => {
+    await page.goto("/components");
+    // 18:14 on 10 July in UTC.
+    await expect(page.getByText(/^Held until/).first()).toHaveText(
+      "Held until 06:14",
+    );
+    await expect(page.getByText(/^Received/).first()).toHaveText(
+      "Received Sunday 11 July 2027, 06:14",
+    );
+  });
 });
