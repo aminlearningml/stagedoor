@@ -1,0 +1,39 @@
+info:
+  name: Ben reads that it is cancelled
+  type: graphql
+  seq: 34
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Inbox {
+        messages {
+          subject
+          text
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+
+        const waitUntil = require("./scripts/wait-until.js");
+        await waitUntil(req, (data) => data.messages.some((one) => one.subject.startsWith("Cancelled")));
+    - type: tests
+      code: |-
+        test("got \"Cancelled\"", () => {
+          const email = res.body.data.messages.find((one) => one.subject.startsWith("Cancelled"));
+          expect(email.text).to.contain("You get €50.00 back");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

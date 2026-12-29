@@ -1,0 +1,38 @@
+info:
+  name: Olga says yes to Cleo
+  type: graphql
+  seq: 28
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Accept($input: AcceptRefundRequestInput!) {
+        acceptRefundRequest(input: $input) {
+          request {
+            requestStatus
+          }
+        }
+      }
+    variables: |-
+      { "input": { "refundRequestId": "{{requestId}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("waits for Stagedoor too", () => {
+          expect(res.body.data.acceptRefundRequest.request.requestStatus).to.equal("inReview");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

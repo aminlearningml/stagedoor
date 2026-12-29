@@ -1,0 +1,46 @@
+info:
+  name: Ben asks for his money back for one ticket
+  type: graphql
+  seq: 13
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation RequestRefund($input: RequestRefundInput!) {
+        requestRefund(input: $input) {
+          orderStatus
+          refundOption
+          refunded
+          refundRequests {
+            id
+            requestStatus
+          }
+        }
+      }
+    variables: |-
+      { "input": { "orderId": "{{benOrderId}}", "ticketIds": ["{{benTicket1}}"], "reason": "ill" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: after-response
+      code: |-
+        bru.setVar("requestId", res.body.data.requestRefund.refundRequests[0].id);
+    - type: tests
+      code: |-
+        test("waits for the organiser", () => {
+          const [request] = res.body.data.requestRefund.refundRequests;
+          expect(request.requestStatus).to.equal("open");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

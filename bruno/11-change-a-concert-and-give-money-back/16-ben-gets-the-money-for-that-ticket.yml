@@ -1,0 +1,54 @@
+info:
+  name: Ben gets the money for that ticket
+  type: graphql
+  seq: 16
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Order($id: ID!) {
+        order(id: $id) {
+          orderStatus
+          refundOption
+          refunded
+          lastChange {
+            kind
+            refundDeadlineDate
+          }
+          payment {
+            refunds {
+              reason
+              amount
+              refundStatus
+            }
+          }
+        }
+      }
+    variables: |-
+      { "id": "{{benOrderId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+
+        const waitUntil = require("./scripts/wait-until.js");
+        await waitUntil(req, (data) => data.order.payment.refunds[0]?.refundStatus === "complete");
+    - type: tests
+      code: |-
+        test("has €25.00 back", () => {
+          const [refund] = res.body.data.order.payment.refunds;
+          expect(refund.amount).to.equal("25.00");
+          expect(refund.refundStatus).to.equal("complete");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

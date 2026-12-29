@@ -1,0 +1,54 @@
+info:
+  name: Ben gets all his money back without asking
+  type: graphql
+  seq: 33
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Order($id: ID!) {
+        order(id: $id) {
+          orderStatus
+          refundOption
+          refunded
+          lastChange {
+            kind
+            refundDeadlineDate
+          }
+          payment {
+            refunds {
+              reason
+              amount
+              refundStatus
+            }
+          }
+        }
+      }
+    variables: |-
+      { "id": "{{benOrderId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+
+        const waitUntil = require("./scripts/wait-until.js");
+        await waitUntil(req, (data) => data.order.orderStatus === "cancelled" && data.order.payment.refunds.every((one) => one.refundStatus === "complete"));
+    - type: tests
+      code: |-
+        test("has €100.00 back for 4 tickets", () => {
+          const { order } = res.body.data;
+          expect(order.orderStatus).to.equal("cancelled");
+          expect(order.refunded).to.equal("100.00");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

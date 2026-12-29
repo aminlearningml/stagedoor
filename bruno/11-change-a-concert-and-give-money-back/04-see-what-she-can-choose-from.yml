@@ -1,0 +1,43 @@
+info:
+  name: See what she can choose from
+  type: graphql
+  seq: 4
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Choices {
+        places {
+          id
+          name
+        }
+        musicGroups {
+          id
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: after-response
+      code: |-
+        const { places, musicGroups } = res.body.data;
+        bru.setVar("placeId", places.find((one) => one.name === "Paradiso").id);
+        bru.setVar("actId", musicGroups[0].id);
+    - type: tests
+      code: |-
+        test("has Paradiso", () => {
+          expect(bru.getVar("placeId")).to.match(/^ven_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

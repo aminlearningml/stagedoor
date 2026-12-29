@@ -1,0 +1,40 @@
+info:
+  name: Publish the concert that starts in 30 days
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Publish($input: PublishMusicEventInput!) {
+        publishMusicEvent(input: $input) {
+          id
+          isCancellable
+          isMovable
+        }
+      }
+    variables: |-
+      { "input": { "musicEventId": "{{concertId}}", "version": 1 } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("can cancel and move it", () => {
+          const concert = res.body.data.publishMusicEvent;
+          expect(concert.isCancellable).to.equal(true);
+          expect(concert.isMovable).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

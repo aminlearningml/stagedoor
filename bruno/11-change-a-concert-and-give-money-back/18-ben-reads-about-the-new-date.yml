@@ -1,0 +1,39 @@
+info:
+  name: Ben reads about the new date
+  type: graphql
+  seq: 18
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Inbox {
+        messages {
+          subject
+          text
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+
+        const waitUntil = require("./scripts/wait-until.js");
+        await waitUntil(req, (data) => data.messages.some((one) => one.subject.startsWith("New date")));
+    - type: tests
+      code: |-
+        test("got \"New date\"", () => {
+          const email = res.body.data.messages.find((one) => one.subject.startsWith("New date"));
+          expect(email.text).to.contain("Return them before");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

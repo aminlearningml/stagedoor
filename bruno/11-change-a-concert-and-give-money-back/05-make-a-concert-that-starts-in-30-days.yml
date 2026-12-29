@@ -1,0 +1,57 @@
+info:
+  name: Make a concert that starts in 30 days
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Create($input: CreateMusicEventInput!) {
+        createMusicEvent(input: $input) {
+          id
+          version
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "organizerId": "{{organizerId}}",
+          "musicEvent": {
+            "name": "Olga's summer night",
+            "performerIds": ["{{actId}}"],
+            "placeId": "{{placeId}}",
+            "startDate": "{{start}}",
+            "capacity": 100,
+            "offers": [
+              { "name": "Standing", "priceInCents": 2500, "capacity": 100, "validFrom": "{{saleStart}}" }
+            ]
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+        const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString();
+        bru.setVar("start", inDays(30));
+        bru.setVar("saleStart", inDays(-1));
+    - type: after-response
+      code: |-
+        bru.setVar("concertId", res.body.data.createMusicEvent.id);
+    - type: tests
+      code: |-
+        test("saves the draft", () => {
+          expect(res.body.data.createMusicEvent.version).to.equal(1);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
