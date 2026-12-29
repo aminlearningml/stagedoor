@@ -100,7 +100,7 @@ async function concert(
   plan: {
     start?: Date;
     published?: Date | null;
-    status?: "scheduled" | "cancelled";
+    status?: "scheduled" | "cancelled" | "postponed";
     shared?: number;
     tickets?: Ticket[];
     performers?: string[];
@@ -462,5 +462,19 @@ describe("the database", () => {
         },
       ]),
     ).rejects.toThrow();
+  });
+});
+
+describe("a postponed concert", () => {
+  it("stays listed and on sale when its old date has passed", async () => {
+    await concert("Waiting for a date", {
+      start: inDays(-3),
+      status: "postponed",
+    });
+    const [found] = (await list({ search: "waiting for a date" })).musicEvents;
+    expect(found).toMatchObject({
+      eventStatus: "postponed",
+      availability: "inStock",
+    });
   });
 });

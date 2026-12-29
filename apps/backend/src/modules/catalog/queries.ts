@@ -37,7 +37,11 @@ export function findUpcoming(
     .where(
       and(
         isPublished(now),
-        gt(musicEvent.startDate, now),
+        // A postponed concert hasn't started, whatever its old date says.
+        or(
+          gt(musicEvent.startDate, now),
+          eq(musicEvent.eventStatus, "postponed"),
+        ),
         after &&
           or(
             gt(musicEvent.startDate, after.startDate),
@@ -140,10 +144,7 @@ export async function complete(
       startDate: event.startDate,
       endDate: event.endDate,
       location,
-      organizer: {
-        id: event.organizerId,
-        name: organizers.get(event.organizerId) ?? "",
-      },
+      organizer: organizer(event.organizerId, organizers),
       performer: performers.filter((row) => row.musicEventId === event.id),
       offers: shown,
       availability: musicEventAvailability(
@@ -155,6 +156,13 @@ export async function complete(
       priceCurrency: lowest?.priceCurrency ?? null,
     };
   });
+}
+
+// No foreign key crosses a module, so a wrong ID shows here and not as an empty name.
+function organizer(id: string, names: Map<string, string>) {
+  const name = names.get(id);
+  if (name === undefined) throw new Error(`Organization ${id} is missing`);
+  return { id, name };
 }
 
 const price = (cents: number): string => (cents / 100).toFixed(2);

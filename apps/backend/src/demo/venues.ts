@@ -42,7 +42,7 @@ export const venues = {
   wembley: {
     ...london,
     name: "Wembley Stadium",
-    streetAddress: "Wembley",
+    streetAddress: "South Way",
     addressLocality: "London",
     maximumAttendeeCapacity: 90_000,
   },

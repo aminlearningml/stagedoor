@@ -42,4 +42,6 @@ const isOver = (
   musicEvent: { startDate: Date; eventStatus: string },
   now: Date,
 ): boolean =>
-  musicEvent.eventStatus === "cancelled" || musicEvent.startDate <= now;
+  musicEvent.eventStatus === "cancelled" ||
+  // The old date of a postponed concert says nothing about whether it has started.
+  (musicEvent.eventStatus !== "postponed" && musicEvent.startDate <= now);

@@ -19,9 +19,11 @@ interface Page {
 
 let close: () => Promise<void>;
 let url: string;
+let databaseUrl: string;
 
 beforeAll(async () => {
   const fresh = await freshDatabase();
+  databaseUrl = fresh.url;
   const database = connectDatabase(fresh.url);
   await loadDemoData(database.db, await databaseNow(database.db));
   const app = await createServer({
@@ -58,6 +60,12 @@ const list = async (variables = {}) =>
   (await ask<{ musicEvents: Page }>("list", variables)).musicEvents;
 
 describe("the demo concerts", () => {
+  it("are loaded only once", async () => {
+    const again = connectDatabase(databaseUrl);
+    expect(await loadDemoData(again.db, new Date())).toBe(0);
+    await again.close();
+  });
+
   it("lists the published ones soonest first, over several pages", async () => {
     const all = [];
     let after: string | null = null;
