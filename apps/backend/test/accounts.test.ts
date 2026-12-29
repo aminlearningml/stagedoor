@@ -238,9 +238,9 @@ describe("signing up", () => {
     const { guest } = await account();
     await office.ask("start", guest);
     const { rows } = await office.sql.query<{ days: number }>(
-      `select extract(epoch from max(expires) - now()) / 86400 as days from "Session"`,
+      `select (extract(epoch from max(expires) - now()) / 86400)::float8 as days from "Session"`,
     );
-    expect(Number(rows[0]!.days)).toBeCloseTo(90, 0);
+    expect(rows[0]!.days).toBeCloseTo(90, 0);
   });
 });
 
