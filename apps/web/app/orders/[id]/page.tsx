@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ButtonLink } from "../../../components/button.tsx";
+import { LinkRow } from "../../../components/link-row.tsx";
 import { LocalTime } from "../../../components/local-time.tsx";
 import { Message } from "../../../components/message.tsx";
 import { NeedsScript } from "../../../components/needs-script.tsx";
@@ -67,6 +68,15 @@ export default async function OrderPage({ params }: Props) {
   const isHeld = order.orderStatus === "paymentDue";
   const waiting = waitingRequest(order);
   const canReturn = order.refundOption !== "none";
+  const own = new Map(
+    order.orderedItem.flatMap((item) =>
+      item.tickets.map((ticket) => [ticket.id, ticket]),
+    ),
+  );
+  // A friend can take the ticket at any moment.
+  const hasOpenLink = [...own.values()].some(
+    (one) => one.ticketStatus === "valid" && one.invitation,
+  );
   return (
     <PageFrame
       title={musicEvent.name}
@@ -92,13 +102,29 @@ export default async function OrderPage({ params }: Props) {
           t={t}
           orderedItem={order.orderedItem}
           askedIds={new Set(waiting?.tickets.map((ticket) => ticket.id))}
-          renderAction={(ticket) =>
-            canReturn && (
-              <TextLink href={`/orders/${order.id}/return?ticket=${ticket.id}`}>
-                {t.refund.returnOne}
-              </TextLink>
+          friends={
+            new Map(
+              [...own.values()].flatMap(({ id, invitation }) =>
+                invitation ? [[id, invitation.label]] : [],
+              ),
             )
           }
+          renderAction={(ticket) => (
+            <LinkRow>
+              <ShareLink
+                t={t}
+                orderId={order.id}
+                ticket={own.get(ticket.id)!}
+              />
+              {canReturn && (
+                <TextLink
+                  href={`/orders/${order.id}/return?ticket=${ticket.id}`}
+                >
+                  {t.refund.returnOne}
+                </TextLink>
+              )}
+            </LinkRow>
+          )}
         />
       )}
       {canReturn && order.refundOption === "atOnce" && (
@@ -121,7 +147,7 @@ export default async function OrderPage({ params }: Props) {
       <Refunds t={t} refunds={refunds} />
       {!isHeld && <h2>{t.order.payment}</h2>}
       <Summary t={t} {...order} />
-      {(isHeld || isChecking || isRefunding || waiting) && (
+      {(isHeld || isChecking || isRefunding || waiting || hasOpenLink) && (
         <KeepFresh everySeconds={isChecking ? 5 : 20} />
       )}
       {isHeld && (
@@ -151,10 +177,38 @@ export default async function OrderPage({ params }: Props) {
   );
 }
 
+/** To send a ticket to a friend, or to look at the link that it has. */
+function ShareLink({
+  t,
+  orderId,
+  ticket: { id, invitation, isShareable },
+}: {
+  t: Words;
+  orderId: string;
+  ticket: Order["orderedItem"][number]["tickets"][number];
+}) {
+  if (!invitation && !isShareable) return null;
+  return (
+    <TextLink href={`/orders/${orderId}/share?ticket=${id}`}>
+      {!invitation
+        ? t.share.send
+        : invitation.invitationStatus === "open"
+          ? t.share.linkFor(invitation.label)
+          : t.share.isPaying(invitation.label)}
+    </TextLink>
+  );
+}
+
 // The words of RFC-002, and of RFC-006 for tickets that went back.
 function news(t: Words, order: Order): ReactNode {
   const paymentStatus = order.payment?.paymentStatus;
-  if (order.orderStatus === "paid") return <p>{t.order.enjoy}</p>;
+  if (order.orderStatus === "paid") {
+    const tickets = order.orderedItem.flatMap((item) => item.tickets);
+    const isGone =
+      tickets.length > 0 &&
+      tickets.every((ticket) => ticket.ticketStatus !== "valid");
+    return <p>{isGone ? t.order.allShared : t.order.enjoy}</p>;
+  }
   if (order.orderStatus === "cancelled") {
     // Also for a held order: the concert ended it, or the visitor did before that.
     if (order.musicEvent.eventStatus === "cancelled")

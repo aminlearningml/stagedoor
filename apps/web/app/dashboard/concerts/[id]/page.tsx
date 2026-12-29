@@ -9,11 +9,11 @@ import { TextLink } from "../../../../components/text-link.tsx";
 import { findRefunds, type OwnConcert } from "../../../../lib/organizer.ts";
 import type { Words } from "../../../../lib/texts/index.ts";
 import { words } from "../../../../lib/words.ts";
+import { CopyLink } from "../../../copy-link.tsx";
 import { ChangeButton } from "../../change-button.tsx";
 import { concertsPath } from "../../frame.tsx";
 import { may, type Work } from "../../work.ts";
 import { ConcertFrame, concertPath, findPage } from "./concert-frame.tsx";
-import { CopyLink } from "./copy-link.tsx";
 
 export const dynamic = "force-dynamic";
 

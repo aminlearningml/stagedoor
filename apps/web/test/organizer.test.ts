@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../app/api/organizer/[change]/route.ts";
 import SalesPage from "../app/dashboard/concerts/[id]/page.tsx";
+import ShareTicketsPage from "../app/dashboard/concerts/[id]/share/page.tsx";
+import MoneyPage from "../app/dashboard/money/page.tsx";
+import TeamPage from "../app/dashboard/team/page.tsx";
 import type { OwnConcert } from "../lib/organizer.ts";
 import { venueClock, venueMoment } from "../lib/venue-time.ts";
 import { backendAnswers, shown } from "./visit.ts";
@@ -219,5 +222,234 @@ describe("the page of a concert", () => {
     expect(editor.words).toContain("Ask the owner.");
     const owner = await visit(["MusicEvent.publish"], draft);
     expect(owner.buttons).toContain("Publish");
+  });
+});
+
+/** Someone who works for the organiser, with these permissions. */
+const worker = (permissions: string[], more: object = {}) => ({
+  CurrentUser: {
+    currentUser: {
+      id: "usr_1",
+      name: "Olga Smit",
+      email: "olga@example.com",
+      isShared: false,
+      organizationRole: [
+        {
+          roleName: "eventManager",
+          permissions,
+          organizer: published.organizer,
+        },
+      ],
+      platformRole: null,
+      ...more,
+    },
+  },
+});
+const noParams = { searchParams: Promise.resolve({}) };
+
+describe("the team", () => {
+  const team = {
+    members: [
+      {
+        id: "mem_1",
+        name: "Olga Smit",
+        roleName: "owner",
+        dateJoined: "2027-01-01T00:00:00Z",
+      },
+      {
+        id: "mem_2",
+        name: "Joris Bakker",
+        roleName: "eventManager",
+        dateJoined: "2027-01-02T00:00:00Z",
+      },
+    ],
+    invitations: [
+      {
+        id: "tei_1",
+        label: "Mila",
+        invitationStatus: "open",
+        expires: "2027-02-01T00:00:00Z",
+      },
+      {
+        id: "tei_2",
+        label: "Nobody",
+        invitationStatus: "withdrawn",
+        expires: "2027-02-01T00:00:00Z",
+      },
+    ],
+  };
+
+  it("lets the owner remove everyone but themselves, and take links back", async () => {
+    backendAnswers({
+      ...worker(["OrganizationRole.edit"]),
+      Team: { organizerTeam: team },
+    });
+    const { html, words, buttons } = shown(await TeamPage(noParams));
+    expect(buttons).toEqual(["Sign out", "Remove", "Make a link", "Take back"]);
+    expect(html).toContain('aria-label="Remove Joris Bakker"');
+    expect(words).not.toContain("Nobody");
+  });
+
+  it("asks nothing for an event manager, who can leave, or a demo account", async () => {
+    backendAnswers(worker([]));
+    expect(shown(await TeamPage(noParams)).buttons).toContain(
+      "Leave this team",
+    );
+    backendAnswers(worker(["OrganizationRole.edit"], { isShared: true }));
+    const demo = shown(await TeamPage(noParams));
+    expect(demo.words).toContain("A demo account can't see or change the team");
+    expect(demo.buttons).toEqual(["Sign out"]);
+  });
+});
+
+describe("the money", () => {
+  const answer = {
+    Finance: {
+      organizerFinance: {
+        balances: [
+          { priceCurrency: "EUR", totalInCents: 918_400, readyInCents: 0 },
+        ],
+        payoutAccount: {
+          holderName: "Olga Smit",
+          maskedNumber: "****4821",
+          usableFrom: "2027-01-01T00:00:00Z",
+        },
+        payouts: [
+          {
+            id: "pay_1",
+            dateCreated: "2027-01-01T00:00:00Z",
+            payoutStatus: "complete",
+            amountInCents: 742_000,
+            priceCurrency: "EUR",
+          },
+        ],
+      },
+      balanceEntries: {
+        entries: [
+          {
+            id: "bal_1",
+            dateCreated: "2027-01-01T00:00:00Z",
+            kind: "refund",
+            amountInCents: -3200,
+            priceCurrency: "EUR",
+            musicEvent: { id: "con_1", name: "Amber Hollow" },
+          },
+        ],
+        nextCursor: null,
+      },
+    },
+  };
+
+  it("is only for who may see payouts", async () => {
+    backendAnswers(worker([]));
+    const { words, link } = shown(await MoneyPage(noParams));
+    expect(words).toContain("Only the owner sees the money.");
+    expect(link("Money")).toBeUndefined();
+  });
+
+  it("shows what is left, the account and each entry", async () => {
+    const may = ["Payout.view", "PayoutAccount.edit"];
+    backendAnswers({ ...worker(may), ...answer });
+    const { words, buttons } = shown(await MoneyPage(noParams));
+    expect(words).toContain("€9,184.00 isn't paid out yet.");
+    expect(words).toContain("Olga Smit, ****4821");
+    expect(words).toContain("-€32.00");
+    expect(words).toContain("€7,420.00");
+    expect(buttons).toContain("Change account");
+    backendAnswers({ ...worker(may, { isShared: true }), ...answer });
+    expect(shown(await MoneyPage(noParams)).buttons).not.toContain(
+      "Change account",
+    );
+  });
+});
+
+describe("the tickets that an organiser shares", () => {
+  const visitShare = async (sharing: object | null, more: object = {}) => {
+    const asked = backendAnswers({
+      ...worker(["TicketInvitation.edit"], more),
+      OrganizerConcert: { organizerMusicEvent: published },
+      ConcertSharing: { organizerMusicEvent: { sharing } },
+    });
+    const page = await ShareTicketsPage({
+      params: Promise.resolve({ id: published.id }),
+      searchParams: Promise.resolve({}),
+    });
+    return { ...shown(page), asked: asked.map((one) => one.name) };
+  };
+
+  it("asks for a number first, and offers no more than is left of it", async () => {
+    const none = await visitShare({
+      ticketLimit: 0,
+      ticketsShared: 0,
+      invitations: [],
+    });
+    expect(none.words).toContain("Choose first how many");
+    expect(none.buttons).not.toContain("Make link");
+    const some = await visitShare({
+      ticketLimit: 5,
+      ticketsShared: 3,
+      invitations: [
+        {
+          id: "til_1",
+          label: "Noa",
+          kind: "gift",
+          invitationStatus: "open",
+          offerName: "Standing",
+          ticketCount: 3,
+          seats: [],
+          expires: "2027-02-01T00:00:00Z",
+        },
+      ],
+    });
+    expect(some.buttons).toContain("Make link");
+    expect(some.html).toContain('<option value="2">2</option>');
+    expect(some.html).not.toContain('<option value="3">3</option>');
+    expect(some.html).toContain('aria-label="Take back the link for Noa"');
+  });
+
+  it("explains why a demo account can't", async () => {
+    const demo = await visitShare(null, { isShared: true });
+    expect(demo.words).toContain("A demo account can't share tickets");
+    expect(demo.asked).not.toContain("ConcertSharing");
+  });
+});
+
+it("refuses an empty number, which would close the sharing by accident", async () => {
+  const asked = backendAnswers({});
+  const response = await change("set-limit", { ticketLimit: "" });
+  expect(await response.json()).toEqual({
+    code: "invalidInput",
+    field: "ticketLimit",
+  });
+  expect(asked).toEqual([]);
+});
+
+it("sends what was typed for a link and an account", async () => {
+  const asked = backendAnswers({
+    ShareOffer: { shareOffer: { code: "New_1", invitation: { id: "til_1" } } },
+    SetPayoutAccount: { setPayoutAccount: { maskedNumber: "****5678" } },
+  });
+  const response = await change("share", {
+    offerId: "typ_1",
+    kind: "gift",
+    label: " Noa ",
+    ticketCount: "2",
+    seatIds: ["sea_1", "sea_2"],
+  });
+  expect(await response.json()).toEqual({ linkCode: "New_1", linkId: "til_1" });
+  expect(asked[0]!.variables["input"]).toEqual({
+    offerId: "typ_1",
+    kind: "gift",
+    label: "Noa",
+    ticketCount: 2,
+    seatIds: ["sea_1", "sea_2"],
+  });
+  await change("payout-account", {
+    organizerId: "org_1",
+    holderName: "Olga",
+    accountNumber: "test12345678",
+  });
+  expect(asked[1]!.variables["input"]).toMatchObject({
+    accountNumber: "TEST12345678",
   });
 });

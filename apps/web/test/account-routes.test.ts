@@ -219,6 +219,8 @@ describe("the link for a new password", () => {
 
 it.each([
   ["/orders", "/orders"],
+  ["/join/team", "/join/team"],
+  ["/tickets-for-you/ticket", "/tickets-for-you/ticket"],
   ["/orders/ord_12ab", "/orders/ord_12ab"],
   ["/dashboard/concerts/con_1", "/dashboard/concerts/con_1"],
   ["https://elsewhere.example", "/account"],

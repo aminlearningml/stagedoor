@@ -20,6 +20,13 @@ export async function findPage(
   return { work: await findWork(path, concert.organizer.id), concert };
 }
 
+/** What a role needs for each tab, besides the sales. */
+const needs = {
+  orders: "MusicEvent.viewIncome",
+  codes: "DiscountCode.edit",
+  share: "TicketInvitation.edit",
+};
+
 /** The tabs of a published concert. */
 export function ConcertFrame({
   t,
@@ -32,7 +39,7 @@ export function ConcertFrame({
   t: Words;
   work: Work;
   concert: OwnConcert;
-  tab: "sales" | "orders" | "codes";
+  tab: "sales" | keyof typeof needs;
   aside?: ReactNode;
   children: ReactNode;
 }) {
@@ -42,14 +49,10 @@ export function ConcertFrame({
     sales: base,
     orders: `${base}/orders`,
     codes: `${base}/codes`,
+    share: `${base}/share`,
   };
-  const tabs = (["sales", "orders", "codes"] as const).filter(
-    (one) =>
-      one === "sales" ||
-      may(
-        work.role,
-        one === "orders" ? "MusicEvent.viewIncome" : "DiscountCode.edit",
-      ),
+  const tabs = (["sales", "orders", "codes", "share"] as const).filter(
+    (one) => one === "sales" || may(work.role, needs[one]),
   );
   return (
     <Frame t={t} work={work} title={concert.name} aside={aside}>

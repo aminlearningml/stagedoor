@@ -102,6 +102,15 @@ export async function isGuestHere(): Promise<boolean> {
 export const customerToken = async (): Promise<string | undefined> =>
   (await isGuestHere()) ? guestToken() : accountToken();
 
+/** For a change by whoever buys here. */
+export async function asCustomerChange(): Promise<{
+  isChange: true;
+  token?: string;
+}> {
+  const token = await customerToken();
+  return { isChange: true, ...(token && { token }) };
+}
+
 /** Someone without a session, or with an old one, has nothing. */
 async function askWith<Answer>(
   token: string | undefined,

@@ -9,8 +9,7 @@ import { TextLink } from "../../components/text-link.tsx";
 import { useWords } from "../../components/visitor.tsx";
 import type { DemoAccount } from "../../lib/accounts.ts";
 import { addressEnding } from "../../lib/email-address.ts";
-import { startGuest } from "../../lib/hold.ts";
-import { sendChange } from "../../lib/send-change.ts";
+import { enter } from "../../lib/enter.ts";
 import { AccountRefusal } from "../account-refusal.tsx";
 import { useChange } from "../use-change.ts";
 
@@ -29,10 +28,7 @@ export function SignInForm({
 
   const signIn = (input: { email: string; passphrase: string }, to: string) =>
     change(async () => {
-      // This browser then knows the account, also for what someone buys after signing out.
-      const guest = await startGuest();
-      if (guest.code) return guest;
-      const result = await sendChange("/api/account/sign-in", input);
+      const result = await enter("sign-in", input);
       if (result.code) return result;
       // A whole new page, so nothing stays of what the last visitor saw.
       window.location.assign(to);

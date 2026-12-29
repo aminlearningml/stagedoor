@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enter } from "../lib/enter.ts";
 import { holdTickets } from "../lib/hold.ts";
 
 const two = [{ offerId: "a", orderQuantity: 2 }];
@@ -97,4 +98,23 @@ it("sends the seats and the code, and keeps the key for them also with spaces", 
     vi.mocked(fetch).mock.calls[1]![1]!.body as string,
   ) as object;
   expect(body).toMatchObject({ orderedItem: seats, discountCode: "TWO WORDS" });
+});
+
+describe("signing in and up", () => {
+  it.each(["sign-in", "sign-up"] as const)(
+    "gives a new browser a guest before %s, so the account knows it",
+    async (way) => {
+      expect(await enter(way, {})).toEqual({});
+      expect(sent.map((one) => one.address)).toEqual([
+        "/api/session",
+        `/api/account/${way}`,
+      ]);
+    },
+  );
+
+  it("goes no further without a guest", async () => {
+    vi.mocked(fetch).mockResolvedValue(Response.json({ code: "noAnswer" }));
+    expect(await enter("sign-in", {})).toEqual({ code: "noAnswer" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });

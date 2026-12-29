@@ -56,6 +56,11 @@ const usual = new Set([
   "alreadyMoved",
   "codeTaken",
   "codeLimit",
+  "notShareable",
+  "shareLimit",
+  "linkUsed",
+  "teamLimit",
+  "alreadyMember",
 ]);
 
 /**
@@ -69,18 +74,22 @@ export async function askBackend<Data, Variables>(
     token,
     linkCode,
     isChange = false,
+    isSecret = false,
   }: {
     token?: string;
     /** In a header, because the address of a question could end up in a log. */
     linkCode?: string;
     isChange?: boolean;
+    /** Something in the variables must not end up in a log, so not in the address either. */
+    isSecret?: boolean;
   } = {},
 ): Promise<Data> {
   const backendUrl = process.env["BACKEND_URL"];
   if (!backendUrl) throw new Error("The setting BACKEND_URL is missing");
   const url = new URL("/graphql", backendUrl);
   const id = query["__meta__"]!["hash"] as string;
-  if (!isChange) {
+  const isPost = isChange || isSecret;
+  if (!isPost) {
     url.searchParams.set("id", id);
     url.searchParams.set("variables", JSON.stringify(variables));
   }
@@ -91,9 +100,9 @@ export async function askBackend<Data, Variables>(
         ...appKeyHeader(),
         ...(token && { authorization: `Bearer ${token}` }),
         ...(linkCode && { "x-link-code": linkCode }),
-        ...(isChange && { "content-type": "application/json" }),
+        ...(isPost && { "content-type": "application/json" }),
       },
-      ...(isChange && {
+      ...(isPost && {
         method: "POST",
         body: JSON.stringify({ id, variables }),
       }),

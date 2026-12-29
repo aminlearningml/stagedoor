@@ -9,6 +9,18 @@ export const concertsPath = (organizerId: string) =>
 export const requestsPath = (organizerId: string) =>
   `/dashboard/requests?organizer=${organizerId}`;
 
+export const teamPagePath = (organizerId: string) =>
+  `/dashboard/team?organizer=${organizerId}`;
+export const moneyPath = (organizerId: string) =>
+  `/dashboard/money?organizer=${organizerId}`;
+
+const paths = {
+  concerts: concertsPath,
+  requests: requestsPath,
+  team: teamPagePath,
+  money: moneyPath,
+};
+
 /** The frame of an organiser page, with the menu of what this role may open. */
 export function Frame({
   t,
@@ -20,7 +32,7 @@ export function Frame({
 }: {
   t: Words;
   work: Work;
-  section?: "concerts" | "requests";
+  section?: keyof typeof paths;
   title: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
@@ -33,11 +45,16 @@ export function Frame({
         account.name,
         t.account.roles[role.roleName] ?? role.roleName,
       )}
-      current={section === "requests" ? requestsPath(id) : concertsPath(id)}
+      current={paths[section](id)}
       links={[
         { href: concertsPath(id), name: t.organizer.concerts },
         ...(may(role, "RefundRequest.decide")
           ? [{ href: requestsPath(id), name: t.organizer.requestsMenu }]
+          : []),
+        // Also for an event manager, who can leave the team there.
+        { href: teamPagePath(id), name: t.organizer.teamMenu },
+        ...(may(role, "Payout.view")
+          ? [{ href: moneyPath(id), name: t.organizer.moneyMenu }]
           : []),
         ...account.organizationRole
           .filter((other) => other.organizer.id !== id)

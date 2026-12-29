@@ -7,9 +7,8 @@ import { TextField } from "../../components/text-field.tsx";
 import { TextLink } from "../../components/text-link.tsx";
 import { useWords } from "../../components/visitor.tsx";
 import { addressEnding, isName, nameOf } from "../../lib/email-address.ts";
-import { startGuest } from "../../lib/hold.ts";
+import { enter } from "../../lib/enter.ts";
 import { signInPath } from "../../lib/next-path.ts";
-import { sendChange } from "../../lib/send-change.ts";
 import { AccountRefusal } from "../account-refusal.tsx";
 import { useChange } from "../use-change.ts";
 
@@ -35,10 +34,7 @@ export function SignUpForm({
     change(async () => {
       if (!isName(nameOf(email.trim())))
         return { code: "invalidInput", field: "email" };
-      // The account keeps its emails about a new password with the guest of this browser.
-      const guest = await startGuest();
-      if (guest.code) return guest;
-      const result = await sendChange("/api/account/sign-up", {
+      const result = await enter("sign-up", {
         name,
         email: nameOf(email.trim()) + addressEnding,
         passphrase,

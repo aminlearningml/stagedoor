@@ -235,6 +235,87 @@ const refunds = graphql(`
   }
 `);
 
+const sharing = graphql(`
+  query ConcertSharing($id: ID!) {
+    organizerMusicEvent(id: $id) {
+      sharing {
+        ticketLimit
+        ticketsShared
+        invitations {
+          id
+          label
+          kind
+          invitationStatus
+          offerName
+          ticketCount
+          seats {
+            rowName
+            seatNumber
+          }
+          expires
+        }
+      }
+    }
+  }
+`);
+
+const team = graphql(`
+  query Team($organizerId: ID!) {
+    organizerTeam(organizerId: $organizerId) {
+      members {
+        id
+        name
+        roleName
+        dateJoined
+      }
+      invitations {
+        id
+        label
+        invitationStatus
+        expires
+      }
+    }
+  }
+`);
+
+const finance = graphql(`
+  query Finance($organizerId: ID!, $after: String) {
+    organizerFinance(organizerId: $organizerId) {
+      balances {
+        priceCurrency
+        totalInCents
+        readyInCents
+      }
+      payoutAccount {
+        holderName
+        maskedNumber
+        usableFrom
+      }
+      payouts {
+        id
+        dateCreated
+        payoutStatus
+        amountInCents
+        priceCurrency
+      }
+    }
+    balanceEntries(organizerId: $organizerId, after: $after) {
+      entries {
+        id
+        dateCreated
+        kind
+        amountInCents
+        priceCurrency
+        musicEvent {
+          id
+          name
+        }
+      }
+      nextCursor
+    }
+  }
+`);
+
 export type ListedConcert =
   OrganizerConcertsQuery["organizerMusicEvents"]["musicEvents"][number];
 export type OwnConcert = NonNullable<
@@ -309,3 +390,21 @@ export const findRefunds = async (
 ): Promise<RefundProgress | null> =>
   (await askBackend(refunds, { musicEventId }, await asAccount()))
     .musicEventRefunds ?? null;
+
+/** Null for who may not share these tickets, such as a demo account. */
+export const findSharing = async (id: string) =>
+  (await askBackend(sharing, { id }, await asAccount())).organizerMusicEvent
+    ?.sharing ?? null;
+
+/** Only for who may change the team: the backend refuses the others. */
+export const findTeam = async (organizerId: string) =>
+  (await askBackend(team, { organizerId }, await asAccount())).organizerTeam ??
+  null;
+
+/** Needs the permission Payout.view. */
+export const findFinance = async (organizerId: string, after?: string) =>
+  askBackend(
+    finance,
+    { organizerId, ...(after && { after }) },
+    await asAccount(),
+  );

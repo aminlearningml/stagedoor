@@ -20,10 +20,11 @@ export function TextField({
   ending,
   hint,
   error,
+  isReadOnly = false,
 }: {
   label: string;
   value: string;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
   /** With "password", nobody can read along. */
   type?: "text" | "password" | "date" | "time" | "datetime-local";
   /** Which keys a phone shows. */
@@ -37,12 +38,15 @@ export function TextField({
   hint?: string;
   /** What is wrong with the value, and what to do about it. */
   error?: string | undefined;
+  /** Only to look at and to copy. */
+  isReadOnly?: boolean;
 }) {
   return (
     <AriaTextField
       type={type}
       value={value}
-      onChange={onChange}
+      {...(onChange && { onChange })}
+      isReadOnly={isReadOnly}
       isInvalid={Boolean(error)}
       // The page decides when it is right again. Otherwise the browser blocks the form.
       validationBehavior="aria"

@@ -30,11 +30,14 @@ export function Tickets({
   t,
   orderedItem,
   askedIds = new Set(),
+  friends = new Map(),
   renderAction,
 }: Pick<AnyOrder, "orderedItem"> & {
   t: Words;
   /** The tickets in a request that still waits. */
   askedIds?: ReadonlySet<string>;
+  /** For whom the customer made the link of a ticket, by the ID of the ticket. */
+  friends?: ReadonlyMap<string, string>;
   /** What someone can do with a ticket that is still theirs. */
   renderAction?: (ticket: Ticket) => ReactNode;
 }) {
@@ -42,7 +45,11 @@ export function Tickets({
     if (ticket.ticketStatus === "cancelled")
       return <Status tone="quiet">{t.order.ticketReturned}</Status>;
     if (ticket.ticketStatus === "shared")
-      return <Status tone="quiet">{t.order.ticketShared}</Status>;
+      return (
+        <Status tone="quiet">
+          {t.order.ticketShared(friends.get(ticket.id))}
+        </Status>
+      );
     if (askedIds.has(ticket.id))
       return <Status tone="warning">{t.order.ticketAsked}</Status>;
     return renderAction?.(ticket);

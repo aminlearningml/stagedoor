@@ -6,6 +6,10 @@ export interface ChangeAnswer {
   orderId?: string | null;
   musicEventId?: string;
   hasEnded?: boolean;
+  organizerId?: string;
+  /** The code of a new link, which we show once, and the ID of that link. */
+  linkCode?: string;
+  linkId?: string;
   /** What each ticket type costs with a discount code, by its ID. */
   prices?: Record<string, number>;
 }
