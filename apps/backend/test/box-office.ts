@@ -4,7 +4,11 @@ import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { Webhook } from "standardwebhooks";
 import { connectDatabase } from "../src/database.ts";
-import { demoAccounts, platformAccounts } from "../src/demo/accounts.ts";
+import {
+  demoAccounts,
+  platformAccounts,
+  platformName,
+} from "../src/demo/accounts.ts";
 import { writeId } from "../src/ids.ts";
 import {
   addMusicEvents,
@@ -14,6 +18,7 @@ import {
 import {
   addOrganizations,
   addRegisteredUser,
+  findPlatform,
 } from "../src/modules/identity/index.ts";
 import { addStock, addStockPools } from "../src/modules/inventory/index.ts";
 import {
@@ -21,7 +26,11 @@ import {
   sendMessage,
   type SendSoon,
 } from "../src/modules/notifications/index.ts";
-import { finishOrders } from "../src/modules/orders/index.ts";
+import {
+  finishOrders,
+  finishRefunds,
+  handleChanges,
+} from "../src/modules/orders/index.ts";
 import { createServer } from "../src/server.ts";
 import { writeEmails } from "../src/write-emails.ts";
 import { fakeEmails } from "./fake-emails.ts";
@@ -37,7 +46,32 @@ const organizerFields = `id name version eventStatus datePublished isExample exp
 const platformUser = "id name email isBlocked organizer { id name isBlocked }";
 const platformOrganizer = "id name isBlocked";
 const seat = "id areaName rowName seatNumber x y isAccessible";
+const request =
+  "id requestStatus reason amountInCents amount declineReason dateDecided tickets { id ticketStatus seat { id } }";
+const refunds = "id reason refundStatus amountInCents tickets { id }";
+const change =
+  "lastChange { kind previousStartDate previousLocation { name } refundDeadlineDate }";
+const money = `id orderStatus refundOption refundedInCents refunded ${change} refundRequests { ${request} } orderedItem { tickets { id ticketStatus seat { id } } } payment { paymentStatus refunds { ${refunds} } }`;
+const ofOrganizer = `id orderStatus ticketCount validTicketCount totalInCents refundedInCents refundRequests { ${request} }`;
+const changed = `id version eventStatus isCancellable isPostponable isMovable ${change} sales { sold left }`;
 const knownQueries = {
+  money: `query($id: ID!) { order(id: $id) { ${money} } }`,
+  requestRefund: `mutation($input: RequestRefundInput!) { requestRefund(input: $input) { ${money} } }`,
+  withdraw: `mutation($input: WithdrawRefundRequestInput!) { withdrawRefundRequest(input: $input) { ${money} } }`,
+  accept: `mutation($input: AcceptRefundRequestInput!) { acceptRefundRequest(input: $input) { request { ${request} } order { ${ofOrganizer} } musicEvent { id } } }`,
+  declineRequest: `mutation($input: DeclineRefundRequestInput!) { declineRefundRequest(input: $input) { request { ${request} } } }`,
+  review: `mutation($input: ReviewRefundRequestInput!) { reviewRefundRequest(input: $input) { request { ${request} } order { customerEmail } } }`,
+  organizerOrders: `query($musicEventId: ID!, $first: Int, $after: String) { organizerOrders(musicEventId: $musicEventId, first: $first, after: $after) { orders { ${ofOrganizer} orderedItem { name tickets { id } } } nextCursor } }`,
+  organizerRequests: `query($organizerId: ID!, $requestStatus: RefundRequestStatus) { organizerRefundRequests(organizerId: $organizerId, requestStatus: $requestStatus) { refundRequests { request { id } order { id } } nextCursor } }`,
+  platformRequests:
+    "{ platformRefundRequests { refundRequests { request { id } order { customerEmail } } nextCursor } }",
+  eventRefunds:
+    "query($musicEventId: ID!) { musicEventRefunds(musicEventId: $musicEventId) { waitingOrders openRefunds completeRefunds refundedInCents refunded priceCurrency } }",
+  cancelConcert: `mutation($input: CancelMusicEventInput!) { cancelMusicEvent(input: $input) { ${changed} } }`,
+  postponeConcert: `mutation($input: PostponeMusicEventInput!) { postponeMusicEvent(input: $input) { ${changed} } }`,
+  moveConcert: `mutation($input: MoveMusicEventInput!) { moveMusicEvent(input: $input) { ${changed} } }`,
+  concertChange: `query($id: ID!) { musicEvent(id: $id) { eventStatus startDate ${change} } }`,
+  linkedMoney: `query($id: ID!) { linkedOrder(id: $id) { orderStatus ${change} refunds { ${refunds} } refund { reason } } }`,
   seats: `query($seatMapAreaId: ID!) { seats(seatMapAreaId: $seatMapAreaId) { ${seat} } }`,
   taken:
     "query($musicEventId: ID!, $seatMapAreaId: ID!) { takenSeatIds(musicEventId: $musicEventId, seatMapAreaId: $seatMapAreaId) }",
@@ -203,6 +237,8 @@ export async function openBoxOffice() {
     emails,
     emailWebhookSecret,
     sendSoon,
+    refundSoon: works,
+    changeSoon: works,
     demoLogins: [...demoAccounts, ...platformAccounts],
     appKey: "test-app-key",
     db,
@@ -285,7 +321,11 @@ export async function openBoxOffice() {
       (await addOrganizations(db, [{ name, isListed: true }]))[0]!,
 
     /** Someone who works for an organiser, signed in. */
-    async colleague(roleName: string, at: string = organizerId!) {
+    async colleague(
+      roleName: string,
+      at: string = organizerId!,
+      { isShared = true } = {},
+    ) {
       people += 1;
       const login = {
         email: `${roleName}-${people}@example.com`,
@@ -297,11 +337,27 @@ export async function openBoxOffice() {
         roleName,
         organizerId: at,
         // As the demo accounts of an organiser are: no orders, and no waiting after wrong passwords.
-        isShared: true,
+        isShared,
       });
       const { data } = await ask("signIn", undefined, { input: login });
       const { token } = data!["signIn"] as { token: string };
       return { ...login, id, token };
+    },
+
+    /** Support or an admin of Stagedoor, signed in. */
+    async stagedoor(roleName: "support" | "admin") {
+      const { organizer: _, ...login } = platformAccounts.find(
+        (one) => one.roleName === roleName,
+      )!;
+      await addRegisteredUser(db, {
+        ...login,
+        organizerId: await findPlatform(db, platformName),
+        isShared: true,
+      });
+      const { data } = await ask("signIn", undefined, {
+        input: { email: login.email, passphrase: login.passphrase },
+      });
+      return (data!["signIn"] as { token: string }).token;
     },
 
     /** What the dashboard shows of one concert. */
@@ -360,7 +416,13 @@ export async function openBoxOffice() {
     },
 
     /** The work of every minute. */
-    runJob: () => finishOrders(db, payments, sendSoon),
+    runJob: async () => {
+      await finishOrders(db, payments, sendSoon);
+      await finishRefunds(db, payments);
+    },
+
+    /** The safety net for changes of concerts. */
+    handleChanges: () => handleChanges(db, { sendSoon, refundSoon: works }),
 
     /** Lets every open payment be older than a minute, so the job asks about it. */
     waitAMinute: () =>

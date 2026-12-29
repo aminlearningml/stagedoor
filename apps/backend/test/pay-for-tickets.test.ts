@@ -437,7 +437,7 @@ it("finds other payments when the answer about some is missing", async () => {
   expect(statuses.filter((status) => status === "paid")).toHaveLength(6);
 });
 
-it("refuses a second payment, and a refund of another amount, in the database", async () => {
+it("refuses a second payment, and more money back than was paid, in the database", async () => {
   const { guest, id } = await heldOrder();
   await office.pay(guest, id);
   const from = `from "Payment" where "orderId" = $1`;
@@ -449,8 +449,8 @@ it("refuses a second payment, and a refund of another amount, in the database", 
   ).rejects.toMatchObject({ constraint: "Payment_openOrComplete" });
   await expect(
     office.sql.query(
-      `insert into "Refund" ("paymentId", "amountInCents") select id, "amountInCents" + 1 ${from}`,
+      `update "Payment" set "refundedInCents" = "amountInCents" + 1 where "orderId" = $1`,
       [id.slice(4)],
     ),
-  ).rejects.toMatchObject({ constraint: "Refund_payment" });
+  ).rejects.toMatchObject({ constraint: "Payment_refundedInCents" });
 });

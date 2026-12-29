@@ -500,3 +500,37 @@ describe("the demo seat maps", () => {
     }
   });
 });
+
+describe("a seat of a returned ticket", () => {
+  it("is free again, and only that one", async () => {
+    const concert = await seated();
+    const [first, second] = await seatsOf(1);
+    const guest = await office.guest();
+    const placed = await office.ask("place", guest, {
+      input: {
+        idempotencyKey: randomUUID(),
+        musicEventId: concert.id,
+        orderedItem: [line(concert.balcony, first!, second!)],
+      },
+    });
+    const { id } = placed.order!;
+    const paid = await office.pay(guest, id);
+    const ticketId = paid.order!.orderedItem[0]!.tickets[0]!.id;
+    const asked = await office.ask("requestRefund", guest, {
+      input: { orderId: id, ticketIds: [ticketId], reason: "ill" },
+    });
+    const [request] = (
+      asked.data!["requestRefund"] as { refundRequests: { id: string }[] }
+    ).refundRequests;
+    await office.ask("accept", await office.stagedoor("admin"), {
+      input: { refundRequestId: request!.id },
+    });
+
+    const { data } = await office.ask("taken", undefined, {
+      musicEventId: concert.id,
+      seatMapAreaId: areaId(1),
+    });
+    expect(data!["takenSeatIds"]).toEqual([second]);
+    expect((await concert.left()).pools[1]).toBe(19);
+  });
+});

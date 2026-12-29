@@ -9,4 +9,6 @@ export const fakeOutside = () => ({
   emails: fakeEmails(),
   emailWebhookSecret,
   sendSoon: async () => {},
+  refundSoon: async () => {},
+  changeSoon: async () => {},
 });
