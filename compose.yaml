@@ -61,10 +61,6 @@ services:
   web:
     build: { <<: *build, target: web }
     init: true
-    # The browser tests need a second name: Chromium insists on HTTPS for a host called "web".
-    networks:
-      default:
-        aliases: [stagedoor-web]
     environment:
       BACKEND_URL: http://backend:4000
       WEB_APP_KEY: *web-app-key
@@ -158,17 +154,6 @@ services:
       DATABASE_URL: *database-url
     depends_on:
       database: { condition: service_healthy }
-
-  # Journeys in a browser, against everything that runs. Only checks/apps.sh starts it.
-  e2e:
-    profiles: [check]
-    build: { <<: *build, target: e2e }
-    environment:
-      STOPPED_PART:
-      # To look at an order, or to bring it into a state that takes long to reach.
-      DATABASE_URL: *database-url
-    depends_on:
-      web: { condition: service_healthy }
 
 volumes:
   database-data:

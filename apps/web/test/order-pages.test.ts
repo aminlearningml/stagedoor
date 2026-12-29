@@ -402,8 +402,13 @@ describe("the demo inbox", () => {
       text: "Hi",
     };
     backendAnswers({ Message: { message } });
-    expect(shown(await EmailPage(props)).words).toContain(
+    const { words, html } = shown(await EmailPage(props));
+    expect(words).toContain(
       `${subject} To ana@example.com, Saturday 10 July 2027, 18:14 UTC`,
+    );
+    // No script of an email runs, and it can't reach our page.
+    expect(html).toContain(
+      'srcDoc="&lt;p&gt;Hi&lt;/p&gt;" sandbox="allow-popups allow-popups-to-escape-sandbox"',
     );
   });
 

@@ -13,7 +13,7 @@ jobs:
   all:
     name: All checks
     runs-on: ubuntu-24.04
-    # 15 and not 5: the checks build the images and test in a browser, whose image is about 1 GB.
+    # 15 and not 5: the checks build every image, and that takes long when a download is slow.
     timeout-minutes: 15
     steps:
       # The long fingerprint pins the exact version, so it can't change without a pull request.

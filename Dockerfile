@@ -71,11 +71,3 @@ USER node
 ENV EMAILS_FILE=/data/emails
 COPY apps/email-simulator/src apps/email-simulator/src
 CMD ["node", "apps/email-simulator/src/main.ts"]
-
-# The browser tests run in Playwright's own image, which holds the browsers.
-FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 AS e2e
-WORKDIR /app
-COPY --from=all-libraries /app ./
-COPY tsconfig.base.json ./
-COPY e2e e2e
-CMD ["npx", "playwright", "test", "--config", "e2e/playwright.config.ts", "--trace", "off"]

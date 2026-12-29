@@ -144,7 +144,7 @@ describe("the page of a concert", () => {
   );
 
   it("sells a ticket type with few left, next to one that is sold out", async () => {
-    const { rows, buttons } = await visitConcert({
+    const { rows, buttons, words } = await visitConcert({
       offers: [
         offer("Standing", { availability: "soldOut" }),
         offer("Seated", { availability: "limitedAvailability" }),
@@ -153,6 +153,8 @@ describe("the page of a concert", () => {
     expect(rows).toContain("Standing Sold out €55.00");
     expect(rows.at(-1)).toMatch(/^Seated Few left €55\.00/);
     expect(buttons).toEqual(["−", "+", "Hold tickets"]);
+    // Only someone whose browser runs no scripts sees this.
+    expect(words).toContain("Turn on JavaScript to hold tickets.");
   });
 
   it("still says when a cancelled concert was to be", async () => {

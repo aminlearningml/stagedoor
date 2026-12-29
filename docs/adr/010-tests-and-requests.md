@@ -23,11 +23,15 @@ We test each behaviour at the **lowest level that can show it**.
 | **1. Code** (most tests) | Rules, words, dates and time zones, amounts, what a page shows for each status | Vitest |
 | **2. API** | Every query and change over HTTP with a real database: permissions, errors, retries, many users at once | Vitest |
 | **3. Requests** (few) | The complete flow of a feature and its main errors, with all programs running | Bruno |
-| **4. Browser** (fewest) | One journey per user story, on a phone, with only a keyboard, and with axe | Playwright |
+| **4. Browser** (none for now) | See below | Nothing |
 
-- **A browser test needs a reason:** it shows something that only a browser can show, such as focus, a cookie, a double click or a page without scripts.
-- **A browser test moves down only after** a lower test covers the same behaviour. Rule T2 stays: no test is weakened.
-- **A second run with a stopped program** runs only the tests about that program.
+- **No browser tests for now.** The Owner decided this on 29 December 2026, after the first version of this ADR kept a few. The screens are an early version and will change, and the backend comes first. So nobody adds a browser test, and Playwright is not installed.
+- **What a browser test showed moved down** where a code or API test can show it. Rule T2 stays for all other tests: none is weakened.
+- **Before the checks end, the status page is asked once** whether all programs find each other.
+
+**What we don't test now:** a phone, only a keyboard, accessibility with axe, a double click or two tabs on the screen, a page that updates itself, and how a real browser treats our cookies and the frame of an email. The Owner sees mistakes in these only by trying the site. The backend's own tests still show that a double click or a retry never charges twice.
+
+**When we look at this again:** when the Owner starts the work on the screens, and at the latest before the first version goes online. The old tests are in the history of [pull request 47](https://github.com/aminlearningml/stagedoor/pull/47).
 
 ### 2. Bruno for requests
 The repo has a collection of requests for each backend feature: the normal flow and the errors. The Owner opens it in the Bruno app. `./check.sh` runs the same files, so they stay correct.
@@ -45,7 +49,7 @@ The repo has a collection of requests for each backend feature: the normal flow 
 
 | We chose | Core argument | Weak spot |
 | :--- | :--- | :--- |
-| **A pyramid** | A code test is fast, and shows where the mistake is. A new look doesn't break it | A mistake between the levels can stay hidden. The browser found real mistakes in steps 4 and 5, so every user story keeps its journey |
+| **A pyramid** | A code test is fast, and shows where the mistake is. A new look doesn't break it | A mistake between the levels can stay hidden. The browser found real mistakes in steps 4 and 5, and nothing looks for those now |
 | **Bruno** | Requests are plain files in our repo, so a change to the API and its requests are reviewed together. It is open source, supports GraphQL, and has a command for the checks | One more tool, and requests to maintain |
 | **A target of 2 minutes** | The Owner and Claude both wait for this check, several times per step | It can tempt us to leave out a test. So the pyramid comes first, and the target second |
 
@@ -58,5 +62,5 @@ The repo has a collection of requests for each backend feature: the normal flow 
 
 ## What Follows
 - **An RFC names the level** of the test for each risk.
-- **Two pull requests** come after this one: the Bruno setup, and the tests that move down with the faster check.
-- **We look at this decision again** if a mistake reaches the Owner that a browser test would have caught, or if the check takes longer than 2 minutes after that work.
+- **The Bruno setup** is a pull request of its own.
+- **We look at this decision again** at the moments above, or if the check takes longer than 2 minutes.

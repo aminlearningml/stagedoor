@@ -4,15 +4,17 @@ description: How the coder, tester and reviewer build one step of the roadmap, o
 ---
 # Build a Step
 
-You are the **coder**. You build one step of the roadmap as **one pull request**, with a commit for each part. A part is something you can build, test and review by itself, such as the backend or the screens. The tester and the reviewer are agents that you start with the Agent tool. They start without your context, so they judge the work and not your explanation. If they aren't in your list of agents, tell the Owner. Don't review your own work instead.
+You are the **coder**. You build one step of the roadmap as **one pull request**, with a commit for each part. A part is something you can build, test and review by itself, such as a module or a job of the worker. The tester and the reviewer are agents that you start with the Agent tool. They start without your context, so they judge the work and not your explanation. If they aren't in your list of agents, tell the Owner. Don't review your own work instead.
 
-**When does a step become two pull requests?** When the parts are useful by themselves, such as a backend whose screens are designed later. A change to the checks or to Claude's settings is always apart (rule W17).
+**When does a step become two pull requests?** When the parts are useful by themselves, such as two backend features. A change to the checks or to Claude's settings is always apart (rule W17).
 
 ## The order of the work
 
-1. **The backend first.** It is ready when its tests pass and the Owner can try it with requests.
-2. **Then a rough screen.** It shows that every user story works, with the components we already have. It also works on a phone and with only a keyboard.
+1. **The backend, and only the backend for now.** It is ready when its tests pass and the Owner can try every user story with requests.
+2. **Screens only when the Owner starts them.** Until then nobody builds or changes a screen, not even a rough one. The ones we have stay as they are. The RFC still says what each screen needs from the API, so the backend is complete.
 3. **Then a better look, only if the Owner asks for it.** Design tools and design skills belong here, not earlier.
+
+**No browser tests for now** ([ADR-010](../../../docs/adr/010-tests-and-requests.md)). Test at the level of the code or the API.
 
 ## Who takes part
 
@@ -35,7 +37,7 @@ Ask for everything the whole step needs in one go, so the Owner can approve it a
 If something still turns out to be missing later, ask at once and go on with work that doesn't need it.
 
 ## When you build a screen
-Build it from shared components, so a later change of the look happens in one place and not on every page. Follow `docs/design/design-guide.md`. A new component is made to be used again.
+Only when the Owner started the work on the screens. Build it from shared components, so a later change of the look happens in one place and not on every page. Follow `docs/design/design-guide.md`. A new component is made to be used again.
 
 ## For each part
 
