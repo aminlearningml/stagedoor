@@ -134,6 +134,12 @@ export function changePassword(
     if (!secretHash) throw signInFailed();
 
     await db.transaction(async (transaction) => {
+      // The user before the password, in every step: two can't wait for each other.
+      await transaction
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.id, userId))
+        .for("update");
       if (!(await forgetAttempts(transaction, found.credentialId)))
         throw signInFailed();
       await replacePassword(transaction, userId, secretHash);
@@ -186,7 +192,8 @@ export function requestPasswordReset(db: Db, saveResetEmail: SaveResetEmail) {
       )
         return;
       const recent = await transaction
-        .select({ id: oneTimeToken.id })
+        // Requests, not attempts to send: those of one request share its moment.
+        .select({ dateCreated: oneTimeToken.dateCreated })
         .from(oneTimeToken)
         .where(
           and(
@@ -194,7 +201,8 @@ export function requestPasswordReset(db: Db, saveResetEmail: SaveResetEmail) {
             gt(oneTimeToken.dateCreated, sql`now() - interval '1 hour'`),
           ),
         );
-      if (recent.length >= emailsPerHour) return;
+      const requests = new Set(recent.map((row) => row.dateCreated.getTime()));
+      if (requests.size >= emailsPerHour) return;
       await endCodes(transaction, account.id);
       const [added] = await transaction
         .insert(oneTimeToken)
@@ -268,16 +276,41 @@ export function resetPassword(
 }
 
 /**
+ * A later attempt to send gets a row of its own, so the code of an earlier one keeps working:
+ * the provider may have accepted that email, and kept it, while we never heard so. The rows of
+ * one request share its moment, and end together.
+ */
+async function saveCode(
+  db: Db,
+  requestId: string,
+  code: string,
+): Promise<void> {
+  const fields = { tokenHash: hashOf(code), expires: linkWorksFor };
+  const first = await db
+    .update(oneTimeToken)
+    .set(fields)
+    .where(and(eq(oneTimeToken.id, requestId), isNull(oneTimeToken.tokenHash)))
+    .returning({ id: oneTimeToken.id });
+  if (first.length > 0) return;
+  const [request] = await db
+    .select()
+    .from(oneTimeToken)
+    .where(eq(oneTimeToken.id, requestId));
+  if (!request) throw new Error("The request for a new password is missing");
+  const { userId, purpose, dateCreated, dateUsed } = request;
+  await db
+    .insert(oneTimeToken)
+    .values({ ...fields, userId, purpose, dateCreated, dateUsed });
+}
+
+/**
  * Writes the email for a new password. The code is made only now, and we keep its hash, so
- * nobody can read it back. A later attempt to send makes a new one.
+ * nobody can read it back.
  */
 export const writePasswordReset =
   (webUrl: string) => async (transaction: Db, requestId: string) => {
     const code = newSecret();
-    await transaction
-      .update(oneTimeToken)
-      .set({ tokenHash: hashOf(code), expires: linkWorksFor })
-      .where(eq(oneTimeToken.id, requestId));
+    await saveCode(transaction, requestId, code);
     const link = new URL(`/reset-password?code=${code}`, webUrl).href;
     const note =
       "It works for 30 minutes. If you didn't ask for this, do nothing.";

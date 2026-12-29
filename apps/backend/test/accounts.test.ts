@@ -374,6 +374,35 @@ describe("a password", () => {
     );
   });
 
+  it("keeps the code that arrived when the answer of the provider was lost", async () => {
+    const own = await account();
+    await request(own.email);
+    office.emails.losesAnswers = true;
+    await office.sendDue();
+    office.emails.losesAnswers = false;
+    await office.waitForNextAttempt();
+    // The second attempt: the provider kept the first email.
+    const code = (await resetCode(own.guest))!;
+    // It is still one request of the three in an hour.
+    const before = office.requested.length;
+    for (let turn = 0; turn < 3; turn += 1) {
+      if (turn === 2) expect((await reset(code)).code).toBe("linkExpired");
+      await request(own.email);
+    }
+    expect(office.requested.length - before).toBe(2);
+  });
+
+  it("works with the code of a first attempt whose answer was lost", async () => {
+    const own = await account();
+    await request(own.email);
+    office.emails.losesAnswers = true;
+    await office.sendDue();
+    office.emails.losesAnswers = false;
+    await office.waitForNextAttempt();
+    const code = (await resetCode(own.guest))!;
+    expect((await reset(code)).code).toBeUndefined();
+  });
+
   it("is not set with a code that is old or replaced", async () => {
     const own = await account();
     await request(own.email);

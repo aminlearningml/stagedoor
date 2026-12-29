@@ -36,17 +36,18 @@ export function signIn(
     if (!account) throw signInFailed();
 
     return db.transaction(async (transaction) => {
+      // The user before the password, as a reset does, so the two can't wait for each other.
       // A new password or a block that happens right now ends this session too.
-      if (
-        !account.isShared &&
-        !(await forgetAttempts(transaction, account.credentialId))
-      )
-        throw signInFailed();
       const [current] = await transaction
         .select({ userStatus: user.userStatus })
         .from(user)
         .where(eq(user.id, account.userId))
         .for("share");
+      if (
+        !account.isShared &&
+        !(await forgetAttempts(transaction, account.credentialId))
+      )
+        throw signInFailed();
       if (current?.userStatus !== "active")
         throw refusal("accountBlocked", "This account is blocked");
       if (!account.isShared)
