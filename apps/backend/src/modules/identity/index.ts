@@ -4,6 +4,8 @@ import { isRegisteredEmail, organization, user } from "./tables.ts";
 
 export { findLinkUser, makeLinkCode, revokeLinks } from "./order-links.ts";
 export { saveAuditEntry } from "./audit.ts";
+export { hashOf, newSecret } from "./secrets.ts";
+export { teamChanges, teamQueries } from "./team.ts";
 export {
   addAccountWithoutPassword,
   addOwner,

@@ -1,0 +1,36 @@
+info:
+  name: Joris joins with the link
+  type: graphql
+  seq: 10
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation AcceptTeamInvitation($input: AcceptTeamInvitationInput!) {
+        acceptTeamInvitation(input: $input) {
+          name
+        }
+      }
+    variables: |-
+      { "input": { "code": "{{teamCode}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("joris"));
+    - type: tests
+      code: |-
+        test("is in the team of Olga", () => {
+          expect(res.body.data.acceptTeamInvitation.name).to.equal("Olga Presents");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

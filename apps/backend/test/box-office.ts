@@ -151,6 +151,29 @@ const knownQueries = {
   publicSearch:
     "query($search: String) { musicEvents(first: 50, search: $search) { musicEvents { id } } }",
   publicList: "{ musicEvents(first: 50) { musicEvents { id } } }",
+  team: "query($organizerId: ID!) { organizerTeam(organizerId: $organizerId) { members { id name roleName } invitations { id label invitationStatus } } }",
+  linkedTeam:
+    "query($code: String!) { linkedTeamInvitation(code: $code) { organizerName roleName expires } }",
+  invite:
+    "mutation($input: CreateTeamInvitationInput!) { createTeamInvitation(input: $input) { code invitation { id label invitationStatus } } }",
+  withdrawInvite:
+    "mutation($input: WithdrawTeamInvitationInput!) { withdrawTeamInvitation(input: $input) { invitationStatus } }",
+  join: "mutation($input: AcceptTeamInvitationInput!) { acceptTeamInvitation(input: $input) { id name } }",
+  removeMember:
+    "mutation($input: RemoveMemberInput!) { removeMember(input: $input) { members { id roleName } } }",
+  leave:
+    "mutation($input: LeaveOrganizerInput!) { leaveOrganizer(input: $input) }",
+  setLimit:
+    "mutation($input: SetSharedTicketLimitInput!) { setSharedTicketLimit(input: $input) { sharing { ticketLimit ticketsShared } } }",
+  share:
+    "mutation($input: ShareOfferInput!) { shareOffer(input: $input) { code invitation { id invitationStatus offerName ticketCount seats { id } expires } } }",
+  sharing:
+    "query($id: ID!) { organizerMusicEvent(id: $id) { sharing { ticketLimit ticketsShared invitations { id label kind invitationStatus } } sales { sold held left incomeInCents } } }",
+  withdrawLink:
+    "mutation($input: WithdrawTicketInvitationInput!) { withdrawTicketInvitation(input: $input) { invitationStatus } }",
+  linkedTickets:
+    "query($code: String!) { linkedTicketInvitation(code: $code) { offerName kind ticketCount totalInCents priceCurrency expires seats { id } musicEvent { id } } }",
+  take: "mutation($input: AcceptTicketInvitationInput!) { acceptTicketInvitation(input: $input) { id orderStatus totalInCents ticketCount refundOption expires orderedItem { discountInCents feeInCents priceInCents tickets { id ticketStatus } } } }",
   start: "mutation { startGuestSession { token } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,
   cancel: `mutation($input: CancelOrderInput!) { cancelOrder(input: $input) { ${fields} } }`,

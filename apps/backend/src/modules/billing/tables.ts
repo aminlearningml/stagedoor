@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   index,
   integer,
@@ -135,7 +136,8 @@ export const payout = pgTable(
     payoutAccountId: uuid("payoutAccountId")
       .notNull()
       .references(() => payoutAccount.id),
-    amountInCents: integer("amountInCents").notNull(),
+    /** All sales of many concerts together can pass the 21 million of an integer. */
+    amountInCents: bigint("amountInCents", { mode: "number" }).notNull(),
     priceCurrency: text("priceCurrency").notNull(),
     payoutStatus: text("payoutStatus", { enum: ["open", "complete", "failed"] })
       .notNull()

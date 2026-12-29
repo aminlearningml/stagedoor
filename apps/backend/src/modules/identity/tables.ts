@@ -287,6 +287,8 @@ export const auditEntry = pgTable(
         "FeePromotion",
         "PayoutAccount",
         "DiscountCode",
+        "TicketInvitation",
+        "OrganizationRole",
       ],
     }).notNull(),
     /** No foreign key: the entry stays when its subject is deleted. */
@@ -296,7 +298,47 @@ export const auditEntry = pgTable(
     check("AuditEntry_actorKind", sql`${table.actorKind} in ('user')`),
     check(
       "AuditEntry_subjectKind",
-      sql`${table.subjectKind} in ('MusicEvent', 'Offer', 'User', 'Organization', 'RefundRequest', 'PlatformSettings', 'FeePromotion', 'PayoutAccount', 'DiscountCode')`,
+      sql`${table.subjectKind} in ('MusicEvent', 'Offer', 'User', 'Organization', 'RefundRequest', 'PlatformSettings', 'FeePromotion', 'PayoutAccount', 'DiscountCode', 'TicketInvitation', 'OrganizationRole')`,
+    ),
+  ],
+);
+
+/** A link that makes who opens it an event manager (RFC-007, section 11). */
+export const teamInvitation = pgTable(
+  "TeamInvitation",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    organizationId: uuid("organizationId")
+      .notNull()
+      .references(() => organization.id),
+    roleId: uuid("roleId")
+      .notNull()
+      .references(() => role.id),
+    /** A note for the owner, such as "Joris". */
+    label: text("label").notNull(),
+    /** Never the code itself. */
+    tokenHash: text("tokenHash").notNull().unique("TeamInvitation_tokenHash"),
+    invitedByUserId: uuid("invitedByUserId")
+      .notNull()
+      .references(() => user.id),
+    acceptedByUserId: uuid("acceptedByUserId").references(() => user.id),
+    invitationStatus: text("invitationStatus", {
+      enum: ["open", "accepted", "withdrawn"],
+    })
+      .notNull()
+      .default("open"),
+    expires: moment("expires").notNull(),
+  },
+  (table) => [
+    index("TeamInvitation_organizationId").on(table.organizationId),
+    check(
+      "TeamInvitation_invitationStatus",
+      sql`${table.invitationStatus} in ('open', 'accepted', 'withdrawn')`,
+    ),
+    check(
+      "TeamInvitation_acceptedByUserId",
+      sql`(${table.invitationStatus} = 'accepted') = (${table.acceptedByUserId} is not null)`,
     ),
   ],
 );

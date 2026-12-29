@@ -13,7 +13,7 @@ let london: string;
 beforeAll(async () => {
   office = await openBoxOffice();
   owner = (await office.colleague("owner")).token;
-  staff = (await office.colleague("staff")).token;
+  staff = (await office.colleague("eventManager")).token;
   artists = (
     await addMusicGroups(office.db, [
       { name: "Zinc Parade" },
@@ -459,8 +459,9 @@ describe("who may change what", () => {
           change,
           expected,
         ]);
-    expect((await send("publish", staff, ref(made))).code).toBe("forbidden");
     expect(await entries(made.id)).toEqual(["MusicEvent.created"]);
+    // An event manager may publish (RFC-007).
+    expect((await send("publish", staff, ref(made))).code).toBeUndefined();
   });
 
   it("stops when the session is signed out or 12 hours old", async () => {
@@ -490,7 +491,7 @@ describe("who may change what", () => {
     const both = await office.colleague("owner");
     await office.sql.query(
       `insert into "OrganizationRole" ("userId", "organizationId", "roleId", kind)
-       select $1, $2, id, kind from "Role" where name = 'staff'`,
+       select $1, $2, id, kind from "Role" where name = 'eventManager'`,
       [both.id, at.uuid],
     );
     const { concert } = await send("create", both.token, {
@@ -498,9 +499,9 @@ describe("who may change what", () => {
       musicEvent: plan(),
     });
     expect(concert.sales.income).toBeNull();
-    expect((await send("publish", both.token, ref(concert))).code).toBe(
-      "forbidden",
-    );
+    const theirs = await send("publish", both.token, ref(concert));
+    expect(theirs.code).toBeUndefined();
+    expect(theirs.concert.sales.income).toBeNull();
     const ours = await send("publish", both.token, ref(await make()));
     expect(ours.concert.sales.income).toBe("0.00");
   });
@@ -789,7 +790,7 @@ describe("what may be cached", () => {
 
 describe("the audit log", () => {
   it("says who did what, for which organiser", async () => {
-    const { id, token } = await office.colleague("staff");
+    const { id, token } = await office.colleague("eventManager");
     const { concert } = await send("create", token, {
       organizerId: writeId("Organization", office.organizerId),
       musicEvent: plan(),

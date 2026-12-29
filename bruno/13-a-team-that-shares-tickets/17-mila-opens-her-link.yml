@@ -1,0 +1,41 @@
+info:
+  name: Mila opens her link
+  type: graphql
+  seq: 17
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query LinkedTicketInvitation($code: String!) {
+        linkedTicketInvitation(code: $code) {
+          kind
+          ticketCount
+          total
+          musicEvent {
+            name
+          }
+        }
+      }
+    variables: |-
+      { "code": "{{milaCode}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("mila"));
+    - type: tests
+      code: |-
+        test("shows the full price: 40.00 and our fee", () => {
+          expect(res.body.data.linkedTicketInvitation.total).to.equal("42.59");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,47 @@
+info:
+  name: Sign up as Olga, with an account of her own
+  type: graphql
+  seq: 2
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SignUp($input: SignUpInput!) {
+        signUp(input: $input) {
+          token
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "name": "Olga Organiser",
+          "email": "{{olgaEmail}}",
+          "passphrase": "a long and quiet passphrase",
+          "addsGuestOrders": false
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("olgaEmail", `olga.team.${Date.now()}@example.com`);
+    - type: after-response
+      code: |-
+        bru.setVar("olga", res.body.data.signUp.token);
+        bru.setVar("token", res.body.data.signUp.token);
+    - type: tests
+      code: |-
+        test("signs her in", () => {
+          expect(res.body.data.signUp.token).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

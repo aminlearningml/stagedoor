@@ -36,7 +36,7 @@ runtime:
       code: |-
         test("has an owner and a colleague of the same organiser, and support and admin", () => {
           const { demoAccounts } = res.body.data;
-          expect(demoAccounts.map((one) => one.roleName)).to.eql(["owner", "staff", "support", "admin"]);
+          expect(demoAccounts.map((one) => one.roleName)).to.eql(["owner", "eventManager", "support", "admin"]);
           expect(demoAccounts[0].organizer).to.eql(demoAccounts[1].organizer);
         });
 

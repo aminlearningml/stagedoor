@@ -87,6 +87,8 @@ export function orderEmail(
   const when = (moment: Date) =>
     `${dayInWords(timeZone, moment)}, ${timeInWords(timeZone, moment)}`;
   const change = concert.lastChange;
+  // A gift: nothing was paid, so no email speaks of money.
+  const isGift = current.totalInCents === 0;
 
   // Written with the facts of now: the concert may have changed again since it was saved.
   const now =
@@ -109,15 +111,21 @@ export function orderEmail(
     paragraphs = [
       `${concert.name} is cancelled.`,
       // Nothing yet, when this was saved for an earlier change.
-      back > 0
-        ? `You get ${amount(back)} back. You don't have to do anything.`
-        : "Your money comes back. You don't have to do anything.",
+      ...(isGift
+        ? []
+        : [
+            back > 0
+              ? `You get ${amount(back)} back. You don't have to do anything.`
+              : "Your money comes back. You don't have to do anything.",
+          ]),
     ];
   } else if (now === "musicEventPostponed") {
     subject = `Postponed: ${concert.name}`;
     paragraphs = [
       `${concert.name} is postponed. There is no new date yet.`,
-      "Your tickets stay valid. You can also return them, and get your money back.",
+      isGift
+        ? "Your tickets stay valid. You can also return them."
+        : "Your tickets stay valid. You can also return them, and get your money back.",
     ];
   } else if (now === "musicEventMoved") {
     const isNewDate = change?.kind === "rescheduled";
@@ -131,7 +139,7 @@ export function orderEmail(
         ? `It is now at ${place}, and no longer at ${change.previousLocation.name}.`
         : `The venue: ${place}.`,
       "Your tickets stay valid.",
-      ...(change?.refundDeadlineDate
+      ...(change?.refundDeadlineDate && !isGift
         ? [
             `Can't come? Return them before ${when(change.refundDeadlineDate)}, and get your money back at once.`,
           ]
@@ -152,7 +160,9 @@ export function orderEmail(
     paragraphs =
       request.requestStatus === "approved"
         ? [
-            `You get ${amount(request.amountInCents)} back for:`,
+            isGift
+              ? "You returned:"
+              : `You get ${amount(request.amountInCents)} back for:`,
             tickets.join("; "),
           ]
         : [

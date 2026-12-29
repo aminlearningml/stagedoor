@@ -534,3 +534,37 @@ describe("a seat of a returned ticket", () => {
     expect((await concert.left()).pools[1]).toBe(19);
   });
 });
+
+it("keeps the chosen seats for a link, and gives them to who takes it", async () => {
+  const concert = await seated();
+  const [a, b] = (await seatsOf(1)) as [string, string];
+  const { token } = await office.colleague("owner", office.organizerId, {
+    isShared: false,
+  });
+  await office.ask("setLimit", token, {
+    input: { musicEventId: concert.id, ticketLimit: 4 },
+  });
+  const share = (seatIds: string[]) =>
+    office.ask("share", token, {
+      input: {
+        offerId: concert.balcony,
+        kind: "gift",
+        label: "Noa",
+        ticketCount: 2,
+        seatIds,
+      },
+    });
+  expect((await share([a])).field).toBe("seatIds");
+  const made = await share([a, b]);
+  const { code } = made.data!["shareOffer"] as { code: string };
+  expect(await taken(concert)).toEqual([a, b]);
+  expect((await share([a, b])).code).toBe("seatTaken");
+  const guest = await office.guest();
+  const got = await office.ask("take", guest, {
+    input: { code, email: "noa@example.com" },
+  });
+  const { id } = got.data!["acceptTicketInvitation"] as { id: string };
+  expect(seatsByName(await orderSeats(guest, id))).toEqual({
+    Balcony: [a, b],
+  });
+});

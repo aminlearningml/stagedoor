@@ -1,0 +1,40 @@
+info:
+  name: Refuse a fourth ticket
+  type: graphql
+  seq: 14
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation ShareOffer($input: ShareOfferInput!) {
+        shareOffer(input: $input) {
+          code
+          invitation {
+            ticketCount
+            invitationStatus
+          }
+        }
+      }
+    variables: |-
+      { "input": { "offerId": "{{offerId}}", "kind": "gift", "label": "Sam", "ticketCount": 1 } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("joris"));
+    - type: tests
+      code: |-
+        test("stops at what he chose", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("shareLimit");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

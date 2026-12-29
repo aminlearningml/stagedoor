@@ -33,13 +33,16 @@ export async function createOrganizer(
     if (account!.isShared)
       throw refusal("sharedAccount", "A demo account can't start an organiser");
     const name = checkText("name", input.name, { min: 2, max: 60 });
+    // An event manager of someone else can still start their own (RFC-007).
     const [has] = await transaction
       .select({ id: organizationRole.id })
       .from(organizationRole)
+      .innerJoin(role, eq(role.id, organizationRole.roleId))
       .where(
         and(
           eq(organizationRole.userId, userId),
           eq(organizationRole.kind, "organizer"),
+          eq(role.name, "owner"),
           isNull(organizationRole.dateEnded),
         ),
       )

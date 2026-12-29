@@ -1,0 +1,38 @@
+info:
+  name: Olga removes Joris
+  type: graphql
+  seq: 25
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation RemoveMember($input: RemoveMemberInput!) {
+        removeMember(input: $input) {
+          members {
+            name
+          }
+        }
+      }
+    variables: |-
+      { "input": { "organizerId": "{{organizerId}}", "memberId": "{{memberId}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("is alone again", () => {
+          expect(res.body.data.removeMember.members).to.have.length(1);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

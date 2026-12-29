@@ -1,4 +1,5 @@
 // Fees, discount codes, the balance and payouts (RFC-007, sections 7 to 10).
+import { readdirSync, readFileSync } from "node:fs";
 import {
   afterAll,
   beforeAll,
@@ -8,9 +9,11 @@ import {
   it,
   vi,
 } from "vitest";
+import { connectDatabase } from "../src/database.ts";
 import { writeId } from "../src/ids.ts";
 import { saveTerms } from "../src/modules/billing/index.ts";
 import { openBoxOffice } from "./box-office.ts";
+import { freshDatabase } from "./fresh-database.ts";
 
 let office: Awaited<ReturnType<typeof openBoxOffice>>;
 let admin: string;
@@ -41,7 +44,7 @@ async function organiser() {
     id: writeId("Organization", id),
     owner: owner.token,
     ownerId: owner.id,
-    staff: (await office.colleague("staff", id, own)).token,
+    staff: (await office.colleague("eventManager", id, own)).token,
   };
 }
 type Organiser = Awaited<ReturnType<typeof organiser>>;
@@ -628,4 +631,97 @@ describe("paying an organiser", () => {
       "forbidden",
     );
   });
+});
+
+it("gives the fee back after a move, also for a request from before it", async () => {
+  const by = await organiser();
+  // It starts in 3 days, so the organiser's yes alone isn't enough.
+  const at = await concert(by);
+  await office.sql.query(
+    `update "MusicEvent" set "startDate" = now() + interval '3 days' where id = $1`,
+    [at.uuid],
+  );
+  const early = await buy(at, 2);
+  const late = await buy(at, 1);
+  await requestRefund(early);
+  await data("moveConcert", by.owner, {
+    input: {
+      musicEventId: at.id,
+      version: 1,
+      placeId: writeId("Place", office.placeId),
+      startDate: inDays(60),
+    },
+  });
+  await accept(by, early);
+  await office.runJob();
+  // 10.50 and the fee of 1.41.
+  expect((await early.now()).payment!.refunds).toEqual([
+    { reason: "eventMoved", amountInCents: 1191 },
+  ]);
+  // And the rest of the same payment, and then another payment.
+  const rest = (await early.now()).orderedItem[0]!.tickets[1]!.id;
+  await data("requestRefund", early.guest, {
+    input: { orderId: early.id, ticketIds: [rest], reason: "ill" },
+  });
+  await requestRefund(late);
+  await office.runJob();
+  expect((await early.now()).refundedInCents).toBe(2382);
+  const found = await entries(by);
+  const of = (kind: string) =>
+    found.filter((one) => one.kind === kind).map((one) => one.amountInCents);
+  expect(of("refund")).toEqual([-1050, -1050, -1050]);
+  // Once for each payment, however many times its tickets go back.
+  expect(of("paymentCost")).toEqual([-32, -32]);
+});
+
+/** A paid order with a refund, as the tables of before this step held it. */
+const oldSale = (reservation: string, total: number, reason: string) => `
+      with o as (insert into "Order" ("customerId", "organizerId", "musicEventId",
+          "idempotencyKey", "requestHash", "orderStatus", "ticketCount", "totalInCents",
+          "priceCurrency", "dateClosed")
+        values (uuidv7(), '00000000-0000-0000-0000-000000000001',
+          '00000000-0000-0000-0000-000000000002', uuidv7()::text, 'x',
+          '${reservation === "confirmed" ? "paid" : "expired"}', 2, ${total}, 'EUR',
+          ${reservation === "confirmed" ? "null" : "now()"}) returning id),
+      h as (insert into "Reservation" ("orderId", "reservationStatus", expires, "dateEnded")
+        select id, '${reservation}', now(), now() from o),
+      p as (insert into "Payment" ("orderId", "amountInCents", "paymentStatus", "dateEnded",
+          "refundedInCents")
+        select id, ${total}, 'complete', now(), 1000 from o returning id),
+      r as (insert into "Refund" ("paymentId", "amountInCents", reason)
+        select id, 1000, '${reason}' from p returning id)
+      insert into "RefundItem" ("refundId", "ticketId", "priceInCents")
+      select id, uuidv7(), 1000 from r where '${reason}' <> 'latePayment'`;
+
+it("writes the balance of what was sold and refunded before this step", async () => {
+  const fresh = await freshDatabase();
+  const database = connectDatabase(fresh.url);
+  const run = (statement: string) => database.db.execute(statement);
+  try {
+    await run("drop schema public cascade; create schema public");
+    const folder = new URL("../migrations/", import.meta.url);
+    const files = readdirSync(folder)
+      .filter((name) => name.endsWith(".sql"))
+      .toSorted();
+    const step = files.findIndex((name) => name.startsWith("0013_"));
+    const migrate = async (names: string[]) => {
+      for (const name of names)
+        await run(readFileSync(new URL(name, folder), "utf8"));
+    };
+    await migrate(files.slice(0, step));
+    // One order that was paid and partly refunded, and one payment that came too late.
+    await run(oldSale("confirmed", 2000, "requested"));
+    await run(oldSale("released", 3000, "latePayment"));
+    await migrate(files.slice(step));
+    const { rows } = await database.db.execute(
+      `select kind, "amountInCents" from "BalanceEntry" order by "amountInCents"`,
+    );
+    expect(rows).toEqual([
+      { kind: "refund", amountInCents: -1000 },
+      { kind: "sale", amountInCents: 2000 },
+    ]);
+  } finally {
+    await database.close();
+    await fresh.drop();
+  }
 });

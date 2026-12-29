@@ -1,0 +1,39 @@
+info:
+  name: Joris chooses to share 3 tickets
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SetSharedTicketLimit($input: SetSharedTicketLimitInput!) {
+        setSharedTicketLimit(input: $input) {
+          sharing {
+            ticketLimit
+            ticketsShared
+          }
+        }
+      }
+    variables: |-
+      { "input": { "musicEventId": "{{concertId}}", "ticketLimit": 3 } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("joris"));
+    - type: tests
+      code: |-
+        test("nothing is shared yet", () => {
+          expect(res.body.data.setSharedTicketLimit.sharing).to.deep.equal({ ticketLimit: 3, ticketsShared: 0 });
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

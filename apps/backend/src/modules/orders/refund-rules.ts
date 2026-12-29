@@ -15,7 +15,11 @@ interface Concert {
 }
 
 export function refundOption(
-  order: { orderStatus: string; musicEventVersion: number },
+  order: {
+    orderStatus: string;
+    musicEventVersion: number;
+    totalInCents: number;
+  },
   concert: Concert,
   now: Date,
 ): RefundOption {
@@ -25,6 +29,8 @@ export function refundOption(
     hasStarted(concert, now)
   )
     return "none";
+  // Nothing was paid, so nobody has to accept it: a gift (RFC-007, section 9).
+  if (order.totalInCents === 0) return "atOnce";
   const change = concert.lastChange;
   if (!change || change.version <= order.musicEventVersion) return "onRequest";
   // No deadline while there is no new date.

@@ -31,7 +31,9 @@ export type Permission =
   | "PlatformIncome.view"
   | "Payout.view"
   | "PayoutAccount.edit"
-  | "DiscountCode.edit";
+  | "DiscountCode.edit"
+  | "TicketInvitation.edit"
+  | "OrganizationRole.edit";
 
 /**
  * The roles that this user has now, at organisers or for the platform. Read at every request, so

@@ -143,6 +143,7 @@ export async function findSale(db: Db, musicEventId: string) {
       priceInCents: row.priceInCents,
       priceCurrency: row.priceCurrency,
       isForSale: isForSale(row, found.musicEvent, now),
+      isWithdrawn: row.offerStatus === "withdrawn",
       /** The area whose seats the customer chooses. Null when there are none to choose. */
       seatedAreaId:
         seatMaps.area(row.seatMapAreaId)?.kind === "seated"
@@ -311,3 +312,26 @@ export function organizer(id: string, names: Map<string, string>) {
 }
 
 export const price = (cents: number): string => (cents / 100).toFixed(2);
+
+export async function findOfferConcert(
+  db: Db,
+  offerId: string,
+): Promise<string | undefined> {
+  const [found] = await db
+    .select({ musicEventId: offer.musicEventId })
+    .from(offer)
+    .where(eq(offer.id, offerId));
+  return found?.musicEventId;
+}
+
+/** By ID, also of ticket types that aren't sold any more. */
+export async function findOfferNames(
+  db: Db,
+  ids: string[],
+): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ id: offer.id, name: offer.name })
+    .from(offer)
+    .where(inArray(offer.id, ids));
+  return new Map(rows.map((row) => [row.id, row.name]));
+}

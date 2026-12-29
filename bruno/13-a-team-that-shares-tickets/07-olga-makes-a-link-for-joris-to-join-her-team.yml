@@ -1,0 +1,42 @@
+info:
+  name: Olga makes a link for Joris to join her team
+  type: graphql
+  seq: 7
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation CreateTeamInvitation($input: CreateTeamInvitationInput!) {
+        createTeamInvitation(input: $input) {
+          code
+          invitation {
+            invitationStatus
+          }
+        }
+      }
+    variables: |-
+      { "input": { "organizerId": "{{organizerId}}", "label": "Joris" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: after-response
+      code: |-
+        bru.setVar("teamCode", res.body.data.createTeamInvitation.code);
+    - type: tests
+      code: |-
+        test("shows the code once", () => {
+          expect(res.body.data.createTeamInvitation.code).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

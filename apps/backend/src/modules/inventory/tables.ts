@@ -76,7 +76,11 @@ export const reservation = pgTable(
   {
     id: id(),
     dateCreated: moment("dateCreated").notNull().defaultNow(),
-    orderId: uuid("orderId").notNull().unique("Reservation_orderId"),
+    /** Empty while a link holds the tickets and nobody took them (RFC-007, section 11). */
+    orderId: uuid("orderId").unique("Reservation_orderId"),
+    ticketInvitationId: uuid("ticketInvitationId").unique(
+      "Reservation_ticketInvitationId",
+    ),
     reservationStatus: text("reservationStatus", {
       enum: ["hold", "confirmed", "released"],
     })
@@ -90,6 +94,10 @@ export const reservation = pgTable(
     index("Reservation_expires")
       .on(table.expires)
       .where(sql`${table.reservationStatus} = 'hold'`),
+    check(
+      "Reservation_owner",
+      sql`${table.orderId} is not null or ${table.ticketInvitationId} is not null`,
+    ),
     check(
       "Reservation_reservationStatus",
       sql`${table.reservationStatus} in ('hold', 'confirmed', 'released')`,
@@ -112,9 +120,8 @@ export const reservationItem = pgTable(
     stockId: uuid("stockId")
       .notNull()
       .references(() => stock.id),
-    orderItemId: uuid("orderItemId")
-      .notNull()
-      .unique("ReservationItem_orderItemId"),
+    /** Empty while there is no order. */
+    orderItemId: uuid("orderItemId").unique("ReservationItem_orderItemId"),
     quantity: integer("quantity").notNull(),
     /** Per ticket, of a discount code. It lowers the income of the organiser (RFC-007). */
     discountInCents: integer("discountInCents").notNull().default(0),

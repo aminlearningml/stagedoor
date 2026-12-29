@@ -10,6 +10,8 @@ type Action =
   | `FeePromotion.${"started" | "ended"}`
   | "PayoutAccount.changed"
   | `DiscountCode.${"created" | "paused" | "resumed"}`
+  | `TicketInvitation.${"created" | "withdrawn"}`
+  | `OrganizationRole.${"invited" | "joined" | "removed" | "left"}`
   | `Organization.${"created" | "blocked" | "unblocked"}`
   | `User.${"signedUp" | "passwordChanged" | "passwordReset" | "blocked" | "unblocked"}`;
 

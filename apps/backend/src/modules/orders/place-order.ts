@@ -96,7 +96,7 @@ export async function placeOrder(
       .returning();
     const no = await holdTickets(
       transaction,
-      added.id,
+      { orderId: added.id },
       musicEventId,
       lines.map((line) => ({
         orderItemId: line.id,
@@ -131,11 +131,12 @@ interface Item {
 }
 
 /** For a seated area: as many different seats of it as tickets. Otherwise none (RFC-006). */
-async function checkSeats(
+export async function checkSeats(
   db: Db,
   lines: (Pick<Item, "orderQuantity" | "seatIds"> & {
     seatedAreaId: string | null;
   })[],
+  fieldOf = (line: number) => `orderedItem.${line}.seatIds`,
 ): Promise<void> {
   const seats = await findSeats(
     db,
@@ -143,7 +144,7 @@ async function checkSeats(
   );
   const seen = new Set<string>();
   for (const [index, line] of lines.entries()) {
-    const field = `orderedItem.${index}.seatIds`;
+    const field = fieldOf(index);
     if (!line.seatedAreaId) {
       if (line.seatIds.length > 0)
         throw wrongField(field, "These tickets have no numbered seats");

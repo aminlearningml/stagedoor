@@ -233,7 +233,11 @@ export async function answerAsOrganizer(
     const isStagedoor = !!platform?.permissions.includes(
       "RefundRequest.decide",
     );
-    const isApproved = isStagedoor || isInTime(request.dateCreated, concert);
+    // After a move it is a right, also for a request from before it: nobody reviews that.
+    const isApproved =
+      isStagedoor ||
+      isInTime(request.dateCreated, concert) ||
+      refundOption(found, concert, await databaseNow(transaction)) === "atOnce";
     await transaction
       .update(refundRequest)
       .set({

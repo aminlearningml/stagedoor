@@ -185,11 +185,9 @@ const makePayout = (
     await transaction
       .update(balanceEntry)
       .set({ payoutId: added!.id })
+      // As one parameter: a query takes at most 65,535, and a large concert has more sales.
       .where(
-        inArray(
-          balanceEntry.id,
-          taken.map((one) => one.id),
-        ),
+        sql`${balanceEntry.id} = any(${sql.param(taken.map((one) => one.id))}::uuid[])`,
       );
   });
 

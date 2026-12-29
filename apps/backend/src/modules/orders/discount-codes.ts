@@ -91,11 +91,12 @@ export const findCodes = (
     .where(eq(discountCode.musicEventId, musicEventId))
     .orderBy(asc(discountCode.id));
 
-/** The concert, when this user may change its codes. */
-async function openConcert(
+/** The concert, when this user has this permission at its organiser. */
+export async function openConcert(
   db: Db,
   userId: string,
   musicEventId: string | undefined,
+  needed: "DiscountCode.edit" | "TicketInvitation.edit",
   notFound = refusal("notFound", "We can't find this concert"),
 ) {
   const concert =
@@ -103,9 +104,9 @@ async function openConcert(
   const permissions =
     concert && (await findPermissions(db, userId, concert.organizerId));
   if (!permissions) throw notFound;
-  if (!permissions.has("DiscountCode.edit"))
+  if (!permissions.has(needed))
     throw refusal("forbidden", "Your role doesn't allow this");
-  if (await isBarredAsShared(db, userId, "DiscountCode.edit"))
+  if (await isBarredAsShared(db, userId, needed))
     throw refusal(
       "sharedAccount",
       "A shared demo account can't do this: make your own account",
@@ -113,7 +114,10 @@ async function openConcert(
   return concert;
 }
 
-async function checkNotBlocked(db: Db, organizerId: string): Promise<void> {
+export async function checkNotBlocked(
+  db: Db,
+  organizerId: string,
+): Promise<void> {
   if ((await findOrganizerStanding(db, organizerId)).isBlocked)
     throw refusal("organizerBlocked", "This organiser is blocked");
 }
@@ -130,6 +134,7 @@ export async function createCode(
       transaction,
       userId,
       musicEventId,
+      "DiscountCode.edit",
     );
     await checkNotBlocked(transaction, organizerId);
     const code = normalCode(input.code);
@@ -200,6 +205,7 @@ export async function setCodePaused(
       transaction,
       userId,
       found?.musicEventId,
+      "DiscountCode.edit",
       notFound,
     );
     if (!isPaused) await checkNotBlocked(transaction, organizerId);

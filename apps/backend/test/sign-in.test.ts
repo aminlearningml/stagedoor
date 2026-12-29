@@ -53,26 +53,30 @@ describe("signing in", () => {
             "MusicEvent.view",
             "MusicEvent.viewIncome",
             "Offer.pause",
+            "OrganizationRole.edit",
             "PayoutAccount.edit",
             "Payout.view",
             "RefundRequest.decide",
+            "TicketInvitation.edit",
           ],
         },
       ],
     });
   });
 
-  it("gives staff fewer permissions", async () => {
-    const staff = await office.colleague("staff");
+  it("gives an event manager fewer permissions", async () => {
+    const staff = await office.colleague("eventManager");
     expect(await currentUser(staff.token)).toMatchObject({
       organizationRole: [
         {
-          roleName: "staff",
+          roleName: "eventManager",
           permissions: [
             "DiscountCode.edit",
             "MusicEvent.edit",
+            "MusicEvent.publish",
             "MusicEvent.view",
             "Offer.pause",
+            "TicketInvitation.edit",
           ],
         },
       ],
@@ -116,7 +120,7 @@ describe("signing in", () => {
     await addRegisteredUser(office.db, {
       ...login,
       name: "Long",
-      roleName: "staff",
+      roleName: "eventManager",
       organizerId: office.organizerId,
     });
     expect(await tokenOf(login.email, login.passphrase)).toBeTruthy();
@@ -126,7 +130,7 @@ describe("signing in", () => {
   });
 
   it("refuses a password that has ended", async () => {
-    const { id, email, passphrase } = await office.colleague("staff");
+    const { id, email, passphrase } = await office.colleague("eventManager");
     await office.sql.query(
       `update "Credential" set "dateEnded" = now() where "userId" = $1`,
       [id],
@@ -353,7 +357,7 @@ describe("the tables", () => {
     const addCredential = `insert into "Credential" ("userId", kind, "secretHash") values ($1, 'password', 'x')`;
     const again = `insert into "OrganizationRole" ("userId", "organizationId", "roleId", kind)
       select "userId", "organizationId", "roleId", kind from "OrganizationRole" where "userId" = $1 limit 1`;
-    const { id } = await office.colleague("staff");
+    const { id } = await office.colleague("eventManager");
     for (const [table, statement] of [
       ["Credential", addCredential],
       ["OrganizationRole", again],

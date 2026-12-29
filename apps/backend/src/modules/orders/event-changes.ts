@@ -10,10 +10,11 @@ import {
 } from "../catalog/index.ts";
 import { findTickets } from "../inventory/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
+import { withdrawInvitationsOf } from "./invitation-jobs.ts";
 import { releaseOrder } from "./release.ts";
 import type { RefundSoon } from "./requests.ts";
 import { returnAndRefund } from "./returns.ts";
-import { order, refundRequest } from "./tables.ts";
+import { order, refundRequest, ticketInvitation } from "./tables.ts";
 import { tellAboutChange } from "./tell.ts";
 
 /** A run stops after this, and the next one continues. */
@@ -49,6 +50,8 @@ export async function handleChange(
     inArray(order.orderStatus, ["paymentDue", "paid"]),
     isCancelled ? undefined : lt(order.toldMusicEventVersion, change.version),
   );
+  // Before the orders, so an order that was made just now is found below.
+  if (isCancelled) await withdrawInvitationsOf(db, change.musicEventId);
   const found = await db
     .select({ id: order.id })
     .from(order)
@@ -71,12 +74,18 @@ export async function handleChange(
     }
   }
   if (refunded) await jobs.refundSoon(db);
-  const [left] = await db
-    .select({ id: order.id })
-    .from(order)
-    .where(waiting)
-    .limit(1);
-  if (!left) await markHandled(db, change.musicEventId, change.version);
+  // One statement, so that someone who takes a link right now is still seen (RFC-007).
+  const links = isCancelled
+    ? sql`exists (select 1 from ${ticketInvitation} where ${and(
+        eq(ticketInvitation.musicEventId, change.musicEventId),
+        eq(ticketInvitation.invitationStatus, "open"),
+      )})`
+    : sql`false`;
+  const { rows } = await db.execute<{ isLeft: boolean }>(
+    sql`select exists (select 1 from ${order} where ${waiting}) or ${links} as "isLeft"`,
+  );
+  if (!rows[0]!.isLeft)
+    await markHandled(db, change.musicEventId, change.version);
 }
 
 /** True when money goes back. */

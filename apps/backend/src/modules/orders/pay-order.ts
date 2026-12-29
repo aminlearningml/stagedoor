@@ -11,9 +11,9 @@ import type {
 } from "../../payment-simulator.ts";
 import { addSale } from "../billing/index.ts";
 import { findConcertState } from "../catalog/index.ts";
-import { findEmail, findKnownAccount, saveEmail } from "../identity/index.ts";
-import { confirmHold } from "../inventory/index.ts";
-import { saveConfirmation, type SendSoon } from "../notifications/index.ts";
+import { findKnownAccount, saveEmail } from "../identity/index.ts";
+import type { SendSoon } from "../notifications/index.ts";
+import { completeOrder } from "./finish.ts";
 import { isOf } from "./queries.ts";
 import { tellAboutChange } from "./tell.ts";
 import { order, orderItem, payment, refund } from "./tables.ts";
@@ -142,7 +142,7 @@ async function finishPayment(
       lines.reduce((sum, line) => sum + cents(line) * line.orderQuantity, 0);
     const concert = await findConcertState(transaction, found.musicEventId);
     const change = concert?.lastChange;
-    if (!(await confirmHold(transaction, found.id))) {
+    if (!(await completeOrder(transaction, sendSoon, found))) {
       // Too late: the tickets are back on sale. The job sends the money back.
       const isCancelled = concert?.eventStatus === "cancelled";
       await transaction.insert(refund).values({
@@ -159,21 +159,12 @@ async function finishPayment(
         await tellAboutChange(transaction, sendSoon, found, change);
       return;
     }
-    await transaction
-      .update(order)
-      .set({ orderStatus: "paid" })
-      .where(eq(order.id, found.id));
     const { organizerId, musicEventId, priceCurrency } = found;
     await addSale(
       transaction,
       ofAll((line) => line.priceInCents - line.discountInCents),
       { organizerId, musicEventId, priceCurrency, sourceId: id },
     );
-    await saveConfirmation(transaction, sendSoon, {
-      orderId: found.id,
-      customerId: found.customerId,
-      email: await findEmail(transaction, found.customerId),
-    });
     // The concert changed while they held the tickets. A cancellation is for its own job,
     // which also gives the money back.
     if (
