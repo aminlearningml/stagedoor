@@ -107,7 +107,10 @@ export default async function ShareTicketsPage({
             path={`${concertPath(concert.id)}/share`}
             offers={offers.map((one) => ({
               id: one.id,
-              name: one.name,
+              // Two areas can each have a type with the same name.
+              name: one.seatMapArea
+                ? `${one.name}, ${one.seatMapArea.name}`
+                : one.name,
               priceInCents: one.customerPriceInCents,
             }))}
             offerId={canShare ? canShare.id : undefined}
@@ -133,7 +136,6 @@ export default async function ShareTicketsPage({
             o.columns.status,
           ]}
           rows={invitations.map((one) => {
-            const sold = offers.find((each) => each.name === one.offerName);
             const seats = seatWords(t, one.seats);
             return {
               id: one.id,
@@ -143,12 +145,7 @@ export default async function ShareTicketsPage({
                   t.organizer.orders.item(one.ticketCount, one.offerName),
                   ...(seats ? [seats] : []),
                 ].join(", "),
-                one.kind === "gift" || !sold
-                  ? o.gift
-                  : t.price(
-                      sold.customerPriceInCents * one.ticketCount,
-                      concert.priceCurrency,
-                    ),
+                one.kind === "gift" ? o.gift : o.theyPay,
                 <LinkRow key="status">
                   {statusOf(one)}
                   {one.invitationStatus === "open" && (

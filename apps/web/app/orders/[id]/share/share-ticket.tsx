@@ -31,7 +31,11 @@ export function ShareTicket({
   const { isPending, answer, change } = useChange();
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<TicketInvitationKind>("paid");
-  const [made, setMade] = useState<{ name: string; code: string }>();
+  const [made, setMade] = useState<{
+    id: string;
+    name: string;
+    code: string;
+  }>();
 
   const make = () =>
     change(async () => {
@@ -39,7 +43,8 @@ export function ShareTicket({
         kind,
         label,
       });
-      if (next.linkCode) setMade({ name: label.trim(), code: next.linkCode });
+      if (next.linkCode && next.linkId)
+        setMade({ id: next.linkId, name: label.trim(), code: next.linkCode });
       router.refresh();
       return next;
     });
@@ -48,17 +53,18 @@ export function ShareTicket({
       const next = await sendChange(
         `/api/ticket-links/${invitationId}/withdraw`,
       );
-      if (!next.code) setMade(undefined);
       router.refresh();
       return next;
     });
 
   const isOpen =
     ticketStatus === "valid" && invitation?.invitationStatus === "open";
+  // Not when that link was used or taken back since, also in another tab.
+  const shown = isOpen && made?.id === invitation.id ? made : undefined;
   return (
     <>
-      {made && (isOpen || isShareable) && (
-        <NewLink path="/tickets-for-you" {...made} />
+      {shown && (
+        <NewLink path="/tickets-for-you" name={shown.name} code={shown.code} />
       )}
       {isOpen && (
         <>
@@ -69,7 +75,7 @@ export function ShareTicket({
             </Status>
           </p>
           <p>{share.keeps}</p>
-          {!made && <p>{share.lost}</p>}
+          {!shown && <p>{share.lost}</p>}
           <Button
             variant="secondary"
             isWide
@@ -80,7 +86,7 @@ export function ShareTicket({
           </Button>
         </>
       )}
-      {!isOpen && isShareable && !made && (
+      {!isOpen && isShareable && (
         <Form label={share.title} onSubmit={make}>
           <TextField
             label={share.who}

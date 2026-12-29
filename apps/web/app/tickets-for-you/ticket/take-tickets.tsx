@@ -41,6 +41,7 @@ export function TakeTickets({
       if (guest.code) return guest;
       const next = await sendChange("/tickets-for-you/accept", {
         mark,
+        isGuest: !accountEmail,
         ...(asksEmail && { email: nameOf(name) + addressEnding }),
       });
       if (!next.orderId) return next;

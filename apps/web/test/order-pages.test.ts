@@ -776,3 +776,51 @@ describe("sharing a ticket", () => {
     expect((await visitShare(ticket(1))).buttons).toEqual([]);
   });
 });
+
+/** An order without a ticket of its own any more. */
+const endedOrder = (ticketStatus: "shared" | "cancelled") => ({
+  orderStatus: "cancelled" as const,
+  orderedItem: [
+    line("Standing", 1, 6000, { tickets: [ticket(1, { ticketStatus })] }),
+  ],
+});
+
+describe("the money of a ticket that went to a friend", () => {
+  const musicEvent = {
+    ...order().musicEvent,
+    eventStatus: "cancelled",
+  } as const;
+
+  it("promises none to who got a gift, and says to the giver what comes back", async () => {
+    const friend = await visitOrder({
+      ...endedOrder("cancelled"),
+      musicEvent,
+      totalInCents: 0,
+    });
+    expect(friend.words).toContain("no money comes back to you");
+    expect(friend.words).not.toContain("comes back by itself");
+    const giver = await visitOrder({ ...endedOrder("shared"), musicEvent });
+    expect(giver.words).toContain("for gifts comes back by itself");
+    const returned = await visitOrder(endedOrder("shared"));
+    expect(returned.words).toContain("You or your friends returned");
+  });
+
+  it("promises none to who got a gift after a change either", async () => {
+    const postponed = {
+      orderStatus: "paid",
+      musicEvent: { ...musicEvent, eventStatus: "postponed" },
+      lastChange: {
+        kind: "postponed",
+        previousStartDate: null,
+        previousLocation: null,
+        refundDeadlineDate: null,
+      },
+    } as const;
+    expect((await visitOrder(postponed)).words).toContain(
+      "get everything back",
+    );
+    expect(
+      (await visitOrder({ ...postponed, totalInCents: 0 })).words,
+    ).not.toContain("get everything back");
+  });
+});

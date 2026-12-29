@@ -142,19 +142,29 @@ export function Summary({
 /** What changed about the concert since the order. Null when the order's own news says it. */
 export function changeWords(
   t: Words,
-  { lastChange, musicEvent }: Pick<AnyOrder, "lastChange" | "musicEvent">,
+  {
+    lastChange,
+    musicEvent,
+    totalInCents,
+  }: Pick<AnyOrder, "lastChange" | "musicEvent" | "totalInCents">,
 ): string[] {
   if (!lastChange) return [];
   const { kind, previousStartDate, previousLocation, refundDeadlineDate } =
     lastChange;
   const { timeZone, name } = musicEvent.location;
+  // Who got a gift paid nothing, so nothing comes back to them.
+  const isFree = totalInCents === 0;
   // What the organiser changes and what the visitor does are both shown on the venue's clock.
   const until = refundDeadlineDate
-    ? [t.change.returnBefore(t.moment(refundDeadlineDate, timeZone))]
+    ? [
+        (isFree ? t.change.returnBeforeFree : t.change.returnBefore)(
+          t.moment(refundDeadlineDate, timeZone),
+        ),
+      ]
     : [];
   switch (kind) {
     case "postponed":
-      return [t.change.postponed];
+      return [isFree ? t.change.postponedFree : t.change.postponed];
     case "rescheduled":
       return [
         t.change.rescheduled(

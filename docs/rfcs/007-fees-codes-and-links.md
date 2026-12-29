@@ -490,6 +490,8 @@ extend enum RefundReason {
 extend type Ticket {
   "The open or accepted link of this ticket, only for the customer who shares it."
   invitation: TicketInvitation
+  "Whether the caller can share it with a friend now, with shareTicket."
+  isShareable: Boolean!
 }
 
 extend type Query {

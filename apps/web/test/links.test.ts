@@ -131,7 +131,12 @@ describe("taking tickets", () => {
   };
 
   it("uses the code of the cookie as the guest, and forgets it", async () => {
-    const body = { mark: await mark(), email: "a@example.com", code: "other" };
+    const body = {
+      mark: await mark(),
+      isGuest: true,
+      email: "a@example.com",
+      code: "other",
+    };
     const asked = backendAnswers(taken);
     const answer = await take(change(body));
     expect(await answer.json()).toEqual({ orderId: "ord_1" });
@@ -149,7 +154,7 @@ describe("taking tickets", () => {
     // A demo account buys nothing.
     [true, "Bearer my-guest"],
   ])("with an account, shared: %s, sends %s", async (isShared, token) => {
-    const body = { mark: await mark() };
+    const body = { mark: await mark(), isGuest: isShared };
     cookies.set("dashboardSession", "my-account");
     const asked = backendAnswers({ ...account({ isShared }), ...taken });
     await take(change(body));
@@ -169,8 +174,18 @@ describe("taking tickets", () => {
     expect(asked).toEqual([]);
   });
 
+  it("takes nothing for someone other than the page asked", async () => {
+    const body = { mark: await mark(), isGuest: false };
+    const asked = backendAnswers({});
+    expect(await (await take(change(body))).json()).toEqual({
+      code: "otherSession",
+    });
+    expect(asked).toEqual([]);
+    expect(deleted).toEqual([]);
+  });
+
   it("keeps the link after a no, so someone can try again", async () => {
-    const body = { mark: await mark() };
+    const body = { mark: await mark(), isGuest: true };
     backendAnswers({ AcceptTicketInvitation: "alreadyHolding" });
     expect(await (await take(change(body))).json()).toEqual({
       code: "alreadyHolding",
@@ -259,12 +274,17 @@ describe("the page to join a team", () => {
 describe("the link of a customer", () => {
   it("is made and taken back by who bought the ticket", async () => {
     const asked = backendAnswers({
-      ShareTicket: { shareTicket: { code: "New_1" } },
+      ShareTicket: {
+        shareTicket: { code: "New_1", invitation: { id: "til_1" } },
+      },
       WithdrawTicketInvitation: { withdrawTicketInvitation: { id: "til_1" } },
     });
     const body = { kind: "gift", label: "Noa", ticketId: "tic_2" };
     const made = await share(change(body), at("tic_1"));
-    expect(await made.json()).toEqual({ linkCode: "New_1" });
+    expect(await made.json()).toEqual({
+      linkCode: "New_1",
+      linkId: "til_1",
+    });
     expect(made.headers.get("cache-control")).toBe("no-store");
     expect(asked[0]!.variables).toEqual({
       input: { ticketId: "tic_1", kind: "gift", label: "Noa" },

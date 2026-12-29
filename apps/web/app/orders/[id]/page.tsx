@@ -116,13 +116,16 @@ export default async function OrderPage({ params }: Props) {
                 orderId={order.id}
                 ticket={own.get(ticket.id)!}
               />
-              {canReturn && (
-                <TextLink
-                  href={`/orders/${order.id}/return?ticket=${ticket.id}`}
-                >
-                  {t.refund.returnOne}
-                </TextLink>
-              )}
+              {/* The backend refuses it while a friend is paying. */}
+              {canReturn &&
+                own.get(ticket.id)!.invitation?.invitationStatus !==
+                  "accepted" && (
+                  <TextLink
+                    href={`/orders/${order.id}/return?ticket=${ticket.id}`}
+                  >
+                    {t.refund.returnOne}
+                  </TextLink>
+                )}
             </LinkRow>
           )}
         />
@@ -215,13 +218,18 @@ function news(t: Words, order: Order): ReactNode {
       return (
         <>
           <p>
-            {hadTickets(order) || paymentStatus === "complete"
-              ? t.order.concertCancelled
-              : t.order.concertGone}
+            {!hadTickets(order) && paymentStatus !== "complete"
+              ? t.order.concertGone
+              : order.totalInCents === 0
+                ? t.order.concertCancelledFree
+                : hasShared(order)
+                  ? t.order.concertCancelledShared
+                  : t.order.concertCancelled}
           </p>
           {paymentStatus === "open" && <p>{t.order.maybeCharged}</p>}
         </>
       );
+    if (hasShared(order)) return <p>{t.order.returnedShared}</p>;
     return <p>{hadTickets(order) ? t.order.returned : t.order.letGo}</p>;
   }
   if (order.orderStatus === "expired") {
@@ -255,6 +263,12 @@ function news(t: Words, order: Order): ReactNode {
 /** Tickets exist only after the payment, so this order was paid once. */
 const hadTickets = (order: Order): boolean =>
   order.orderedItem.some((item) => item.tickets.length > 0);
+
+/** A friend got a ticket of this order. It also says so after that friend returned it. */
+const hasShared = (order: Order): boolean =>
+  order.orderedItem.some((item) =>
+    item.tickets.some((ticket) => ticket.ticketStatus === "shared"),
+  );
 
 /** Null when there is nothing to show, and "linked" for someone who only has the link. */
 async function load(

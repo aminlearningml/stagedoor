@@ -7,7 +7,7 @@ import type {
 } from "../generated/graphql.ts";
 import { askBackend, BackendRefused } from "./backend.ts";
 import { linkCookie } from "./link-cookie.ts";
-import { asCustomerChange, accountToken } from "./session.ts";
+import { accountToken, asCustomerChange, isGuestHere } from "./session.ts";
 
 // The links that give tickets or a place in a team (RFC-007, section 11). A code leaves the
 // address at once, and our own scripts only see the code of a link that someone just made.
@@ -52,6 +52,9 @@ const share = graphql(`
   mutation ShareTicket($input: ShareTicketInput!) {
     shareTicket(input: $input) {
       code
+      invitation {
+        id
+      }
     }
   }
 `);
@@ -147,9 +150,14 @@ export const teamLink = openedLink(
 /** Gives the ID of the order that the tickets are in. */
 export const acceptTickets = (
   mark: unknown,
+  /** Whether the page asked a guest, and not an account. */
+  isGuest: unknown,
   email: string | undefined,
 ): Promise<string> =>
   ticketsLink.use(mark, async (code) => {
+    // They signed in or out after the page opened, so the tickets would go to someone else.
+    if (isGuest !== (await isGuestHere()))
+      throw new BackendRefused("otherSession");
     const input = { code, ...(email !== undefined && { email }) };
     const answer = await askBackend(
       takeTickets,
@@ -171,10 +179,14 @@ export const acceptTeam = (mark: unknown): Promise<string> =>
     return answer.acceptTeamInvitation.id;
   });
 
-/** Gives the code of the new link, which exists only in this answer. */
-export const shareTicket = async (input: ShareTicketInput): Promise<string> =>
-  (await askBackend(share, { input }, await asCustomerChange())).shareTicket
-    .code;
+/** The code of the new link exists only in this answer. */
+export async function shareTicket(
+  input: ShareTicketInput,
+): Promise<{ linkCode: string; linkId: string }> {
+  const answer = await askBackend(share, { input }, await asCustomerChange());
+  const { code, invitation } = answer.shareTicket;
+  return { linkCode: code, linkId: invitation.id };
+}
 
 /** With the session of whoever shared it: a customer or an organiser. */
 export const withdrawTicketLink = async (

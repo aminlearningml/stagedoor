@@ -425,6 +425,37 @@ describe("the tickets that an organiser shares", () => {
     expect(asked).not.toContain("Seats");
   });
 
+  it("tells two types with one name apart, and never calls a paid link a gift", async () => {
+    const at = (id: string, name: string) => ({
+      ...published.offers[0]!,
+      id,
+      seatMapArea: { id: `are_${id}`, name, kind: "standing" as const },
+    });
+    const { html, words } = await visitShare(
+      {
+        ticketLimit: 2,
+        ticketsShared: 0,
+        invitations: [
+          {
+            id: "til_1",
+            label: "Noa",
+            kind: "paid",
+            invitationStatus: "accepted",
+            offerName: "Gone",
+            ticketCount: 1,
+            seats: [],
+            expires: "2027-02-01T00:00:00Z",
+          },
+        ],
+      },
+      {},
+      { ...published, offers: [at("typ_1", "Floor"), at("typ_2", "Balcony")] },
+    );
+    expect(html).toContain("Standing, Floor</option>");
+    expect(html).toContain("Standing, Balcony</option>");
+    expect(words).toMatch(/1 × Gone Pays They pay Status Used/);
+  });
+
   it("explains why a demo account can't", async () => {
     const demo = await visitShare(null, { isShared: true });
     expect(demo.words).toContain("A demo account can't share tickets");

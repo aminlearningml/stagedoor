@@ -159,6 +159,11 @@ export const en = {
     returned: "You returned all these tickets.",
     concertCancelled:
       "This concert is cancelled. Your money comes back by itself.",
+    concertCancelledFree:
+      "This concert is cancelled. You paid nothing for these tickets, so no money comes back to you.",
+    concertCancelledShared:
+      "This concert is cancelled. What you paid for your own tickets and for gifts comes back by itself.",
+    returnedShared: "You or your friends returned all these tickets.",
     concertGone:
       "This concert is cancelled, and this order has no tickets. You don't have to do anything.",
     tooLate: "Your payment came too late. You get the full amount back.",
@@ -202,6 +207,8 @@ export const en = {
   change: {
     postponed:
       "This concert is postponed. There is no new date yet. Your tickets stay valid, and you can also return them and get everything back.",
+    postponedFree:
+      "This concert is postponed. There is no new date yet. Your tickets stay valid, and you can also return them.",
     rescheduled: (from: string | undefined, to: string) =>
       from
         ? `This concert moved from ${from} to ${to}. Your tickets stay valid.`
@@ -212,6 +219,8 @@ export const en = {
         : `This concert is now at ${to}. Your tickets stay valid.`,
     returnBefore: (moment: string) =>
       `Can't come? Return them before ${moment}, and get everything back at once.`,
+    returnBeforeFree: (moment: string) =>
+      `Can't come? You can return them before ${moment}.`,
   },
 
   pay: {
@@ -314,6 +323,8 @@ export const en = {
       notShareable: "This is your own ticket. Send the link to your friend.",
       alreadyHolding:
         "You already hold tickets for this concert. Pay for them or let them go first.",
+      otherSession:
+        "You signed in or out after this page opened. Reload the page to go on.",
       otherLink:
         "You opened another link after this page. Reload the page to see that one.",
     } as Record<string, string>,
@@ -728,6 +739,7 @@ export const en = {
       forWhomHint: "Only your team sees this.",
       kind: "Who pays?",
       paid: (price: string) => `They pay ${price}`,
+      theyPay: "They pay",
       gift: "It's a gift",
       seats: (most: number) => `Choose up to ${most} seats on the plan.`,
       make: "Make link",

@@ -10,10 +10,9 @@ export const POST = (
   answerChange(request, async () => {
     const { kind, label } = await readBody(request);
     // The backend checks every value, so nothing here trusts this type.
-    const linkCode = await shareTicket({
+    return shareTicket({
       ticketId: (await params).id,
       kind,
       label,
     } as ShareTicketInput);
-    return { linkCode };
   });
