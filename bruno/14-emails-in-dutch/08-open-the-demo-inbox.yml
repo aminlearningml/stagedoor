@@ -1,0 +1,37 @@
+info:
+  name: See the Dutch subject in the demo inbox
+  type: graphql
+  seq: 8
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Messages {
+        messages {
+          id
+          toRecipient
+          subject
+          dateReceived
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("messageId", res.body.data.messages[0].id);
+    - type: tests
+      code: |-
+        test("has one email", () => {
+          expect(res.body.data.messages).to.have.length(1);
+          expect(res.body.data.messages[0].subject).to.match(/^Je tickets voor /);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

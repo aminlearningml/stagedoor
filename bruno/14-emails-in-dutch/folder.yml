@@ -1,0 +1,7 @@
+info:
+  name: 14 Emails in Dutch
+  type: folder
+  seq: 14
+
+request:
+  auth: inherit

@@ -1,0 +1,30 @@
+info:
+  name: Refuse a language that the site doesn't have
+  type: graphql
+  seq: 3
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SetLanguage($input: SetLanguageInput!) {
+        setLanguage(input: $input)
+      }
+    variables: '{ "input": { "language": "fr" } }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("is refused", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("invalidInput");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
