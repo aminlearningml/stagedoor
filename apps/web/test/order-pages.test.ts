@@ -707,6 +707,25 @@ it.each([
   expect(isName(nameOf(typed))).toBe(isFine);
 });
 
+const visitTickets = (...tickets: Line["tickets"]) =>
+  visitOrder({
+    orderStatus: "paid",
+    orderedItem: [line("Standing", tickets.length, 6000, { tickets })],
+  });
+
+const visitShare = async (one: Line["tickets"][number]) => {
+  const item = line("Standing", 1, 6000, {
+    discountInCents: 600,
+    feeInCents: 315,
+    tickets: [one],
+  });
+  backendAnswers({
+    Order: { order: order({ orderStatus: "paid", orderedItem: [item] }) },
+  });
+  const searchParams = Promise.resolve({ ticket: "tic_1" });
+  return shown(await SharePage({ ...props, searchParams }));
+};
+
 describe("sharing a ticket", () => {
   const link = {
     id: "til_1",
@@ -714,12 +733,6 @@ describe("sharing a ticket", () => {
     invitationStatus: "open",
     expires: "2027-07-10T18:00:00Z",
   } as const;
-  const visitTickets = (...tickets: Line["tickets"]) =>
-    visitOrder({
-      orderStatus: "paid",
-      orderedItem: [line("Standing", tickets.length, 6000, { tickets })],
-    });
-
   it("is offered only for a ticket that can be shared", async () => {
     const some = await visitTickets(ticket(1, { isShareable: true }));
     expect(some.link("Send to a friend")).toBe(
@@ -744,19 +757,6 @@ describe("sharing a ticket", () => {
     expect(gone.words).toContain("Your friends have them.");
     expect(gone.words).not.toContain("Enjoy the concert");
   });
-
-  const visitShare = async (one: Line["tickets"][number]) => {
-    const item = line("Standing", 1, 6000, {
-      discountInCents: 600,
-      feeInCents: 315,
-      tickets: [one],
-    });
-    backendAnswers({
-      Order: { order: order({ orderStatus: "paid", orderedItem: [item] }) },
-    });
-    const searchParams = Promise.resolve({ ticket: "tic_1" });
-    return shown(await SharePage({ ...props, searchParams }));
-  };
 
   it("says what the friend pays: what was paid for it", async () => {
     const { words, buttons } = await visitShare(

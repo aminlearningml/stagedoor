@@ -96,6 +96,7 @@ const one = graphql(`
         seatMapArea {
           id
           name
+          kind
         }
         sales {
           capacity

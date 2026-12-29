@@ -120,11 +120,12 @@ describe("a link that someone opens", () => {
   });
 });
 
+const mark = async () => {
+  backendAnswers({ LinkedTickets });
+  return (await ticketsLink.look())!.mark;
+};
+
 describe("taking tickets", () => {
-  const mark = async () => {
-    backendAnswers({ LinkedTickets });
-    return (await ticketsLink.look())!.mark;
-  };
   const taken = {
     AcceptTicketInvitation: { acceptTicketInvitation: { id: "ord_1" } },
   };
@@ -236,19 +237,19 @@ describe("the page to join a team", () => {
 
   it("joins with the account, and only the team that it showed", async () => {
     backendAnswers({ LinkedTeam });
-    const { mark } = (await teamLink.look())!;
+    const { mark: teamMark } = (await teamLink.look())!;
     cookies.set("dashboardSession", "my-account");
     const asked = backendAnswers({
       AcceptTeamInvitation: { acceptTeamInvitation: { id: "org_1" } },
     });
-    expect(await (await join(change({ mark }))).json()).toEqual({
+    expect(await (await join(change({ mark: teamMark }))).json()).toEqual({
       organizerId: "org_1",
     });
     expect(asked[0]!.variables).toEqual({ input: { code: "Team_1" } });
     expect(asked[0]!.headers.get("authorization")).toBe("Bearer my-account");
     expect(deleted).toEqual([{ name: "teamCode", path: "/join" }]);
     cookies.set("teamCode", "Another_1");
-    expect(await (await join(change({ mark }))).json()).toEqual({
+    expect(await (await join(change({ mark: teamMark }))).json()).toEqual({
       code: "otherLink",
     });
     expect(asked).toHaveLength(1);

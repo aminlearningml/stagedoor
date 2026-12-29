@@ -363,20 +363,24 @@ describe("the money", () => {
   });
 });
 
-describe("the tickets that an organiser shares", () => {
-  const visitShare = async (sharing: object | null, more: object = {}) => {
-    const asked = backendAnswers({
-      ...worker(["TicketInvitation.edit"], more),
-      OrganizerConcert: { organizerMusicEvent: published },
-      ConcertSharing: { organizerMusicEvent: { sharing } },
-    });
-    const page = await ShareTicketsPage({
-      params: Promise.resolve({ id: published.id }),
-      searchParams: Promise.resolve({}),
-    });
-    return { ...shown(page), asked: asked.map((one) => one.name) };
-  };
+const visitShare = async (
+  sharing: object | null,
+  more: object = {},
+  concert = published,
+) => {
+  const asked = backendAnswers({
+    ...worker(["TicketInvitation.edit"], more),
+    OrganizerConcert: { organizerMusicEvent: concert },
+    ConcertSharing: { organizerMusicEvent: { sharing } },
+  });
+  const page = await ShareTicketsPage({
+    params: Promise.resolve({ id: published.id }),
+    searchParams: Promise.resolve({}),
+  });
+  return { ...shown(page), asked: asked.map((one) => one.name) };
+};
 
+describe("the tickets that an organiser shares", () => {
   it("asks for a number first, and offers no more than is left of it", async () => {
     const none = await visitShare({
       ticketLimit: 0,
@@ -405,6 +409,20 @@ describe("the tickets that an organiser shares", () => {
     expect(some.html).toContain('<option value="2">2</option>');
     expect(some.html).not.toContain('<option value="3">3</option>');
     expect(some.html).toContain('aria-label="Take back the link for Noa"');
+  });
+
+  it("asks for a number of tickets, and not for seats, in a standing area", async () => {
+    const area = { id: "are_1", name: "Floor", kind: "standing" } as const;
+    const { html, asked } = await visitShare(
+      { ticketLimit: 2, ticketsShared: 0, invitations: [] },
+      {},
+      {
+        ...published,
+        offers: [{ ...published.offers[0]!, seatMapArea: area }],
+      },
+    );
+    expect(html).toContain('<option value="2">2</option>');
+    expect(asked).not.toContain("Seats");
   });
 
   it("explains why a demo account can't", async () => {

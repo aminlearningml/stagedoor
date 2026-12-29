@@ -60,9 +60,12 @@ export default async function ShareTicketsPage({
   const offer = offers.find((one) => one.id === type) ?? offers[0];
   const room = ticketLimit - ticketsShared;
   const canShare = !isClosed && room > 0 && offer;
-  const areaId = offer?.seatMapArea?.id;
+  // A standing area has no seats to choose.
+  const area = offer?.seatMapArea;
   const plan =
-    canShare && areaId ? await findSeats(concert.id, areaId) : undefined;
+    canShare && area?.kind === "seated"
+      ? await findSeats(concert.id, area.id)
+      : undefined;
 
   const statusOf = (one: (typeof invitations)[number]) => {
     switch (one.invitationStatus) {
@@ -130,7 +133,7 @@ export default async function ShareTicketsPage({
             o.columns.status,
           ]}
           rows={invitations.map((one) => {
-            const price = offers.find((offer) => offer.name === one.offerName);
+            const sold = offers.find((each) => each.name === one.offerName);
             const seats = seatWords(t, one.seats);
             return {
               id: one.id,
@@ -140,10 +143,10 @@ export default async function ShareTicketsPage({
                   t.organizer.orders.item(one.ticketCount, one.offerName),
                   ...(seats ? [seats] : []),
                 ].join(", "),
-                one.kind === "gift" || !price
+                one.kind === "gift" || !sold
                   ? o.gift
                   : t.price(
-                      price.customerPriceInCents * one.ticketCount,
+                      sold.customerPriceInCents * one.ticketCount,
                       concert.priceCurrency,
                     ),
                 <LinkRow key="status">
