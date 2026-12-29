@@ -248,3 +248,372 @@ test.describe("without scripts", () => {
     ).toBeVisible();
   });
 });
+
+const seats = (page: Page, ticketType: string) =>
+  page.getByRole("textbox", { name: `Number of tickets: ${ticketType}` });
+
+/** The ID in an address, as the database writes it. */
+const idIn = (address: string) => address.split("_").at(-1)!;
+
+const letGo = (page: Page) =>
+  page.getByRole("button", { name: "Let these tickets go" });
+
+test("a guest holds two types together, and sees the total of both", async ({
+  page,
+}) => {
+  await openConcert(page, "The Buttonwood Band");
+  await seats(page, "Adult").fill("6");
+  await seats(page, "Adult").blur();
+  await seats(page, "Child").fill("9");
+  await seats(page, "Child").blur();
+  await expect(seats(page, "Child")).toHaveValue("4");
+  await hold(page).click();
+  await expect(page).toHaveURL(/\/orders\/ord_/);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("6 × Adult€270.00");
+  await expect(main).toContainText("4 × Child€60.00");
+  await expect(main).toContainText("Total€330.00");
+});
+
+test("one press holds the number that was just typed", async ({ page }) => {
+  await openConcert(page);
+  await seats(page, "Balcony seat").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("3");
+  // Where the button is, as a mouse does it: no waiting until it can be pressed.
+  const box = (await hold(page).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/orders\/ord_/);
+  await expect(page.getByText("3 × Balcony seat")).toBeVisible();
+});
+
+test("a double click holds once", async ({ page }) => {
+  await openConcert(page);
+  await add(page, "Balcony seat").click();
+  await hold(page).dblclick();
+  await expect(page).toHaveURL(/\/orders\/ord_/);
+  await page.goto("/orders");
+  await expect(page.getByRole("link", { name: concertName })).toHaveCount(1);
+  await expect(page.getByText("1 ticket", { exact: true })).toBeVisible();
+});
+
+for (const [timezoneId, zone] of [
+  ["Asia/Tokyo", "Japan"],
+  ["America/New_York", "New York"],
+] as const) {
+  test.describe(`on a device in ${zone}`, () => {
+    test.use({ timezoneId });
+    test(`says until when the tickets are held in the time of ${zone}`, async ({
+      page,
+    }) => {
+      await holdOne(page);
+      const [held] = await sql<{ expires: Date }>(
+        `select expires from "Reservation" where "orderId" = $1::uuid`,
+        [idIn(page.url())],
+      );
+      const time = new Intl.DateTimeFormat("en-GB", {
+        timeZone: timezoneId,
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(held!.expires);
+      await expect(
+        page.getByText(`Your tickets are held until ${time}.`),
+      ).toBeVisible();
+    });
+  });
+}
+
+test("says that the time is up while the tickets are still held, and can let them go", async ({
+  page,
+}) => {
+  await holdOne(page);
+  const id = idIn(page.url());
+  // The job leaves an order alone while something else works on it.
+  const other = new pg.Client({
+    connectionString: process.env["DATABASE_URL"],
+  });
+  await other.connect();
+  try {
+    await sql(
+      `update "Reservation" set expires = now() + interval '2 seconds' where "orderId" = $1::uuid`,
+      [id],
+    );
+    await other.query("begin");
+    await other.query(`select id from "Order" where id = $1::uuid for update`, [
+      id,
+    ]);
+    await expect(async () => {
+      await page.reload();
+      await expect(
+        page.getByText(
+          "Your time is up. These tickets can go back on sale at any moment.",
+        ),
+      ).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    await expect(letGo(page)).toBeVisible();
+  } finally {
+    await other.end();
+  }
+  await letGo(page).click();
+  await expect(page.getByText("You let these tickets go.")).toBeVisible();
+});
+
+test("tickets that a guest lets go can be held by someone else at once", async ({
+  page,
+  browser,
+}) => {
+  const name = "Kestrel Avenue";
+  await openConcert(page, name);
+  const [stock] = await sql<{ id: string; available: number }>(
+    `select s.id, s.available from "Stock" s join "Offer" o on o.id = s."offerId"
+     where s."musicEventId" = $1::uuid and o.name = 'Seated'`,
+    [idIn(page.url())],
+  );
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(page.url());
+  await add(other, "Seated").click();
+  await add(page, "Seated").click();
+  await sql(`update "Stock" set available = 1 where id = $1`, [stock!.id]);
+  try {
+    await hold(page).click();
+    await expect(page).toHaveURL(/\/orders\/ord_/);
+    await letGo(page).click();
+    await expect(page.getByText("You let these tickets go.")).toBeVisible();
+    await hold(other).click();
+    await expect(other).toHaveURL(/\/orders\/ord_/);
+  } finally {
+    // Adds what was taken away, so that a hold still counts.
+    await sql(`update "Stock" set available = available + $2 where id = $1`, [
+      stock!.id,
+      stock!.available - 1,
+    ]);
+  }
+});
+
+for (const [what, name, change, back] of [
+  [
+    "was paused",
+    "Björk-Anders Lykke",
+    `update "Offer" set "offerStatus" = 'paused' where "musicEventId" = $1::uuid`,
+    `update "Offer" set "offerStatus" = 'active' where "musicEventId" = $1::uuid`,
+  ],
+  [
+    "stopped because the concert is postponed",
+    "Mateo Peñaranda",
+    `update "MusicEvent" set "eventStatus" = 'postponed' where id = $1::uuid`,
+    `update "MusicEvent" set "eventStatus" = 'scheduled' where id = $1::uuid`,
+  ],
+] as const) {
+  test(`says so when the sale ${what} meanwhile, and holds nothing`, async ({
+    page,
+  }) => {
+    await openConcert(page, name);
+    const id = idIn(page.url());
+    await add(page, "Standing").click();
+    await sql(change, [id]);
+    try {
+      await hold(page).click();
+      await expect(
+        page.getByText("These tickets aren't on sale any more."),
+      ).toBeVisible();
+    } finally {
+      await sql(back, [id]);
+    }
+    await page.goto("/orders");
+    await expect(page.getByText(/You have no orders/)).toBeVisible();
+  });
+}
+
+test("letting go twice, in two tabs, says that the tickets are let go", async ({
+  page,
+  context,
+}) => {
+  await holdOne(page);
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await expect(letGo(second)).toBeVisible();
+  await letGo(page).click();
+  await expect(page.getByText("You let these tickets go.")).toBeVisible();
+  await letGo(second).click();
+  await expect(second.getByText("You let these tickets go.")).toBeVisible();
+});
+
+test("shows that the tickets are let go, also when the answer is lost", async ({
+  page,
+}) => {
+  await holdOne(page);
+  await page.route("**/cancel", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await letGo(page).click();
+  await expect(page.getByText("You let these tickets go.")).toBeVisible();
+});
+
+test("nobody can let go of the tickets of another guest", async ({
+  page,
+  browser,
+}) => {
+  await holdOne(page);
+  const { origin, pathname } = new URL(page.url());
+  const other = await browser.newContext();
+  const cancel = () =>
+    other.request.post(`${origin}/api${pathname}/cancel`, {
+      headers: { origin },
+      data: {},
+    });
+  expect((await cancel()).ok()).toBe(false);
+  await other.request.post(`${origin}/api/session`, {
+    headers: { origin },
+    data: {},
+  });
+  expect(await other.cookies()).toHaveLength(1);
+  expect((await cancel()).ok()).toBe(false);
+  await page.reload();
+  await expect(page.getByText(/held until \d\d:\d\d\./)).toBeVisible();
+});
+
+test("can't find an address that is no order, also for a guest with orders", async ({
+  page,
+}) => {
+  await holdOne(page);
+  for (const address of [
+    "/orders/nothing-here",
+    "/orders/ord_01890000000070008000000000000000",
+    new URL(page.url()).pathname.replace("ord_", "con_"),
+  ]) {
+    const response = await page.goto(address);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByText(/We can't find this order/)).toBeVisible();
+  }
+});
+
+test("each new hold keeps the same guest for 7 days again", async ({
+  page,
+  context,
+}) => {
+  await holdOne(page);
+  const [before] = await context.cookies();
+  await context.addCookies([
+    { ...before!, expires: Date.now() / 1000 + 86_400 },
+  ]);
+  await openConcert(page, "The Buttonwood Band");
+  await add(page, "Child").click();
+  await hold(page).click();
+  await expect(page).toHaveURL(/\/orders\/ord_/);
+  const [after] = await context.cookies();
+  expect((after!.expires - Date.now() / 1000) / 86_400).toBeCloseTo(7, 1);
+  await page.goto("/orders");
+  const names = page.getByRole("main").getByRole("listitem");
+  await expect(names).toHaveCount(2);
+  await expect(names.first()).toContainText("The Buttonwood Band");
+  await expect(names.last()).toContainText(concertName);
+});
+
+test("a guest whose session is over has no orders, and can hold again", async ({
+  page,
+  context,
+}) => {
+  await holdOne(page);
+  const order = page.url();
+  await sql(
+    `update "Session" set expires = now() where "userId" = (select "customerId" from "Order" where id = $1::uuid)`,
+    [idIn(order)],
+  );
+  await page.goto("/orders");
+  await expect(page.getByText(/You have no orders/)).toBeVisible();
+  expect((await page.goto(order))?.status()).toBe(404);
+  await holdOne(page);
+  expect(page.url()).not.toBe(order);
+  expect(await context.cookies()).toHaveLength(1);
+});
+
+test("my orders shows what became of each, and leads to older ones", async ({
+  page,
+}) => {
+  await holdOne(page);
+  // 21 older orders of the same guest, the oldest one with 9 tickets.
+  await sql(
+    `with older as (
+       insert into "Order" (id, "dateCreated", "customerId", "organizerId", "musicEventId", "idempotencyKey", "requestHash", "orderStatus", "ticketCount", "totalInCents", "priceCurrency", "dateClosed")
+       select uuidv7(n * interval '-1 minute'), now() - n * interval '1 minute', "customerId", "organizerId", "musicEventId", 'older ' || n, 'x',
+         case when n = 1 then 'expired' else 'cancelled' end, case when n = 21 then 9 else 2 end, 11000, 'EUR', now()
+       from "Order", generate_series(1, 21) n where id = $1::uuid
+       returning id
+     )
+     insert into "Reservation" ("orderId", "reservationStatus", expires, "dateEnded")
+     select id, 'released', now(), now() from older`,
+    [idIn(page.url())],
+  );
+  await page.goto("/orders");
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows).toHaveCount(20);
+  await expect(rows.nth(0)).toContainText("Held, not paid yet");
+  await expect(rows.nth(1)).toContainText("Expired");
+  await expect(rows.nth(2)).toContainText("Let go");
+  await page.getByRole("link", { name: "Older orders" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toContainText("9 tickets");
+  await expect(page.getByRole("link", { name: "Older orders" })).toHaveCount(0);
+});
+
+for (const address of [
+  "/",
+  "/orders",
+  "/orders/nothing-here",
+  "/concerts/nothing-here",
+  "/status",
+  "/nothing-here",
+]) {
+  test(`${address} links to my orders, and says that it is a demo`, async ({
+    page,
+  }) => {
+    await page.goto(address);
+    await expect(
+      page.getByRole("complementary", { name: "About this website" }),
+    ).toContainText("This is a demo website");
+    await expect(page.getByRole("link", { name: "My orders" })).toHaveAttribute(
+      "href",
+      "/orders",
+    );
+  });
+}
+
+test("everything to press while holding is large enough, and shows its focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openConcert(page);
+  await add(page, "Balcony seat").click();
+  const large = async () => {
+    for (const one of await page
+      .getByRole("button")
+      .or(page.getByRole("link"))
+      .or(page.getByRole("textbox"))
+      .all()) {
+      const box = (await one.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  };
+  await large();
+  await seats(page, "Balcony seat").focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(seats(page, "Balcony seat")).toHaveCSS("outline-width", "3px");
+  await expect(seats(page, "Balcony seat")).toHaveCSS("outline-style", "solid");
+  await hold(page).click();
+  await expect(page).toHaveURL(/\/orders\/ord_/);
+  await large();
+});
+
+test.describe("without scripts, on the page of a concert", () => {
+  test.use({ javaScriptEnabled: false });
+  test("still shows the prices, with nothing to press that can't work", async ({
+    page,
+  }) => {
+    await openConcert(page);
+    await expect(page.getByText("€55.00")).toBeVisible();
+    await expect(page.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+  });
+});

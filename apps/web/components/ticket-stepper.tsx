@@ -27,7 +27,14 @@ export function TicketStepper({
         <Button slot="decrement" className={styles.step}>
           −
         </Button>
-        <Input className={styles.input} />
+        <Input
+          className={styles.input}
+          // React Aria waits until you leave the field. The total and the button can't.
+          onInput={(event) => {
+            const typed = event.currentTarget.value.trim();
+            if (/^\d+$/.test(typed)) onChange(Math.min(Number(typed), max));
+          }}
+        />
         <Button slot="increment" className={styles.step}>
           +
         </Button>
