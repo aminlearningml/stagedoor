@@ -11,20 +11,18 @@
   "scripts": {
     "generate": "npm run generate --workspaces --if-present",
     "check:format": "prettier --check .",
-    "check:lint": "oxlint --type-aware --deny-warnings apps e2e",
-    "check:types": "npm run check:types --workspaces --if-present && tsc -p e2e/tsconfig.json",
+    "check:lint": "oxlint --type-aware --deny-warnings apps",
+    "check:types": "npm run check:types --workspaces --if-present",
     "check:boundaries": "depcruise apps && checks/boundaries-test.sh",
     "test": "vitest run",
     "check": "npm run generate && npm run check:format && npm run check:lint && npm run check:types && npm run check:boundaries && npm test"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
     "@graphql-codegen/cli": "8.0.0",
     "@graphql-codegen/client-preset": "7.0.1",
     "@graphql-codegen/typescript": "7.0.2",
     "@graphql-codegen/typescript-resolvers": "7.0.1",
     "@graphql-typed-document-node/core": "3.3.0",
-    "@playwright/test": "1.66.1",
     "@types/express": "5.0.6",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
