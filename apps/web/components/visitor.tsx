@@ -7,6 +7,8 @@ export interface VisitorFacts {
   language: string;
   /** Someone is signed in, also with a shared demo account. */
   isSignedIn: boolean;
+  /** The languages that the website offers. */
+  languages?: string[];
 }
 
 const VisitorContext = createContext<VisitorFacts>({

@@ -5,6 +5,7 @@ import { GeistSans } from "geist/font/sans";
 import type { ReactNode } from "react";
 import { DemoBand } from "../components/demo-band.tsx";
 import { Visitor } from "../components/visitor.tsx";
+import { findSiteLanguages } from "../lib/language.ts";
 import { productName } from "../lib/product.ts";
 import { findAccount } from "../lib/session.ts";
 import { visitorLanguage, words } from "../lib/words.ts";
@@ -28,7 +29,13 @@ export default async function RootLayout({
   return (
     <html lang={language} className={GeistSans.variable}>
       <body>
-        <Visitor facts={{ language, isSignedIn: await isSignedIn() }}>
+        <Visitor
+          facts={{
+            language,
+            isSignedIn: await isSignedIn(),
+            languages: await offered(),
+          }}
+        >
           {/* A landmark, so that a screen reader can find it. */}
           <aside aria-label={aboutSite}>
             <DemoBand />
@@ -38,6 +45,15 @@ export default async function RootLayout({
       </body>
     </html>
   );
+}
+
+/** Without them, there is nothing to choose, and the page still works. */
+async function offered(): Promise<string[]> {
+  try {
+    return await findSiteLanguages();
+  } catch {
+    return [];
+  }
 }
 
 /** A page about concerts must not fail because we can't tell who is looking. */

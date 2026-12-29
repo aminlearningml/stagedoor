@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LanguageChoice } from "./language-choice.tsx";
 import { Logo } from "./logo.tsx";
 import { TextLink } from "./text-link.tsx";
 import { useVisitor, useWords } from "./visitor.tsx";
@@ -60,6 +61,7 @@ export function PageFrame({
         <nav aria-label={nav.more} className={styles.links}>
           {less}
         </nav>
+        <LanguageChoice />
       </footer>
     </div>
   );

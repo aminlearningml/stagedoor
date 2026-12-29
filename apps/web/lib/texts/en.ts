@@ -25,6 +25,7 @@ export const en = {
     signIn: "Sign in",
     account: "My account",
     allConcerts: "All concerts",
+    language: "Language",
   },
 
   common: {
@@ -311,7 +312,7 @@ export const en = {
     ticket: "Ticket",
     youPay: "You pay",
     free: "Nothing, it's a gift",
-    take: (count: number) =>
+    take: (count: number): string =>
       count === 1 ? "Take this ticket" : "Take these tickets",
     payNote: "You have at least 10 minutes to pay after this.",
     giftNote: "There is nothing to pay.",

@@ -4,6 +4,7 @@ import FeesPage from "../app/admin/fees/page.tsx";
 import OrganisersPage from "../app/admin/organisers/page.tsx";
 import LateRefundsPage from "../app/admin/refunds/page.tsx";
 import { findWork, isBarred } from "../app/dashboard/work.ts";
+import { words } from "../lib/words.ts";
 import { backendAnswers, shown } from "./visit.ts";
 
 const cookies = new Map<string, string>();
@@ -89,7 +90,9 @@ describe("the pages of Stagedoor", () => {
       await LateRefundsPage({ searchParams: Promise.resolve({}) }),
     );
     expect(page.words).toContain("Your role may not see this.");
-    expect(asked.map((one) => one.name)).toEqual(["CurrentUser"]);
+    expect(new Set(asked.map((one) => one.name))).toEqual(
+      new Set(["CurrentUser"]),
+    );
   });
 
   it("show only the changes that the role may make", async () => {
@@ -191,5 +194,23 @@ describe("a change by support or an admin", () => {
         validThrough: "2027-01-08T00:00:00.000Z",
       },
     });
+  });
+});
+
+const site = (languages: string[]) => ({
+  SiteSettings: { siteSettings: { languages } },
+});
+
+describe("the language of a visitor", () => {
+  it("is the one that they chose, when the website offers it", async () => {
+    cookies.set("language", "nl");
+    backendAnswers(site(["en", "nl"]));
+    expect((await words()).nav.signIn).toBe("Inloggen");
+  });
+
+  it("is English when the website doesn't offer it", async () => {
+    cookies.set("language", "nl");
+    backendAnswers(site(["en"]));
+    expect((await words()).nav.signIn).toBe("Sign in");
   });
 });

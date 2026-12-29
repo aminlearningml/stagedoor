@@ -33,6 +33,7 @@ async function visitAccount(more: Partial<Account> = {}) {
     id: "usr_1",
     name: "Ben Jansen",
     email: "ben@example.com",
+    language: "en",
     isShared: false,
     organizationRole: [],
     platformRole: null,

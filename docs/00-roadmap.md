@@ -53,7 +53,7 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 - [x] **13a. Customers with an account.** Sign in, seats, discount codes, paying and returning tickets, and the shared components for the other parts. *Needs 8, 14, 16 and 17.*
 - [x] **13b. Organisers sell.** The dashboard, concerts and their tickets, sales, discount codes and refund requests. That updates the screens in [RFC-004](rfcs/004-organiser-dashboard.md). *Needs 13a.*
 - [x] **13c. Sharing, the team and money.** Tickets for friends, links of an organiser, employees and payouts. *Needs 13b and 20.*
-- [ ] **13d. Admin and Dutch.** The pages for the platform's own people, and every page in Dutch. *Needs 13c.*
+- [x] **13d. Admin and Dutch.** The pages for the platform's own people, and every page in Dutch. *Needs 13c.*
 
 Sign-in gets its own security review before the screens go online.
 
