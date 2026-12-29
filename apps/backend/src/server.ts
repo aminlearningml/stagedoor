@@ -9,15 +9,18 @@ import { callerOf } from "./caller.ts";
 import { dateTime } from "./date-time.ts";
 import { demoAccounts } from "./demo/accounts.ts";
 import type { Db } from "./database.ts";
+import { findReady } from "./find-ready.ts";
 import { emailReports } from "./email-reports.ts";
 import type { EmailProvider } from "./email-simulator.ts";
 import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
+import { billingChanges, billingQueries } from "./modules/billing/index.ts";
 import {
   catalogChanges,
   catalogQueries,
+  findOrganizerConcerts,
   type ChangeSoon,
 } from "./modules/catalog/index.ts";
 import { identityChanges, identityQueries } from "./modules/identity/index.ts";
@@ -28,6 +31,7 @@ import {
 } from "./modules/notifications/index.ts";
 import {
   addGuestOrders,
+  codeFields,
   orderChanges,
   orderQueries,
   salesQueries,
@@ -61,6 +65,7 @@ export async function createServer(options: {
   const demoLogins = options.demoLogins ?? demoAccounts;
   const resolvers: Resolvers = withReadableIds(typeDefs, {
     DateTime: dateTime,
+    OrganizerMusicEvent: codeFields(options.db),
     Mutation: {
       ...identityChanges(options.db, {
         addGuestOrders,
@@ -69,6 +74,7 @@ export async function createServer(options: {
         demoLogins,
       }),
       ...catalogChanges(options.db, options.changeSoon),
+      ...billingChanges(options.db),
       ...orderChanges(
         options.db,
         options.payments,
@@ -82,6 +88,10 @@ export async function createServer(options: {
       ...identityQueries(options.db, demoLogins),
       ...orderQueries(options.db),
       ...salesQueries(options.db),
+      ...billingQueries(options.db, {
+        findReady,
+        showConcerts: findOrganizerConcerts,
+      }),
       ...inboxQueries(options.db, options.emails),
     },
   });

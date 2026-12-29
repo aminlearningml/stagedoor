@@ -19,6 +19,7 @@ export {
   findChangeToHandle,
   findConcertState,
   findDashboardConcert,
+  findSettledConcerts,
   findUnhandledChanges,
   markHandled,
 } from "./last-changes.ts";

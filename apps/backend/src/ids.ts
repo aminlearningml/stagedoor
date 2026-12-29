@@ -8,6 +8,10 @@ export const isUuid = (text: string): boolean =>
 
 /** Three letters for each table, so that an ID says what it is without showing the table's name. */
 const prefixes = {
+  BalanceEntry: "bal",
+  DiscountCode: "dis",
+  FeePromotion: "pro",
+  Payout: "out",
   LinkedOrder: "ord", // an order, as a link shows it
   Message: "msg", // email
   MusicEvent: "con", // concert

@@ -8,7 +8,13 @@ type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 /** What a module needs to read and write its own tables, also inside a transaction. */
 export type Db = Pick<
   NodePgDatabase,
-  "select" | "insert" | "update" | "delete" | "execute" | "transaction"
+  | "select"
+  | "selectDistinct"
+  | "insert"
+  | "update"
+  | "delete"
+  | "execute"
+  | "transaction"
 >;
 
 const onLost = (error: Error) =>

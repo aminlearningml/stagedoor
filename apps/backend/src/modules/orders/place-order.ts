@@ -6,6 +6,7 @@ import type { PlaceOrderInput } from "../../generated/graphql.ts";
 import { readId } from "../../ids.ts";
 import { findSale, findSeats } from "../catalog/index.ts";
 import { holdTickets } from "../inventory/index.ts";
+import { normalCode, takeCode } from "./discount-codes.ts";
 import { order, orderItem } from "./tables.ts";
 
 const mostTickets = 10;
@@ -16,8 +17,8 @@ export async function placeOrder(
   customerId: string,
   input: PlaceOrderInput,
 ): Promise<string> {
-  const { idempotencyKey, musicEventId, items } = read(input);
-  const requestHash = hashOf(musicEventId, items);
+  const { idempotencyKey, musicEventId, items, code } = read(input);
+  const requestHash = hashOf(musicEventId, items, code);
   const find = () => findByKey(db, customerId, idempotencyKey, requestHash);
 
   // The key first: a retry must find its order, also when the sale has ended since (ADR-004).
@@ -50,19 +51,41 @@ export async function placeOrder(
         idempotencyKey,
         requestHash,
         ticketCount: sum(chosen.map((offer) => offer.orderQuantity)),
-        totalInCents: sum(
-          chosen.map((offer) => offer.priceInCents * offer.orderQuantity),
-        ),
+        // Known after the code: the lock on the order comes first.
+        totalInCents: 0,
         priceCurrency,
       })
       // The key is known, or this guest has another unpaid order for this concert.
       .onConflictDoNothing()
       .returning({ id: order.id });
     if (!added) return undefined;
+    const discount =
+      code === null
+        ? undefined
+        : await takeCode(transaction, musicEventId, code);
+    const priced = chosen.map((offer) => ({
+      ...offer,
+      ...sale.pricing.ticket(
+        { id: musicEventId, isPublished: true },
+        offer,
+        discount,
+      ),
+    }));
+    await transaction
+      .update(order)
+      .set({
+        discountCodeId: discount?.id ?? null,
+        totalInCents: sum(
+          priced.map((line) => line.totalInCents * line.orderQuantity),
+        ),
+      })
+      .where(eq(order.id, added.id));
     const lines = await transaction
       .insert(orderItem)
       .values(
-        chosen.map((offer) => ({
+        priced.map((offer) => ({
+          discountInCents: offer.discountInCents,
+          feeInCents: offer.feeInCents,
           orderId: added.id,
           offerId: offer.id,
           name: offer.name,
@@ -79,6 +102,7 @@ export async function placeOrder(
         orderItemId: line.id,
         offerId: line.offerId,
         quantity: line.orderQuantity,
+        discountInCents: line.discountInCents,
         seatIds: chosen.find((one) => one.id === line.offerId)!.seatIds,
       })),
     );
@@ -173,7 +197,9 @@ function read(input: PlaceOrderInput) {
   });
   if (new Set(items.map((item) => item.offerId)).size < items.length)
     throw refusal("invalidInput", "Name each ticket type once");
-  return { idempotencyKey, musicEventId, items };
+  const code =
+    input.discountCode == null ? null : normalCode(input.discountCode);
+  return { idempotencyKey, musicEventId, items, code };
 }
 
 async function findByKey(
@@ -197,7 +223,11 @@ async function findByKey(
 }
 
 // The same tickets in another order are the same request.
-const hashOf = (musicEventId: string, items: Item[]): string =>
+const hashOf = (
+  musicEventId: string,
+  items: Item[],
+  code: string | null,
+): string =>
   createHash("sha256")
     .update(
       [
@@ -210,6 +240,8 @@ const hashOf = (musicEventId: string, items: Item[]): string =>
             ),
           )
           .toSorted(),
+        // Only when there is one, for the same reason.
+        ...(code === null ? [] : [`code ${code}`]),
       ].join("\n"),
     )
     .digest("hex");

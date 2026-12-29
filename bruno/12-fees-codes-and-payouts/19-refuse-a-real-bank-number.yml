@@ -1,0 +1,36 @@
+info:
+  name: Refuse a real bank number
+  type: graphql
+  seq: 19
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SetPayoutAccount($input: SetPayoutAccountInput!) {
+        setPayoutAccount(input: $input) {
+          maskedNumber
+        }
+      }
+    variables: |-
+      { "input": { "organizerId": "{{organizerId}}", "holderName": "Olga Presents", "accountNumber": "NL91ABNA0417164300" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("says no", () => {
+          expect(res.body.errors[0].extensions.field).to.equal("accountNumber");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

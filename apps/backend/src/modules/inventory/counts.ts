@@ -1,6 +1,12 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../../database.ts";
-import { reservation, reservationItem, stock, stockPool } from "./tables.ts";
+import {
+  reservation,
+  reservationItem,
+  stock,
+  stockPool,
+  ticket,
+} from "./tables.ts";
 
 export interface TicketCount {
   capacity: number;
@@ -23,6 +29,22 @@ export async function countTickets(db: Db, musicEventIds: string[]) {
         eq(reservation.reservationStatus, "hold"),
       ),
     );
+  /** What discount codes took off the tickets that are valid. */
+  const discounted = db
+    .select({
+      cents: sql`coalesce(sum(${reservationItem.discountInCents}), 0)::int`,
+    })
+    .from(ticket)
+    .innerJoin(
+      reservationItem,
+      eq(reservationItem.id, ticket.reservationItemId),
+    )
+    .where(
+      and(
+        eq(reservationItem.stockId, stock.id),
+        eq(ticket.ticketStatus, "valid"),
+      ),
+    );
   // One query for the counters and the holds, so the numbers belong to the same moment.
   const rows = await db
     .select({
@@ -39,12 +61,16 @@ export async function countTickets(db: Db, musicEventIds: string[]) {
         available: stock.available,
       },
       held: sql<number>`(${held})`,
+      discounted: sql<number>`(${discounted})`,
     })
     .from(stockPool)
     .leftJoin(stock, eq(stock.stockPoolId, stockPool.id))
     .where(inArray(stockPool.musicEventId, musicEventIds));
 
   return {
+    /** Of one ticket type. */
+    discountOf: (offerId: string): number =>
+      rows.find((one) => one.stock?.offerId === offerId)?.discounted ?? 0,
     ofOffer(offerId: string): TicketCount | undefined {
       const row = rows.find((one) => one.stock?.offerId === offerId);
       if (!row?.stock) return undefined;

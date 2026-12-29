@@ -16,6 +16,7 @@ import {
 import { findConfirmations } from "../notifications/index.ts";
 import { refundOption } from "./refund-rules.ts";
 import {
+  discountCode,
   order,
   orderItem,
   payment,
@@ -78,6 +79,7 @@ async function findWhere(
     refunds,
     requests,
     confirmations,
+    codes,
   } = await db.transaction(
     async (transaction) => {
       const found = await transaction
@@ -89,6 +91,15 @@ async function findWhere(
       const ids = found.map((row) => row.id);
       return {
         rows: found,
+        codes: await transaction
+          .select({ id: discountCode.id, code: discountCode.code })
+          .from(discountCode)
+          .where(
+            inArray(
+              discountCode.id,
+              found.flatMap((row) => row.discountCodeId ?? []),
+            ),
+          ),
         items: await transaction
           .select()
           .from(orderItem)
@@ -164,12 +175,17 @@ async function findWhere(
     const own = payments.filter((one) => one.orderId === row.id);
     const last = own[0];
     const lines = items.filter((item) => item.orderId === row.id);
-    const priceOf = (ticketId: string) => {
-      const ticket = tickets.find((one) => one.id === ticketId);
-      return (
-        lines.find((item) => item.id === ticket?.orderItemId)?.priceInCents ?? 0
-      );
-    };
+    const option = refundOption(
+      row,
+      {
+        ...musicEvent,
+        lastChange: musicEvent.lastChange as
+          | (NonNullable<typeof musicEvent.lastChange> & { version: number })
+          | null
+          | undefined,
+      },
+      now,
+    );
     // One row per ticket of a refund or request: back to one of each.
     const refundsOf = (paymentId: string) =>
       [
@@ -203,7 +219,17 @@ async function findWhere(
       const ids = requests
         .filter((one) => one.RefundRequest.id === request.id)
         .map((one) => one.RefundRequestItem.ticketId);
-      const amountInCents = ids.reduce((sum, id) => sum + priceOf(id), 0);
+      // What went back, or what would go back now.
+      const amountInCents = ids.reduce((sum, id) => {
+        const went = refunds.find((one) => one.RefundItem?.ticketId === id);
+        if (request.requestStatus === "approved" && went?.RefundItem)
+          return sum + went.RefundItem.priceInCents;
+        const ticket = tickets.find((one) => one.id === id);
+        const line = lines.find((item) => item.id === ticket?.orderItemId);
+        if (!line) return sum;
+        const fee = option === "atOnce" ? line.feeInCents : 0;
+        return sum + line.priceInCents - line.discountInCents + fee;
+      }, 0);
       return {
         id: request.id,
         dateCreated: request.dateCreated,
@@ -233,11 +259,9 @@ async function findWhere(
       musicEvent,
       lastChange:
         change && change.version > row.musicEventVersion ? change : null,
-      refundOption: refundOption(
-        row,
-        { ...musicEvent, lastChange: change },
-        now,
-      ),
+      refundOption: option,
+      discountCode:
+        codes.find((one) => one.id === row.discountCodeId)?.code ?? null,
       refundRequests: ownRequests,
       refundedInCents,
       refunded: price(refundedInCents),
@@ -245,8 +269,14 @@ async function findWhere(
         seats: seatsOf(item.id).map((one) => one.seat),
         name: item.name,
         orderQuantity: item.orderQuantity,
-        priceInCents: item.priceInCents,
-        price: price(item.priceInCents),
+        originalPriceInCents: item.priceInCents,
+        discountInCents: item.discountInCents,
+        feeInCents: item.feeInCents,
+        priceInCents:
+          item.priceInCents - item.discountInCents + item.feeInCents,
+        price: price(
+          item.priceInCents - item.discountInCents + item.feeInCents,
+        ),
         priceCurrency: row.priceCurrency,
         tickets: tickets.filter((one) => one.orderItemId === item.id).map(show),
       })),

@@ -9,13 +9,14 @@ import type {
   PaymentProvider,
   PaymentResult,
 } from "../../payment-simulator.ts";
+import { addSale } from "../billing/index.ts";
 import { findConcertState } from "../catalog/index.ts";
 import { findEmail, findKnownAccount, saveEmail } from "../identity/index.ts";
 import { confirmHold } from "../inventory/index.ts";
 import { saveConfirmation, type SendSoon } from "../notifications/index.ts";
 import { isOf } from "./queries.ts";
 import { tellAboutChange } from "./tell.ts";
-import { order, payment, refund } from "./tables.ts";
+import { order, orderItem, payment, refund } from "./tables.ts";
 
 /**
  * Pays for a held order. It returns without an error as long as the order is still being
@@ -109,6 +110,8 @@ async function finishPayment(
         customerId: order.customerId,
         musicEventId: order.musicEventId,
         toldMusicEventVersion: order.toldMusicEventVersion,
+        organizerId: order.organizerId,
+        priceCurrency: order.priceCurrency,
       })
       .from(order)
       .where(
@@ -131,6 +134,12 @@ async function finishPayment(
       .returning({ amountInCents: payment.amountInCents });
     if (!found || !ended || result !== "paid") return;
 
+    const lines = await transaction
+      .select()
+      .from(orderItem)
+      .where(eq(orderItem.orderId, found.id));
+    const ofAll = (cents: (line: (typeof lines)[number]) => number) =>
+      lines.reduce((sum, line) => sum + cents(line) * line.orderQuantity, 0);
     const concert = await findConcertState(transaction, found.musicEventId);
     const change = concert?.lastChange;
     if (!(await confirmHold(transaction, found.id))) {
@@ -139,6 +148,7 @@ async function finishPayment(
       await transaction.insert(refund).values({
         paymentId: id,
         amountInCents: ended.amountInCents,
+        feeInCents: ofAll((line) => line.feeInCents),
         reason: isCancelled ? "eventCancelled" : "latePayment",
       });
       await transaction
@@ -153,6 +163,12 @@ async function finishPayment(
       .update(order)
       .set({ orderStatus: "paid" })
       .where(eq(order.id, found.id));
+    const { organizerId, musicEventId, priceCurrency } = found;
+    await addSale(
+      transaction,
+      ofAll((line) => line.priceInCents - line.discountInCents),
+      { organizerId, musicEventId, priceCurrency, sourceId: id },
+    );
     await saveConfirmation(transaction, sendSoon, {
       orderId: found.id,
       customerId: found.customerId,

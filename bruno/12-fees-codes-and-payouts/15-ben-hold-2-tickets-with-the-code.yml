@@ -1,0 +1,48 @@
+info:
+  name: "Ben: hold 2 tickets with the code"
+  type: graphql
+  seq: 15
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PlaceOrder($input: PlaceOrderInput!) {
+        placeOrder(input: $input) {
+          id
+          total
+          discountCode
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "idempotencyKey": "{{$randomUUID}}",
+          "musicEventId": "{{concertId}}",
+          "discountCode": "SPRING10",
+          "orderedItem": [{ "offerId": "{{offerId}}", "orderQuantity": 2 }]
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: after-response
+      code: |-
+        bru.setVar("orderId", res.body.data.placeOrder.id);
+    - type: tests
+      code: |-
+        test("costs 2 x 38.43", () => {
+          expect(res.body.data.placeOrder.total).to.equal("76.86");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

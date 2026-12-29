@@ -1,0 +1,36 @@
+info:
+  name: End the promotion
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation EndFeePromotion($input: EndFeePromotionInput!) {
+        endFeePromotion(input: $input) {
+          dateEnded
+        }
+      }
+    variables: |-
+      { "input": { "feePromotionId": "{{promotionId}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("admin"));
+    - type: tests
+      code: |-
+        test("has ended", () => {
+          expect(res.body.data.endFeePromotion.dateEnded).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

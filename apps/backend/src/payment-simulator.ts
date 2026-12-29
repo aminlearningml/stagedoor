@@ -19,6 +19,12 @@ export interface PaymentProvider {
     paymentId: string;
     amountInCents: number;
   }): Promise<"complete" | "failed">;
+  /** Money to an organiser. The same ID gets the same answer. */
+  payout(payout: {
+    id: string;
+    amountInCents: number;
+    priceCurrency: string;
+  }): Promise<"complete" | "failed">;
 }
 
 const results = ["paid", "declined", "cancelled"] as const;
@@ -66,5 +72,8 @@ export function connectPaymentSimulator(
 
     refund: async ({ id, ...refund }) =>
       read(await send("PUT", `/refunds/${id}`, refund), ["complete", "failed"]),
+
+    payout: async ({ id, ...payout }) =>
+      read(await send("PUT", `/payouts/${id}`, payout), ["complete", "failed"]),
   };
 }

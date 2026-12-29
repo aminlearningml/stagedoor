@@ -24,6 +24,7 @@ import type {
   UpdateMusicEventInput,
 } from "../../generated/graphql.ts";
 import { readId } from "../../ids.ts";
+import { saveTerms } from "../billing/index.ts";
 import {
   checkText,
   findOrganizerStanding,
@@ -167,6 +168,12 @@ export const publish = (
           "notReady",
           "Add a ticket type that is still for sale, and a start in the future",
         );
+      // The fee of this moment, which the concert keeps.
+      await saveTerms(transaction, {
+        musicEventId: found.id,
+        organizerId: found.organizerId,
+        priceCurrency: offers[0]!.priceCurrency,
+      });
       await transaction
         .update(musicEvent)
         .set({ datePublished: now })

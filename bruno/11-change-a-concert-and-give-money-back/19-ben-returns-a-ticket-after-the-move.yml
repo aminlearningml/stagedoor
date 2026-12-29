@@ -36,7 +36,7 @@ runtime:
         test("is approved at once", () => {
           const [request] = res.body.data.requestRefund.refundRequests;
           expect(request.requestStatus).to.equal("approved");
-          expect(res.body.data.requestRefund.refunded).to.equal("50.00");
+          expect(res.body.data.requestRefund.refunded).to.equal("51.99");
         });
 
 settings:

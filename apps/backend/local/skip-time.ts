@@ -1,5 +1,5 @@
-// Lets you see in seconds what normally takes minutes. It changes the times of one order in the
-// database, and asks the worker to do the work of every minute now. Only compose.yaml starts it.
+// Lets you see in seconds what normally takes minutes. It changes the times of one order or one
+// concert in the database, and asks the worker to do the work of every minute now. Only compose.yaml starts it.
 import express, {
   type ErrorRequestHandler,
   type RequestHandler,
@@ -59,6 +59,27 @@ const skip: RequestHandler<{ id: string; change: string }> = async (
   response.json({ message: "Done. The worker looks at it now" });
 };
 
+// An organiser is paid 7 days after the concert.
+const endConcert: RequestHandler<{ id: string }> = async (
+  request,
+  response,
+) => {
+  const uuid = /^con_([0-9a-f]{32})$/.exec(request.params.id)?.[1];
+  const { rowCount } = uuid
+    ? await database.query(
+        `update "MusicEvent" set "startDate" = now() - interval '8 days', "doorTime" = null, "endDate" = null
+         where id = $1::uuid and "createdByUserId" is not null`,
+        [uuid],
+      )
+    : { rowCount: 0 };
+  if (!rowCount) {
+    response.status(404).json({ message: "Use the ID of a concert of yours" });
+    return;
+  }
+  await database.query(`insert into pgboss.job (name) values ('makePayouts')`);
+  response.json({ message: "Done. The worker looks at it now" });
+};
+
 const app = express();
 app.disable("x-powered-by");
 app.get("/health", (_request, response) => {
@@ -69,6 +90,8 @@ app.use(onlyWithAppKey(required("WEB_APP_KEY")));
 // Express 5 passes on an error of an async handler by itself, and this rule doesn't know that.
 // oxlint-disable-next-line oxc/no-async-endpoint-handlers
 app.post("/orders/:id/:change", skip);
+// oxlint-disable-next-line oxc/no-async-endpoint-handlers
+app.post("/concerts/:id/end", endConcert);
 const requestError: ErrorRequestHandler = (
   error,
   _request,

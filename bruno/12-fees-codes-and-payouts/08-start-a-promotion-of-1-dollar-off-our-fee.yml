@@ -1,0 +1,51 @@
+info:
+  name: Start a promotion of 1 dollar off our fee
+  type: graphql
+  seq: 8
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation StartFeePromotion($input: StartFeePromotionInput!) {
+        startFeePromotion(input: $input) {
+          id
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "name": "Bruno week",
+          "kind": "amount",
+          "value": 100,
+          "priceCurrency": "USD",
+          "validFrom": "{{from}}",
+          "validThrough": "{{through}}"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("admin"));
+        const inMinutes = (minutes) => new Date(Date.now() + minutes * 60000).toISOString();
+        bru.setVar("from", inMinutes(-1));
+        bru.setVar("through", inMinutes(10));
+    - type: after-response
+      code: |-
+        bru.setVar("promotionId", res.body.data.startFeePromotion.id);
+    - type: tests
+      code: |-
+        test("starts", () => {
+          expect(res.body.data.startFeePromotion.id).to.match(/^pro_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

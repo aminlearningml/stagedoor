@@ -250,3 +250,15 @@ it("still knows a lost, a declined and a cancelled payment after a restart", asy
       status,
     ]);
 });
+
+it("pays an organiser once per ID, also after a restart", async () => {
+  const payout = { amountInCents: 3600, priceCurrency: "EUR" };
+  const send = (body: object = payout) =>
+    simulator.send("PUT", "/payouts/out_1-1", body);
+  expect(await send()).toEqual([200, "complete"]);
+  simulator.stop();
+  simulator = start(join(folder, "payments"));
+  expect(await send()).toEqual([200, "complete"]);
+  expect((await send({ ...payout, amountInCents: 1 }))[0]).toBe(409);
+  expect((await send({ amountInCents: 0, priceCurrency: "EUR" }))[0]).toBe(400);
+});

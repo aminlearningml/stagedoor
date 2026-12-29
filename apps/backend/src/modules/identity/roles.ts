@@ -25,7 +25,13 @@ export type Permission =
   | "MusicEvent.cancel"
   | "MusicEvent.move"
   | "RefundRequest.decide"
-  | "RefundRequest.review";
+  | "RefundRequest.review"
+  | "PlatformSettings.view"
+  | "PlatformSettings.edit"
+  | "PlatformIncome.view"
+  | "Payout.view"
+  | "PayoutAccount.edit"
+  | "DiscountCode.edit";
 
 /**
  * The roles that this user has now, at organisers or for the platform. Read at every request, so

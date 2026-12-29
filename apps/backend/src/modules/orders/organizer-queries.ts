@@ -145,6 +145,7 @@ export function salesQueries(
   | "organizerOrders"
   | "organizerRefundRequests"
   | "platformRefundRequests"
+  | "platformIncome"
   | "musicEventRefunds"
 > {
   return {
@@ -223,6 +224,37 @@ export function salesQueries(
             ? writeId("RefundRequest", page.at(-1)!.id)
             : null,
       };
+    },
+
+    /** Our fee of every ticket that was sold, less the fees that went back. */
+    async platformIncome(_parent, _input, caller) {
+      await currentPlatformUser(db, caller, "PlatformIncome.view");
+      const { rows } = await db.execute<{
+        priceCurrency: string;
+        cents: number;
+      }>(sql`
+        with sold as (
+          select o.id, o."priceCurrency" from "Order" o
+          where o."orderStatus" = 'paid' or exists (
+            select 1 from "Payment" p join "Refund" r on r."paymentId" = p.id
+              join "RefundItem" i on i."refundId" = r.id
+            where p."orderId" = o.id)
+        )
+        select s."priceCurrency",
+          (sum(
+            (select coalesce(sum(l."feeInCents" * l."orderQuantity"), 0)
+               from "OrderItem" l where l."orderId" = s.id)
+            - (select coalesce(sum(i."feeInCents"), 0)
+               from "Payment" p join "Refund" r on r."paymentId" = p.id
+                 join "RefundItem" i on i."refundId" = r.id
+               where p."orderId" = s.id)
+          ))::float8 as cents
+        from sold s group by s."priceCurrency" order by s."priceCurrency"`);
+      return rows.map(({ priceCurrency, cents }) => ({
+        priceCurrency,
+        feesInCents: cents,
+        fees: price(cents),
+      }));
     },
 
     async platformRefundRequests(_parent, { first, after }, caller) {

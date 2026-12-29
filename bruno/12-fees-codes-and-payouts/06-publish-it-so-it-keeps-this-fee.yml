@@ -1,0 +1,37 @@
+info:
+  name: Publish it, so it keeps this fee
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Publish($input: PublishMusicEventInput!) {
+        publishMusicEvent(input: $input) {
+          id
+          datePublished
+        }
+      }
+    variables: |-
+      { "input": { "musicEventId": "{{concertId}}", "version": 1 } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("is on sale", () => {
+          expect(res.body.data.publishMusicEvent.datePublished).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

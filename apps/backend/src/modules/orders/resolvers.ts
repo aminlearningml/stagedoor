@@ -3,6 +3,7 @@ import { refusal } from "../../errors.ts";
 import type {
   MutationResolvers,
   Order,
+  OrganizerMusicEventResolvers,
   QueryResolvers,
 } from "../../generated/graphql.ts";
 import type { PaymentProvider } from "../../payment-simulator.ts";
@@ -12,6 +13,7 @@ import {
   currentDashboardUser,
   currentPlatformUser,
   findLinkUser,
+  findPermissions,
 } from "../identity/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
 import { chooseEmail, findPlatformOrder } from "./accounts.ts";
@@ -27,6 +29,12 @@ import {
   type RefundSoon,
 } from "./requests.ts";
 import { cancelOrder } from "./close-order.ts";
+import {
+  createCode,
+  findCodes,
+  findDiscountedOffers,
+  setCodePaused,
+} from "./discount-codes.ts";
 import { placeOrder } from "./place-order.ts";
 import { payOrder } from "./pay-order.ts";
 import { sendConfirmationAgain } from "./send-again.ts";
@@ -38,9 +46,18 @@ export function orderQueries(
   db: Db,
 ): Pick<
   QueryResolvers,
-  "linkedOrder" | "order" | "openOrder" | "orders" | "platformOrder"
+  | "discountedOffers"
+  | "linkedOrder"
+  | "order"
+  | "openOrder"
+  | "orders"
+  | "platformOrder"
 > {
   return {
+    // Needs no session: a customer sees the price before they hold tickets.
+    discountedOffers: (_parent, { musicEventId, code }) =>
+      findDiscountedOffers(db, musicEventId, code),
+
     async platformOrder(_parent, { id }, caller) {
       await currentPlatformUser(db, caller, "Order.view");
       const uuid = readId("Order", id);
@@ -136,6 +153,9 @@ export function orderChanges(
   | "acceptRefundRequest"
   | "declineRefundRequest"
   | "reviewRefundRequest"
+  | "createDiscountCode"
+  | "pauseDiscountCode"
+  | "resumeDiscountCode"
 > {
   const jobs = { sendSoon, refundSoon };
   const read = async (customerId: string, id: string): Promise<Order> => {
@@ -146,6 +166,13 @@ export function orderChanges(
     return found!;
   };
   return {
+    createDiscountCode: (_parent, { input }, caller) =>
+      createCode(db, caller, input),
+    pauseDiscountCode: (_parent, { input }, caller) =>
+      setCodePaused(db, caller, input.discountCodeId, true),
+    resumeDiscountCode: (_parent, { input }, caller) =>
+      setCodePaused(db, caller, input.discountCodeId, false),
+
     async requestRefund(_parent, { input }, caller) {
       const { id: customerId } = await currentCustomer(db, caller);
       return read(customerId, await requestRefund(db, jobs, customerId, input));
@@ -220,3 +247,17 @@ export function orderChanges(
     },
   };
 }
+
+/** The codes of a concert: only for who may change them, or sees its income. */
+export const codeFields = (
+  db: Db,
+): Pick<OrganizerMusicEventResolvers, "discountCodes"> => ({
+  async discountCodes(concert, _input, caller) {
+    const userId = await currentDashboardUser(db, caller);
+    const permissions = await findPermissions(db, userId, concert.organizer.id);
+    return permissions?.has("DiscountCode.edit") ||
+      permissions?.has("MusicEvent.viewIncome")
+      ? findCodes(db, concert.id)
+      : null;
+  },
+});

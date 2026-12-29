@@ -3,9 +3,10 @@ import type { Db } from "../../database.ts";
 import { refusal } from "../../errors.ts";
 import { writeId } from "../../ids.ts";
 import { errorText, log } from "../../log.ts";
-import { findLateHolds, releaseHold } from "../inventory/index.ts";
+import { findLateHolds } from "../inventory/index.ts";
 import { hasOpenPayment } from "./pay-order.ts";
 import { isOf } from "./queries.ts";
+import { releaseOrder } from "./release.ts";
 import { order } from "./tables.ts";
 
 /** How long a late hold waits for the answer about an open payment. */
@@ -32,7 +33,7 @@ export async function cancelOrder(
       throw refusal("paymentOpen", "We're still checking your payment");
     if (
       found.orderStatus !== "paymentDue" ||
-      !(await releaseHold(transaction, id))
+      !(await releaseOrder(transaction, id))
     )
       throw refusal(
         "orderClosed",
@@ -76,7 +77,7 @@ const expire = (db: Db, id: string): Promise<boolean> =>
     const ifLateForMinutes = (await hasOpenPayment(transaction, id))
       ? extraMinutes
       : 0;
-    if (!(await releaseHold(transaction, id, { ifLateForMinutes })))
+    if (!(await releaseOrder(transaction, id, { ifLateForMinutes })))
       return false;
     await close(transaction, id, "expired");
     return true;

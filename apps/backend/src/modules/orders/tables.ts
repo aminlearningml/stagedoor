@@ -20,6 +20,45 @@ const id = () =>
 const moment = (name: string) =>
   timestamp(name, { withTimezone: true, precision: 3 });
 
+/** Lowers the price for who types it, for one concert (RFC-007). */
+export const discountCode = pgTable(
+  "DiscountCode",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    musicEventId: uuid("musicEventId").notNull(),
+    /** In capitals. */
+    code: text("code").notNull(),
+    kind: text("kind", { enum: ["percentage", "amount"] }).notNull(),
+    value: integer("value").notNull(),
+    validFrom: moment("validFrom").notNull(),
+    validThrough: moment("validThrough"),
+    /** One use is one order. */
+    maximumUses: integer("maximumUses").notNull(),
+    uses: integer("uses").notNull().default(0),
+    discountStatus: text("discountStatus", { enum: ["active", "paused"] })
+      .notNull()
+      .default("active"),
+  },
+  (table) => [
+    unique("DiscountCode_musicEventId_code").on(table.musicEventId, table.code),
+    check("DiscountCode_code", sql`${table.code} = upper(${table.code})`),
+    check("DiscountCode_kind", sql`${table.kind} in ('percentage', 'amount')`),
+    check(
+      "DiscountCode_value",
+      sql`${table.value} > 0 and (${table.kind} <> 'percentage' or ${table.value} <= 90)`,
+    ),
+    check(
+      "DiscountCode_uses",
+      sql`${table.uses} between 0 and ${table.maximumUses}`,
+    ),
+    check(
+      "DiscountCode_discountStatus",
+      sql`${table.discountStatus} in ('active', 'paused')`,
+    ),
+  ],
+);
+
 /** One purchase, for one concert. */
 export const order = pgTable(
   "Order",
@@ -42,6 +81,7 @@ export const order = pgTable(
     ticketCount: integer("ticketCount").notNull(),
     totalInCents: integer("totalInCents").notNull(),
     priceCurrency: text("priceCurrency").notNull(),
+    discountCodeId: uuid("discountCodeId").references(() => discountCode.id),
     /** When it expired or was cancelled. */
     dateClosed: moment("dateClosed"),
     /** The version of the concert that the customer bought (RFC-006, section 8). */
@@ -135,6 +175,8 @@ export const refund = pgTable(
       .notNull()
       .references(() => payment.id),
     amountInCents: integer("amountInCents").notNull(),
+    /** The part of the amount that is our fee. */
+    feeInCents: integer("feeInCents").notNull().default(0),
     reason: text("reason", {
       enum: ["latePayment", "eventCancelled", "eventMoved", "requested"],
     }).notNull(),
@@ -151,6 +193,10 @@ export const refund = pgTable(
       .on(table.id)
       .where(sql`${table.refundStatus} <> 'complete'`),
     check("Refund_amountInCents", sql`${table.amountInCents} > 0`),
+    check(
+      "Refund_feeInCents",
+      sql`${table.feeInCents} between 0 and ${table.amountInCents}`,
+    ),
     check(
       "Refund_reason",
       sql`${table.reason} in ('latePayment', 'eventCancelled', 'eventMoved', 'requested')`,
@@ -175,11 +221,17 @@ export const refundItem = pgTable(
       .notNull()
       .references(() => refund.id),
     ticketId: uuid("ticketId").notNull().unique("RefundItem_ticketId"),
+    /** What goes back for this ticket, and the part of it that is our fee. */
     priceInCents: integer("priceInCents").notNull(),
+    feeInCents: integer("feeInCents").notNull().default(0),
   },
   (table) => [
     index("RefundItem_refundId").on(table.refundId),
     check("RefundItem_priceInCents", sql`${table.priceInCents} >= 0`),
+    check(
+      "RefundItem_feeInCents",
+      sql`${table.feeInCents} between 0 and ${table.priceInCents}`,
+    ),
   ],
 );
 
@@ -266,7 +318,10 @@ export const orderItem = pgTable(
     offerId: uuid("offerId").notNull(),
     name: text("name").notNull(),
     orderQuantity: integer("orderQuantity").notNull(),
+    /** Per ticket, the price of the organiser. The customer pays it less the discount, plus the fee. */
     priceInCents: integer("priceInCents").notNull(),
+    discountInCents: integer("discountInCents").notNull().default(0),
+    feeInCents: integer("feeInCents").notNull().default(0),
   },
   (table) => [
     index("OrderItem_orderId").on(table.orderId),
@@ -275,5 +330,13 @@ export const orderItem = pgTable(
       sql`${table.orderQuantity} between 1 and 10`,
     ),
     check("OrderItem_priceInCents", sql`${table.priceInCents} >= 0`),
+    check(
+      "OrderItem_discountInCents",
+      sql`${table.discountInCents} between 0 and ${table.priceInCents}`,
+    ),
+    check(
+      "OrderItem_feeInCents",
+      sql`${table.feeInCents} >= 0 and (${table.feeInCents} = 0 or ${table.priceInCents} > ${table.discountInCents})`,
+    ),
   ],
 );

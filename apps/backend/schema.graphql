@@ -116,6 +116,8 @@ type Offer @cacheControl(maxAge: 10, scope: PUBLIC) {
   availability: OfferAvailability!
   "Null when the concert has no seat map."
   seatMapArea: SeatMapArea
+  "The part of the price that is our fee."
+  feeInCents: Int!
 }
 
 "A concert."
@@ -230,6 +232,9 @@ type OrganizerOffer @cacheControl(maxAge: 0, scope: PRIVATE) {
   availability: OfferAvailability
   sales: TicketSales!
   seatMapArea: SeatMapArea
+  "What a customer pays: the price and the fee."
+  customerPriceInCents: Int!
+  customerPrice: String!
 }
 
 "An account, as support and admin see it."
@@ -299,6 +304,9 @@ type OrganizerMusicEvent @cacheControl(maxAge: 0, scope: PRIVATE) {
   isCancellable: Boolean!
   isPostponable: Boolean!
   isMovable: Boolean!
+  fee: TicketFee!
+  "Null without DiscountCode.edit or MusicEvent.viewIncome."
+  discountCodes: [DiscountCode!]
 }
 
 type OrganizerMusicEventPage @cacheControl(maxAge: 0, scope: PRIVATE) {
@@ -390,6 +398,10 @@ type OrderItem @cacheControl(maxAge: 0, scope: PRIVATE) {
   tickets: [Ticket!]!
   "The chosen seats, also before the payment. Empty for a standing place."
   seats: [Seat!]!
+  "Per ticket, without discount and fee."
+  originalPriceInCents: Int!
+  discountInCents: Int!
+  feeInCents: Int!
 }
 
 "One purchase, for one concert. Its customer sees it, and the account that it is also in."
@@ -419,6 +431,8 @@ type Order @cacheControl(maxAge: 0, scope: PRIVATE) {
   "What went back, or is on its way."
   refundedInCents: Int!
   refunded: String!
+  "The code that was used, or null."
+  discountCode: String
 }
 
 enum MessageStatus {
@@ -540,6 +554,23 @@ type Query {
   ): PlatformRefundRequestPage!
   "Needs MusicEvent.viewIncome. Null for the same concerts as organizerMusicEvent."
   musicEventRefunds(musicEventId: ID!): MusicEventRefunds
+  siteSettings: SiteSettings!
+  "Needs PlatformSettings.view."
+  platformSettings: PlatformSettings!
+  "Needs PlatformSettings.view. The newest first, at most 100."
+  feePromotions: [FeePromotion!]!
+  "Needs PlatformIncome.view."
+  platformIncome: [PlatformIncome!]!
+  "Null when this code doesn't work now, whatever the reason."
+  discountedOffers(musicEventId: ID!, code: String!): [DiscountedOffer!]
+  "Needs Payout.view. Null for the same organisers as organizerMusicEvents."
+  organizerFinance(organizerId: ID!): OrganizerFinance
+  "Needs Payout.view. The newest first."
+  balanceEntries(
+    organizerId: ID!
+    first: Int! = 20
+    after: String
+  ): BalanceEntryPage
 }
 
 input SignInInput {
@@ -560,6 +591,8 @@ input PlaceOrderInput {
   musicEventId: ID!
   "Each ticket type once, and 1 to 10 tickets together."
   orderedItem: [OrderItemInput!]!
+  "Capitals or not. Refuses with codeNotValid."
+  discountCode: String
 }
 
 input CancelOrderInput {
@@ -759,6 +792,20 @@ type Mutation {
   ): OrganizerRefundRequest!
   "Stagedoor's yes or no to a request that is inReview. Needs RefundRequest.review. Refuses with requestClosed, or waitingForOrganizer when it is still open. The same decision twice changes nothing."
   reviewRefundRequest(input: ReviewRefundRequestInput!): PlatformRefundRequest!
+  "Needs PlatformSettings.edit. Refuses with changedMeanwhile."
+  changePlatformSettings(input: ChangePlatformSettingsInput!): PlatformSettings!
+  "Needs PlatformSettings.edit."
+  startFeePromotion(input: StartFeePromotionInput!): FeePromotion!
+  "Needs PlatformSettings.edit. Ending twice changes nothing."
+  endFeePromotion(input: EndFeePromotionInput!): FeePromotion!
+  "Needs DiscountCode.edit. Refuses with codeTaken or codeLimit."
+  createDiscountCode(input: CreateDiscountCodeInput!): DiscountCode!
+  "Needs DiscountCode.edit. Pausing twice changes nothing."
+  pauseDiscountCode(input: PauseDiscountCodeInput!): DiscountCode!
+  "Needs DiscountCode.edit."
+  resumeDiscountCode(input: ResumeDiscountCodeInput!): DiscountCode!
+  "Needs PayoutAccount.edit. Refuses with sharedAccount."
+  setPayoutAccount(input: SetPayoutAccountInput!): PayoutAccount!
 }
 
 "rescheduled: another date, and maybe another venue. placeChanged: only another venue."
@@ -928,4 +975,211 @@ input DeclineRefundRequestInput {
   refundRequestId: ID!
   "5 to 500 characters. The customer reads it."
   reason: String!
+}
+
+# Fees, discount codes and payouts (RFC-007).
+
+"What every visitor may know about the site."
+type SiteSettings @cacheControl(maxAge: 10, scope: PUBLIC) {
+  "Such as en and nl. The first one is the default."
+  languages: [String!]!
+}
+
+"The fixed part of the fee, per ticket, in one currency."
+type CurrencyFee @cacheControl(maxAge: 0, scope: PRIVATE) {
+  "Such as EUR."
+  priceCurrency: String!
+  feeInCents: Int!
+}
+
+"What an admin can change without a release. The newest version counts."
+type PlatformSettings @cacheControl(maxAge: 0, scope: PRIVATE) {
+  version: Int!
+  dateCreated: DateTime!
+  languages: [String!]!
+  "Hundredths of a percent: 400 is 4%. The same in every currency."
+  feeBasisPoints: Int!
+  currencyFees: [CurrencyFee!]!
+}
+
+enum DiscountKind {
+  percentage
+  amount
+}
+
+"Lowers our fee for every ticket of every concert, during a period."
+type FeePromotion @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  name: String!
+  kind: DiscountKind!
+  "A percentage of the fee from 1 to 100, or cents per ticket."
+  value: Int!
+  "Only for an amount: it counts for concerts in this currency. A percentage counts for all."
+  priceCurrency: String
+  validFrom: DateTime!
+  validThrough: DateTime!
+  "When an admin ended it early."
+  dateEnded: DateTime
+}
+
+"The fee of a concert: agreed when it was published, or for a draft what it would be now."
+type TicketFee @cacheControl(maxAge: 0, scope: PRIVATE) {
+  feeBasisPoints: Int!
+  feeInCents: Int!
+  "The name of the promotion that lowers it now, or null."
+  promotionName: String
+}
+
+type PlatformIncome @cacheControl(maxAge: 0, scope: PRIVATE) {
+  priceCurrency: String!
+  "Fees of paid tickets, without the fees that went back."
+  feesInCents: Float!
+  fees: String!
+}
+
+input ChangePlatformSettingsInput {
+  "The version that you saw."
+  version: Int!
+  reason: String!
+  languages: [String!]!
+  feeBasisPoints: Int!
+  "Every currency that has a fee now, and new ones."
+  currencyFees: [CurrencyFeeInput!]!
+}
+
+input CurrencyFeeInput {
+  priceCurrency: String!
+  feeInCents: Int!
+}
+
+input StartFeePromotionInput {
+  name: String!
+  kind: DiscountKind!
+  value: Int!
+  "For an amount."
+  priceCurrency: String
+  validFrom: DateTime!
+  validThrough: DateTime!
+}
+
+input EndFeePromotionInput {
+  feePromotionId: ID!
+}
+
+enum DiscountStatus {
+  active
+  paused
+}
+
+type DiscountCode @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  code: String!
+  kind: DiscountKind!
+  "A percentage from 1 to 90, or cents per ticket."
+  value: Int!
+  validFrom: DateTime!
+  validThrough: DateTime
+  "One use is one order."
+  maximumUses: Int!
+  uses: Int!
+  discountStatus: DiscountStatus!
+}
+
+"What one ticket costs with a code."
+type DiscountedOffer @cacheControl(maxAge: 0, scope: PRIVATE) {
+  offerId: ID!
+  discountInCents: Int!
+  priceInCents: Int!
+  price: String!
+}
+
+input CreateDiscountCodeInput {
+  musicEventId: ID!
+  "4 to 20 letters and digits."
+  code: String!
+  kind: DiscountKind!
+  value: Int!
+  validFrom: DateTime!
+  validThrough: DateTime
+  maximumUses: Int!
+}
+
+input PauseDiscountCodeInput {
+  discountCodeId: ID!
+}
+
+input ResumeDiscountCodeInput {
+  discountCodeId: ID!
+}
+
+enum BalanceEntryKind {
+  sale
+  refund
+  paymentCost
+}
+
+type BalanceEntry @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  dateCreated: DateTime!
+  kind: BalanceEntryKind!
+  musicEvent: OrganizerMusicEvent!
+  "Below zero for a refund and a cost."
+  amountInCents: Int!
+  amount: String!
+  priceCurrency: String!
+  "Null while it isn't paid out."
+  payoutId: ID
+}
+
+type BalanceEntryPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  entries: [BalanceEntry!]!
+  nextCursor: String
+}
+
+type Balance @cacheControl(maxAge: 0, scope: PRIVATE) {
+  priceCurrency: String!
+  "Everything that isn't paid out. It can be below zero."
+  totalInCents: Float!
+  total: String!
+  "The part that the next payout takes."
+  readyInCents: Float!
+  ready: String!
+}
+
+enum PayoutStatus {
+  open
+  complete
+  failed
+}
+
+type Payout @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  dateCreated: DateTime!
+  payoutStatus: PayoutStatus!
+  amountInCents: Float!
+  amount: String!
+  priceCurrency: String!
+  dateCompleted: DateTime
+}
+
+type PayoutAccount @cacheControl(maxAge: 0, scope: PRIVATE) {
+  holderName: String!
+  "Only the last four digits."
+  maskedNumber: String!
+  "No payout before this moment, because the account is new."
+  usableFrom: DateTime!
+}
+
+type OrganizerFinance @cacheControl(maxAge: 0, scope: PRIVATE) {
+  balances: [Balance!]!
+  payoutAccount: PayoutAccount
+  "The newest 100."
+  payouts: [Payout!]!
+}
+
+input SetPayoutAccountInput {
+  organizerId: ID!
+  holderName: String!
+  "Made up: TEST and 8 digits. Anything else is refused, so no real number gets in."
+  accountNumber: String!
 }

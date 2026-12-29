@@ -8,8 +8,9 @@ import {
   findUnhandledChanges,
   markHandled,
 } from "../catalog/index.ts";
-import { findTickets, releaseHold } from "../inventory/index.ts";
+import { findTickets } from "../inventory/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
+import { releaseOrder } from "./release.ts";
 import type { RefundSoon } from "./requests.ts";
 import { returnAndRefund } from "./returns.ts";
 import { order, refundRequest } from "./tables.ts";
@@ -98,7 +99,7 @@ const handleOrder = (
     let refunded = false;
     if (isCancelled && found.orderStatus === "paymentDue") {
       // Also with an open payment: if it succeeds after all, it is refunded as a late one.
-      await releaseHold(transaction, id);
+      await releaseOrder(transaction, id);
       await transaction
         .update(order)
         .set({ orderStatus: "cancelled", dateClosed: sql`now()` })
