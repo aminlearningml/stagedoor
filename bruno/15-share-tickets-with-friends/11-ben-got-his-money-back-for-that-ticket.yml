@@ -1,0 +1,49 @@
+info:
+  name: Ben got his money back for that ticket
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Order($id: ID!) {
+        order(id: $id) {
+          orderStatus
+          refunded
+          orderedItem {
+            tickets {
+              id
+              ticketStatus
+              invitation {
+                kind
+                invitationStatus
+              }
+            }
+          }
+        }
+      }
+    variables: |-
+      { "id": "{{benOrder}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: tests
+      code: |-
+        test("has shared one and kept one", () => {
+          const tickets = res.body.data.order.orderedItem.flatMap((line) => line.tickets);
+          expect(tickets.map((one) => one.ticketStatus)).to.deep.equal(["shared", "valid"]);
+          expect(res.body.data.order.refunded).to.not.equal("0.00");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,53 @@
+info:
+  name: Ben sees his two tickets
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Order($id: ID!) {
+        order(id: $id) {
+          orderStatus
+          refunded
+          orderedItem {
+            tickets {
+              id
+              ticketStatus
+              invitation {
+                kind
+                invitationStatus
+              }
+            }
+          }
+        }
+      }
+    variables: |-
+      { "id": "{{benOrder}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: after-response
+      code: |-
+        const tickets = res.body.data.order.orderedItem.flatMap((line) => line.tickets);
+        bru.setVar("first", tickets[0].id);
+        bru.setVar("second", tickets[1].id);
+    - type: tests
+      code: |-
+        test("has two valid tickets", () => {
+          const tickets = res.body.data.order.orderedItem.flatMap((line) => line.tickets);
+          expect(tickets.map((one) => one.ticketStatus)).to.deep.equal(["valid", "valid"]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
