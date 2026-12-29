@@ -23,7 +23,7 @@ The [brief](../brief/one-page-brief.md) says why we do this: to practise buildin
 
 **The invariant** (a rule that is true at every moment, under any load): **the same ticket is never sold twice, and we never sell more tickets than there are.** When the system is overloaded, a purchase may be slow or refused, but a confirmed purchase is always correct.
 
-**Not now:** streaming a concert, each friend paying for their own ticket, and protection against bots. These are ideas for later.
+**Not now:** streaming a concert, each companion paying for their own ticket, and protection against bots. These are ideas for later.
 
 ## Load
 
