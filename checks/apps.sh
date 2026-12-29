@@ -8,7 +8,7 @@ export WEB_PORT=0 # Any free port, so it doesn't clash with your running copy.
 compose() { docker compose --project-name stagedoor-check "$@"; }
 trap 'compose --profile check down --volumes --remove-orphans > /dev/null 2>&1' EXIT
 
-compose --profile check build --quiet
+compose --profile check --progress plain build
 compose run --rm test
 compose up --detach --wait --wait-timeout 90
 compose run --rm e2e
