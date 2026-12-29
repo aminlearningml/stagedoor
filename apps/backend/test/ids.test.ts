@@ -16,7 +16,7 @@ describe("a readable ID", () => {
     ["without a prefix", readable.replace("musicEvent_", "")],
     ["as the database writes it", uuid],
     ["with hyphens", `musicEvent_${uuid}`],
-    ["with capitals", readable.toUpperCase()],
+    ["with capitals", "musicEvent_0198C2F07B3E7CC398A5B0D1F2A3C4D5"],
     ["that is too short", readable.slice(0, -1)],
     ["that is too long", `${readable}0`],
     ["with a line break after it", `${readable}\n`],

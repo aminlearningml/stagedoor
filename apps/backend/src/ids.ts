@@ -25,7 +25,7 @@ export function readId(table: string, id: string): string | undefined {
 
 /**
  * Makes the `id` of every type in the contract readable, so a new type can't forget it.
- * An ID that comes in still has to go through readId.
+ * A field that refers to another row still needs writeId, and an ID that comes in needs readId.
  */
 export function withReadableIds(
   contract: string,
