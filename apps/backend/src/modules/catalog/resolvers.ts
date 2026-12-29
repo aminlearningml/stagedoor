@@ -1,6 +1,7 @@
 import { GraphQLError } from "graphql";
 import type { Db } from "../../database.ts";
 import type { QueryResolvers } from "../../generated/graphql.ts";
+import { readId } from "../../ids.ts";
 import { readCursor, writeCursor } from "./cursor.ts";
 import {
   complete,
@@ -8,7 +9,6 @@ import {
   findPublished,
   findUpcoming,
 } from "./queries.ts";
-import { isUuid } from "./uuid.ts";
 
 const mostAtOnce = 50;
 const longestSearch = 100;
@@ -46,9 +46,14 @@ export function catalogQueries(
 
     // Null both for a wrong ID and for a concert that isn't published: they look the same.
     async musicEvent(_parent, { id }) {
-      if (!isUuid(id)) return null;
+      const uuid = readId("MusicEvent", id);
+      if (!uuid) return null;
       const now = await databaseNow(db);
-      const [found] = await complete(db, now, await findPublished(db, now, id));
+      const [found] = await complete(
+        db,
+        now,
+        await findPublished(db, now, uuid),
+      );
       return found ?? null;
     },
   };
