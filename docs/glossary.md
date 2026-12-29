@@ -11,7 +11,7 @@
 | **Owner** | The person this project belongs to. Decides, approves, merges and releases. |
 | **Claude** | The AI that researches, drafts, builds and reviews. It never approves. |
 | **Stage, phase, milestone** | A stage contains phases. A phase contains milestones. A milestone is one checkbox in the roadmap. |
-| **Increment** | One small part of a milestone. It becomes one pull request. |
+| **Increment** | What one pull request adds. Usually it is a whole milestone, with a commit for each part. |
 | **ADR** | One decision: the options, the choice and why. |
 | **RFC** | The design of one feature, written before its code. It starts with the user stories: what someone can do, and why. |
 | **Coder, tester, reviewer** | The roles Claude takes when it builds. The tester and the reviewer start without the coder's context, so they judge the work with a fresh view. A security reviewer checks everything before a release. |
@@ -88,7 +88,7 @@ The numbers W1 to W17 match parallex. T is for testing, S for the structure of t
 | W1 | A change reaches `main` only through a pull request. The one exception is the very first commit, which is empty, because a pull request needs a `main` to compare with. |
 | W2 | Every check has passed, including a scan for passwords and keys. The scan also runs before a push. |
 | W3 | A pull request does one thing and can be undone in one step. |
-| W4 | The Owner has read the whole change and can explain it. |
+| W4 | The Owner can explain what the change does and why. The pull request makes that possible: it shows how to try the change, which decisions Claude made, and what the tester and the reviewer found. |
 | W6 | `CLAUDE.md` and the docs are still true after the change. |
 | W8 | Claude may work alone up to an open pull request. Only the Owner merges. |
 | W17 | Claude asks the Owner before it changes anything that enforces these rules: the checks, their scripts, the GitHub workflows, or Claude's settings and hooks. Such a change gets its own pull request. |
@@ -118,10 +118,10 @@ The numbers W1 to W17 match parallex. T is for testing, S for the structure of t
 
 ## 4. How a Yes Is Recorded
 
-1. Claude opens a pull request with an ADR as Proposed, or an RFC as Draft.
+1. Claude opens a pull request with an ADR as Accepted, or an RFC as Approved. On its branch, that status is only a proposal.
 2. The Owner asks, changes or says no.
-3. After the Owner's yes, Claude changes the status to Accepted or Approved in the same pull request.
-4. The Owner merges. A rejected ADR is merged too, as Rejected, so visitors can see what we didn't choose.
+3. **The merge is the yes.** Only the Owner merges (rule W8), so nobody has to change the status and wait for the checks again.
+4. An ADR that needs more thought can be merged as Proposed. A rejected ADR is merged too, as Rejected, so visitors can see what we didn't choose.
 
 ## 5. Who Guards Each Rule
 

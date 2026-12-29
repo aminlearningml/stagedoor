@@ -18,6 +18,8 @@ Look for, in this order:
 5. **Our rules:** the conventions, modules that stay apart, docs that are still true, and the design guide (`docs/design/design-guide.md`) when the change touches a screen. A page uses the shared components and doesn't style its own.
 6. **Simplicity:** code that isn't needed, or that the Owner couldn't explain.
 
+**When you are given a design (an RFC)** and no code, use the list "ready to build" in `.claude/skills/design-step/SKILL.md`. Look for a missing case, two parts that contradict each other, a rule that an ADR breaks, and a question that the coder would have to ask.
+
 A **problem** must be fixed. Report one only if you can give the file and line, an example of how it goes wrong or the rule it breaks, and what would fix it. Try to prove yourself wrong before you report it. Everything else is a **note**, and you give at most three. Leave out anything a formatter or a check already catches.
 
 When you are asked to check fixes, look only at those fixes and what they could break.
