@@ -23,7 +23,7 @@ async function demo(name: string, venue?: string): Promise<Demo> {
   return rows[0]!;
 }
 
-/** The address of a demo concert. The front page that links to it comes next. */
+/** The address of a demo concert. Read from the database, so a concert needs no search. */
 async function addressOf(name: string): Promise<string> {
   return `/concerts/${(await demo(name)).id}`;
 }

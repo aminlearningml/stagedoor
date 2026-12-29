@@ -12,6 +12,8 @@ import {
 } from "../lib/concert-list.ts";
 import { listLabel } from "../lib/concert-words.ts";
 import { formatDay, formatPrice } from "../lib/format.ts";
+import { BackendRefused } from "../lib/backend.ts";
+import { productName } from "../lib/product.ts";
 
 // Asked on every visit. lib/concert-list.ts decides what is kept, and how long.
 export const dynamic = "force-dynamic";
@@ -25,7 +27,8 @@ const first = (value: string | string[] | undefined): string | undefined =>
 
 export async function generateMetadata({ searchParams }: Props) {
   const search = first((await searchParams)["search"])?.trim();
-  return search ? { title: `Search: ${search}` } : {};
+  // The template of the layout doesn't reach its own page, so "demo" is written here.
+  return search ? { title: `Search: ${search} · ${productName} demo` } : {};
 }
 
 export default async function FrontPage({ searchParams }: Props) {
@@ -54,7 +57,11 @@ async function results(search: string, after: string | undefined) {
   let page: ConcertPage;
   try {
     page = await findConcerts(search, after);
-  } catch {
+  } catch (error) {
+    // Such as a damaged link to a later page. Trying again wouldn't help.
+    if (error instanceof BackendRefused && error.code === "invalidInput") {
+      return say("We can't read this address.");
+    }
     return say("We can't show the concerts right now. Try again in a minute.");
   }
   if (page.musicEvents.length === 0) {
