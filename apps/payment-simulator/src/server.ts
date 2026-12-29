@@ -1,5 +1,5 @@
 import express, { type ErrorRequestHandler, type Response } from "express";
-import type { Payment, Refund, Store } from "./store.ts";
+import type { Payment, Payout, Refund, Store } from "./store.ts";
 
 /** What the caller wants the simulation to do. A real provider has no such thing. */
 const outcomes = ["succeed", "decline", "loseAnswer"];
@@ -109,13 +109,43 @@ export function createServer(store: Store) {
     );
   });
 
+  /** Pays an organiser once per ID. */
+  app.put("/payouts/:id", (request, response) => {
+    const { id } = request.params;
+    const { amountInCents, priceCurrency } = bodyOf(request.body);
+    if (!isAmount(amountInCents) || !isCurrency(priceCurrency)) {
+      refuse(response, 400, "The payout is not valid");
+      return;
+    }
+    const known = store.payout(id);
+    if (known) {
+      if (
+        known.amountInCents === amountInCents &&
+        known.priceCurrency === priceCurrency
+      )
+        answer(response, known);
+      else refuse(response, 409, "This ID belongs to another payout");
+      return;
+    }
+    answer(
+      response,
+      store.save({
+        kind: "payout",
+        id,
+        status: "complete",
+        amountInCents,
+        priceCurrency,
+      }),
+    );
+  });
+
   app.use(requestError);
   return app;
 }
 
 const answer = (
   response: Response,
-  { id, status, amountInCents }: Payment | Refund,
+  { id, status, amountInCents }: Payment | Refund | Payout,
 ): void => {
   response.json({ id, status, amountInCents });
 };

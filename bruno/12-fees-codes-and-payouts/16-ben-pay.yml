@@ -1,0 +1,44 @@
+info:
+  name: "Ben: pay"
+  type: graphql
+  seq: 16
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PayOrder($input: PayOrderInput!) {
+        payOrder(input: $input) {
+          orderStatus
+          orderedItem {
+            tickets {
+              id
+            }
+          }
+        }
+      }
+    variables: |-
+      { "input": { "orderId": "{{orderId}}", "email": "ben@example.com", "outcome": "succeed" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: after-response
+      code: |-
+        bru.setVar("ticketId", res.body.data.payOrder.orderedItem[0].tickets[0].id);
+    - type: tests
+      code: |-
+        test("is paid", () => {
+          expect(res.body.data.payOrder.orderStatus).to.equal("paid");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

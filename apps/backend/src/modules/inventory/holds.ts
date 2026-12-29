@@ -30,6 +30,7 @@ export async function holdTickets(
     offerId: string;
     quantity: number;
     seatIds: string[];
+    discountInCents: number;
   }[],
 ): Promise<"soldOut" | "seatTaken" | "stopped" | undefined> {
   const rows = await db
@@ -55,7 +56,8 @@ export async function holdTickets(
   const lines = await db
     .insert(reservationItem)
     .values(
-      changes.map(({ stockId, orderItemId, quantity }) => ({
+      changes.map(({ stockId, orderItemId, quantity, discountInCents }) => ({
+        discountInCents,
         reservationId: held!.id,
         stockId,
         orderItemId,

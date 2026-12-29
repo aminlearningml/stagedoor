@@ -1,0 +1,23 @@
+info:
+  name: Skip to 8 days after the concert
+  type: http
+  seq: 22
+
+http:
+  method: POST
+  url: "{{timeSkipperUrl}}/concerts/{{concertId}}/end"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("moves the concert into the past", () => {
+          expect(res.status).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

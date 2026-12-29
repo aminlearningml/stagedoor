@@ -101,11 +101,12 @@ describe("the demo concerts", () => {
     expect(musicEvent).toMatchObject({
       location: { name: "AFAS Live", timeZone: "Europe/Amsterdam" },
       performer: [{ name: "Juniper & the Tides" }],
-      lowPrice: "45.00",
+      // The price and our fee: 4% and 0.99.
+      lowPrice: "47.79",
       availability: "inStock",
       offers: [
         { name: "Early bird standing", availability: "saleEnded" },
-        { name: "Standing", price: "45.00", availability: "inStock" },
+        { name: "Standing", price: "47.79", availability: "inStock" },
         { name: "Balcony seat", availability: "inStock" },
       ],
     });

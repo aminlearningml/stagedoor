@@ -277,7 +277,17 @@ export const auditEntry = pgTable(
     /** The table, a dot, and what happened, such as MusicEvent.published. */
     action: text("action").notNull(),
     subjectKind: text("subjectKind", {
-      enum: ["MusicEvent", "Offer", "User", "Organization", "RefundRequest"],
+      enum: [
+        "MusicEvent",
+        "Offer",
+        "User",
+        "Organization",
+        "RefundRequest",
+        "PlatformSettings",
+        "FeePromotion",
+        "PayoutAccount",
+        "DiscountCode",
+      ],
     }).notNull(),
     /** No foreign key: the entry stays when its subject is deleted. */
     subjectId: uuid("subjectId").notNull(),
@@ -286,7 +296,7 @@ export const auditEntry = pgTable(
     check("AuditEntry_actorKind", sql`${table.actorKind} in ('user')`),
     check(
       "AuditEntry_subjectKind",
-      sql`${table.subjectKind} in ('MusicEvent', 'Offer', 'User', 'Organization', 'RefundRequest')`,
+      sql`${table.subjectKind} in ('MusicEvent', 'Offer', 'User', 'Organization', 'RefundRequest', 'PlatformSettings', 'FeePromotion', 'PayoutAccount', 'DiscountCode')`,
     ),
   ],
 );

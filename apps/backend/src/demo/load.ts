@@ -9,6 +9,7 @@ import {
   addSeatMap,
   currencyOf,
 } from "../modules/catalog/index.ts";
+import { addEndedPromotion, saveTerms } from "../modules/billing/index.ts";
 import {
   addOrganizations,
   addRegisteredUser,
@@ -99,6 +100,12 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
         },
       ]);
     }
+    if (event.datePublished)
+      await saveTerms(db, {
+        musicEventId,
+        organizerId: organizerIds.get(organizer) as string,
+        priceCurrency: currencyOf(venues[venue].addressCountry),
+      });
     await addPerformers(
       db,
       performers.map((name, position) => ({
@@ -136,6 +143,7 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
       })),
     );
   }
+  await addEndedPromotion(db, now);
   await loadExamples(db, now, { placeIds, groupIds });
   return concerts.length;
 }

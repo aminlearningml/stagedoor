@@ -2,8 +2,10 @@ import express from "express";
 import { required } from "./config.ts";
 import { connectDatabase, type Db } from "./database.ts";
 import { connectEmailSimulator } from "./email-simulator.ts";
+import { findReady } from "./find-ready.ts";
 import { startJobs, type JobSender } from "./jobs.ts";
 import { log } from "./log.ts";
+import { makePayouts, sendPayouts } from "./modules/billing/index.ts";
 import { sendDueMessages, sendMessage } from "./modules/notifications/index.ts";
 import {
   finishOrders,
@@ -34,6 +36,12 @@ const jobs = await startJobs(databaseUrl, {
   everyMinute: {
     // Its own job: many refunds must not keep late holds waiting (RFC-006).
     finishRefunds: refunds,
+    // It also sends at once what it made. The other job tries the failed ones again.
+    makePayouts: async () => {
+      await makePayouts(database.db, findReady);
+      await sendPayouts(database.db, payments);
+    },
+    sendPayouts: () => sendPayouts(database.db, payments),
     finishOrders: async (sender) => {
       await finishOrders(database.db, payments, sender("sendMessage"));
       // For a payment that came too late just now.

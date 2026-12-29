@@ -140,3 +140,40 @@ export async function markHandled(
       ),
     );
 }
+
+/** A concert without an end is over this long after its start. */
+const usualHours = 6;
+
+/**
+ * Which of these concerts an organiser can be paid for: cancelled with all its money back, or
+ * over for so many days. A postponed concert has no date, so it isn't over.
+ */
+export async function findSettledConcerts(
+  db: Db,
+  ids: string[],
+  days: number,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: musicEvent.id })
+    .from(musicEvent)
+    .where(
+      and(
+        inArray(musicEvent.id, ids),
+        or(
+          and(
+            eq(musicEvent.eventStatus, "cancelled"),
+            // Until then some money may still have to go back.
+            sql`not exists (select 1 from ${musicEventChange}
+              where ${musicEventChange.musicEventId} = ${musicEvent.id}
+                and ${musicEventChange.dateHandled} is null)`,
+          ),
+          and(
+            sql`${musicEvent.eventStatus} not in ('cancelled', 'postponed')`,
+            sql`coalesce(${musicEvent.endDate}, ${musicEvent.startDate} + make_interval(hours => ${usualHours}))
+              < now() - make_interval(days => ${days})`,
+          ),
+        ),
+      ),
+    );
+  return rows.map((row) => row.id);
+}

@@ -1,0 +1,48 @@
+info:
+  name: Olga is paid
+  type: graphql
+  seq: 23
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Finance($organizerId: ID!) {
+        organizerFinance(organizerId: $organizerId) {
+          balances {
+            total
+            ready
+          }
+          payouts {
+            amount
+            payoutStatus
+          }
+        }
+      }
+    variables: |-
+      { "organizerId": "{{organizerId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+
+        const waitUntil = require("./scripts/wait-until.js");
+        await waitUntil(req, (data) => data.organizerFinance.payouts[0]?.payoutStatus === "complete");
+    - type: tests
+      code: |-
+        test("got 36.00", () => {
+          const { balances, payouts } = res.body.data.organizerFinance;
+          expect(payouts).to.deep.equal([{ amount: "36.00", payoutStatus: "complete" }]);
+          expect(balances).to.deep.equal([]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

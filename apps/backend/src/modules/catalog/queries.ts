@@ -14,6 +14,7 @@ import {
 import type { Db } from "../../database.ts";
 import type { MusicEvent, Place, SeatMap } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
+import { findPricing } from "../billing/index.ts";
 import { organizationNames, suspendedOrganizers } from "../identity/index.ts";
 import { placesLeft } from "../inventory/index.ts";
 import {
@@ -135,6 +136,7 @@ export async function findSale(db: Db, musicEventId: string) {
     organizerId: found.musicEvent.organizerId,
     /** Read together with the prices: what the customer buys (RFC-006, section 8). */
     version: found.musicEvent.version,
+    pricing: await findPricing(db, [musicEventId]),
     offers: offers.map((row) => ({
       id: row.id,
       name: row.name,
@@ -212,10 +214,19 @@ export async function complete(
   );
 
   const changes = await findLastChanges(db, ids);
+  const pricing = await findPricing(db, ids);
 
   return rows.map(({ musicEvent: event, place: location }) => {
     const shown = offers
       .filter((row) => row.musicEventId === event.id)
+      .map((row) => {
+        // What the customer pays: the price and our fee.
+        const { feeInCents, totalInCents } = pricing.ticket(
+          { id: event.id, isPublished: event.datePublished !== null },
+          row,
+        );
+        return { ...row, feeInCents, priceInCents: totalInCents };
+      })
       .map((row) => ({
         ...row,
         price: price(row.priceInCents),

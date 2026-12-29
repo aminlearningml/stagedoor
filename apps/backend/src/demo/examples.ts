@@ -7,6 +7,7 @@ import {
   addPerformers,
   currencyOf,
 } from "../modules/catalog/index.ts";
+import { saveTerms } from "../modules/billing/index.ts";
 import {
   addAccountWithoutPassword,
   addOrganizations,
@@ -54,6 +55,12 @@ export async function loadExamples(
         createdByUserId: ana,
       },
     ])) as [string];
+    if (options.isPublished)
+      await saveTerms(db, {
+        musicEventId,
+        organizerId,
+        priceCurrency: currencyOf(venues[venue].addressCountry),
+      });
     await addPerformers(db, [{ musicEventId, musicGroupId, position: 0 }]);
     const [offerId] = (await addOffers(db, [
       {

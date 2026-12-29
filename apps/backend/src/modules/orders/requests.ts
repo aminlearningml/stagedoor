@@ -393,11 +393,16 @@ async function approve(
     .select()
     .from(refundRequestItem)
     .where(eq(refundRequestItem.refundRequestId, requestId));
+  // After a move the fee goes back too, also for a request from before the move (RFC-007).
+  const concert = await findConcertState(db, found.musicEventId);
+  if (!concert) throw new Error("The concert of an order is missing");
+  const isMoved =
+    refundOption(found, concert, await databaseNow(db)) === "atOnce";
   await returnAndRefund(
     db,
     found.id,
     items.map((item) => item.ticketId),
-    reason,
+    isMoved ? "eventMoved" : reason,
   );
   await tellDecision(db, sendSoon, found, requestId);
   await refundSoon(db);
@@ -435,3 +440,21 @@ const tellDecision = async (
     subjectId: requestId,
     email: await emailOf(db, found),
   });
+
+/** Out of these concerts, the ones where someone still waits for an answer. */
+export async function findConcertsWithOpenRequests(
+  db: Db,
+  musicEventIds: string[],
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: order.musicEventId })
+    .from(refundRequest)
+    .innerJoin(order, eq(order.id, refundRequest.orderId))
+    .where(
+      and(
+        inArray(order.musicEventId, musicEventIds),
+        inArray(refundRequest.requestStatus, ["open", "inReview"]),
+      ),
+    );
+  return rows.map((row) => row.id);
+}

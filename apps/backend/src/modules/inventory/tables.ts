@@ -116,6 +116,8 @@ export const reservationItem = pgTable(
       .notNull()
       .unique("ReservationItem_orderItemId"),
     quantity: integer("quantity").notNull(),
+    /** Per ticket, of a discount code. It lowers the income of the organiser (RFC-007). */
+    discountInCents: integer("discountInCents").notNull().default(0),
   },
   (table) => [
     index("ReservationItem_reservationId").on(table.reservationId),

@@ -1,0 +1,39 @@
+info:
+  name: "Ben: see the cheaper price of the promotion"
+  type: graphql
+  seq: 10
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Price($id: ID!) {
+        musicEvent(id: $id) {
+          offers {
+            price
+            feeInCents
+          }
+        }
+      }
+    variables: |-
+      { "id": "{{concertId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: tests
+      code: |-
+        test("costs 41.59 now", () => {
+          expect(res.body.data.musicEvent.offers[0].price).to.equal("41.59");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

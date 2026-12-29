@@ -15,6 +15,8 @@ import {
   addOffers,
   addPlaces,
 } from "../src/modules/catalog/index.ts";
+import { findReady } from "../src/find-ready.ts";
+import { makePayouts, sendPayouts } from "../src/modules/billing/index.ts";
 import {
   addOrganizations,
   addRegisteredUser,
@@ -54,7 +56,31 @@ const change =
 const money = `id orderStatus refundOption refundedInCents refunded ${change} refundRequests { ${request} } orderedItem { tickets { id ticketStatus seat { id } } } payment { paymentStatus refunds { ${refunds} } }`;
 const ofOrganizer = `id orderStatus ticketCount validTicketCount totalInCents refundedInCents refundRequests { ${request} }`;
 const changed = `id version eventStatus isCancellable isPostponable isMovable ${change} sales { sold left }`;
+const codeFields = "id code kind value uses maximumUses discountStatus";
+const promotion = "id name kind value priceCurrency dateEnded";
+const settings =
+  "version languages feeBasisPoints currencyFees { priceCurrency feeInCents }";
+const lines =
+  "orderedItem { originalPriceInCents discountInCents feeInCents priceInCents orderQuantity tickets { id } }";
 const knownQueries = {
+  prices: `query($id: ID!) { musicEvent(id: $id) { lowPriceInCents offers { priceInCents price feeInCents } } }`,
+  ownPrices: `query($id: ID!) { organizerMusicEvent(id: $id) { fee { feeBasisPoints feeInCents promotionName } offers { priceInCents customerPriceInCents customerPrice } sales { sold incomeInCents } offers { sales { sold incomeInCents } } discountCodes { ${codeFields} } } }`,
+  priced: `query($id: ID!) { order(id: $id) { orderStatus totalInCents discountCode refundedInCents ${lines} refundRequests { requestStatus amountInCents } payment { refunds { reason amountInCents } } } }`,
+  discounted:
+    "query($musicEventId: ID!, $code: String!) { discountedOffers(musicEventId: $musicEventId, code: $code) { offerId discountInCents priceInCents price } }",
+  createCode: `mutation($input: CreateDiscountCodeInput!) { createDiscountCode(input: $input) { ${codeFields} } }`,
+  pauseCode: `mutation($input: PauseDiscountCodeInput!) { pauseDiscountCode(input: $input) { ${codeFields} } }`,
+  resumeCode: `mutation($input: ResumeDiscountCodeInput!) { resumeDiscountCode(input: $input) { ${codeFields} } }`,
+  siteSettings: "{ siteSettings { languages } }",
+  settings: `{ platformSettings { ${settings} } }`,
+  changeSettings: `mutation($input: ChangePlatformSettingsInput!) { changePlatformSettings(input: $input) { ${settings} } }`,
+  promotions: `{ feePromotions { ${promotion} } }`,
+  startPromotion: `mutation($input: StartFeePromotionInput!) { startFeePromotion(input: $input) { ${promotion} } }`,
+  endPromotion: `mutation($input: EndFeePromotionInput!) { endFeePromotion(input: $input) { ${promotion} } }`,
+  platformIncome: "{ platformIncome { priceCurrency feesInCents fees } }",
+  finance: `query($organizerId: ID!) { organizerFinance(organizerId: $organizerId) { balances { priceCurrency totalInCents readyInCents } payoutAccount { holderName maskedNumber usableFrom } payouts { id payoutStatus amountInCents priceCurrency } } }`,
+  entries: `query($organizerId: ID!, $first: Int, $after: String) { balanceEntries(organizerId: $organizerId, first: $first, after: $after) { entries { kind amountInCents payoutId musicEvent { id } } nextCursor } }`,
+  setAccount: `mutation($input: SetPayoutAccountInput!) { setPayoutAccount(input: $input) { holderName maskedNumber usableFrom } }`,
   money: `query($id: ID!) { order(id: $id) { ${money} } }`,
   requestRefund: `mutation($input: RequestRefundInput!) { requestRefund(input: $input) { ${money} } }`,
   withdraw: `mutation($input: WithdrawRefundRequestInput!) { withdrawRefundRequest(input: $input) { ${money} } }`,
@@ -419,6 +445,11 @@ export async function openBoxOffice() {
     runJob: async () => {
       await finishOrders(db, payments, sendSoon);
       await finishRefunds(db, payments);
+    },
+    /** The two jobs that pay organisers. */
+    payOrganisers: async () => {
+      await makePayouts(db, findReady);
+      await sendPayouts(db, payments);
     },
 
     /** The safety net for changes of concerts. */

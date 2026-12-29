@@ -1,0 +1,36 @@
+info:
+  name: The admin sees what Stagedoor earned
+  type: graphql
+  seq: 24
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Income {
+        platformIncome {
+          priceCurrency
+          fees
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("admin"));
+    - type: tests
+      code: |-
+        test("has fees in euros", () => {
+          const euros = res.body.data.platformIncome.find((one) => one.priceCurrency === "EUR");
+          expect(Number(euros.fees)).to.be.at.least(4.86);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

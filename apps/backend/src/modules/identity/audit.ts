@@ -6,6 +6,10 @@ type Action =
   | `MusicEvent.${"cancelled" | "postponed" | "moved"}`
   | `RefundRequest.${"accepted" | "approved" | "declined"}`
   | `Offer.${"paused" | "resumed"}`
+  | "PlatformSettings.changed"
+  | `FeePromotion.${"started" | "ended"}`
+  | "PayoutAccount.changed"
+  | `DiscountCode.${"created" | "paused" | "resumed"}`
   | `Organization.${"created" | "blocked" | "unblocked"}`
   | `User.${"signedUp" | "passwordChanged" | "passwordReset" | "blocked" | "unblocked"}`;
 
@@ -28,8 +32,9 @@ export async function saveAuditEntry(
     organizationId: entry.organizerId ?? null,
     reason: entry.reason ?? null,
     action: entry.action,
-    subjectKind: entry.action.split(".")[0] as
-      "MusicEvent" | "Offer" | "Organization" | "User" | "RefundRequest",
+    subjectKind: entry.action.split(
+      ".",
+    )[0] as (typeof auditEntry.$inferInsert)["subjectKind"],
     subjectId: entry.subjectId,
   });
 }

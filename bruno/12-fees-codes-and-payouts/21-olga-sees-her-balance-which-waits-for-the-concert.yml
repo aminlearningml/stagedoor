@@ -1,0 +1,45 @@
+info:
+  name: Olga sees her balance, which waits for the concert
+  type: graphql
+  seq: 21
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Finance($organizerId: ID!) {
+        organizerFinance(organizerId: $organizerId) {
+          balances {
+            total
+            ready
+          }
+          payouts {
+            amount
+            payoutStatus
+          }
+        }
+      }
+    variables: |-
+      { "organizerId": "{{organizerId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("has 36.00, and nothing is ready", () => {
+          const { balances, payouts } = res.body.data.organizerFinance;
+          expect(balances).to.deep.equal([{ total: "36.00", ready: "0.00" }]);
+          expect(payouts).to.deep.equal([]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

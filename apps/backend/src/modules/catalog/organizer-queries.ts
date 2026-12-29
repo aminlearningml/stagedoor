@@ -18,6 +18,7 @@ import type {
   TicketSales,
 } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
+import { findPricing } from "../billing/index.ts";
 import {
   isBarredAsShared,
   organizationNames,
@@ -146,6 +147,7 @@ export async function completeForOrganizer(
     rows.map((row) => row.place.id),
   );
   const changes = await findLastChanges(db, ids);
+  const pricing = await findPricing(db, ids);
   const blocked = await suspendedOrganizers(db);
   // What this caller could do at all, for the flags.
   const may = async (permission: Permission) =>
@@ -168,7 +170,8 @@ export async function completeForOrganizer(
         const count = counts.ofOffer(row.id);
         // No foreign key crosses a module, so a missing counter shows here.
         if (!count) throw new Error(`${writeId("Offer", row.id)} has no stock`);
-        return { ...row, count, cents: count.sold * row.priceInCents };
+        const cents = count.sold * row.priceInCents - counts.discountOf(row.id);
+        return { ...row, count, cents };
       });
     const isOpen =
       event.datePublished !== null &&
@@ -197,8 +200,15 @@ export async function completeForOrganizer(
       performer: performers.filter((row) => row.musicEventId === event.id),
       priceCurrency: location.priceCurrency,
       seatMap: seatMaps.map(event.seatMapId),
+      fee: feeOfConcert(pricing, event, location.priceCurrency, own),
       offers: own.map(({ count, cents, ...row }) => ({
         ...row,
+        ...customerPrice(
+          pricing.ticket(
+            { id: event.id, isPublished: event.datePublished !== null },
+            row,
+          ),
+        ),
         seatMapArea: seatMaps.area(row.seatMapAreaId),
         price: price(row.priceInCents),
         availability:
@@ -234,4 +244,26 @@ export async function findOrganizerConcerts(
     permissions,
     userId,
   );
+}
+
+const customerPrice = ({ totalInCents }: { totalInCents: number }) => ({
+  customerPriceInCents: totalInCents,
+  customerPrice: price(totalInCents),
+});
+
+/** The agreed fee, and the promotion that lowers it for the cheapest ticket type. */
+function feeOfConcert(
+  pricing: Awaited<ReturnType<typeof findPricing>>,
+  event: { id: string; datePublished: Date | null },
+  priceCurrency: string,
+  offers: { priceInCents: number; priceCurrency: string }[],
+) {
+  const concert = { id: event.id, isPublished: event.datePublished !== null };
+  const [cheapest] = offers;
+  return {
+    ...pricing.rateOf(concert.id, concert.isPublished, priceCurrency),
+    promotionName: cheapest
+      ? pricing.ticket(concert, cheapest).promotionName
+      : null,
+  };
 }

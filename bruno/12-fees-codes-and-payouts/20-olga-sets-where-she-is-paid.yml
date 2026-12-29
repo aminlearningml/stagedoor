@@ -1,0 +1,36 @@
+info:
+  name: Olga sets where she is paid
+  type: graphql
+  seq: 20
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SetPayoutAccount($input: SetPayoutAccountInput!) {
+        setPayoutAccount(input: $input) {
+          maskedNumber
+        }
+      }
+    variables: |-
+      { "input": { "organizerId": "{{organizerId}}", "holderName": "Olga Presents", "accountNumber": "TEST12345678" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("keeps only the last four digits", () => {
+          expect(res.body.data.setPayoutAccount.maskedNumber).to.equal("****5678");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -45,6 +45,7 @@ describe("signing in", () => {
           organizer: { id: expect.stringMatching(/^org_/), name: "Night Owls" },
           roleName: "owner",
           permissions: [
+            "DiscountCode.edit",
             "MusicEvent.cancel",
             "MusicEvent.edit",
             "MusicEvent.move",
@@ -52,6 +53,8 @@ describe("signing in", () => {
             "MusicEvent.view",
             "MusicEvent.viewIncome",
             "Offer.pause",
+            "PayoutAccount.edit",
+            "Payout.view",
             "RefundRequest.decide",
           ],
         },
@@ -65,7 +68,12 @@ describe("signing in", () => {
       organizationRole: [
         {
           roleName: "staff",
-          permissions: ["MusicEvent.edit", "MusicEvent.view", "Offer.pause"],
+          permissions: [
+            "DiscountCode.edit",
+            "MusicEvent.edit",
+            "MusicEvent.view",
+            "Offer.pause",
+          ],
         },
       ],
     });
