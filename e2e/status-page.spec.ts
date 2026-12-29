@@ -14,8 +14,10 @@ const labels = [
 const stopped = process.env["STOPPED_PART"];
 
 test("says for each part whether it works", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByText("This is a demo.")).toBeVisible();
+  await page.goto("/status");
+  await expect(
+    page.getByText("This is a demo website for learning."),
+  ).toBeVisible();
   for (const label of labels) {
     const words = label === stopped ? "Doesn't work" : "Works";
     await expect(
@@ -24,7 +26,7 @@ test("says for each part whether it works", async ({ page }) => {
   }
 });
 
-for (const path of ["/", "/components"]) {
+for (const path of ["/status", "/components"]) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`${path} has no mistakes that axe finds, in ${colorScheme}`, async ({
       page,

@@ -39,5 +39,8 @@
 
   --corner: 0.5rem;
   --focus-ring: 3px;
+  --press-size: 2.75rem;
+  --drawing-height: 8rem;
+  --column-width: 14rem;
   --page-width: 40rem;
 }

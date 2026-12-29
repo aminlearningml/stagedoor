@@ -4,13 +4,15 @@
   padding: var(--space-16);
 }
 
+.home {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--press-size);
+  color: inherit;
+  text-decoration: none;
+}
+
 .content {
   display: grid;
   gap: var(--space-16);
-}
-
-.footer {
-  margin-top: var(--space-36);
-  color: var(--text-quiet);
-  font-size: var(--size-14);
 }

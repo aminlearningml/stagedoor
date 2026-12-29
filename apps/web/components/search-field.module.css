@@ -1,0 +1,28 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-8);
+}
+
+.field {
+  display: grid;
+  flex: 1;
+  gap: var(--space-4);
+}
+
+.label {
+  font-weight: var(--weight-strong);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--press-size);
+  box-sizing: border-box;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+}

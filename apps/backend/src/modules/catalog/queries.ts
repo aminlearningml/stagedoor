@@ -142,6 +142,7 @@ export async function complete(
       eventStatus: event.eventStatus,
       doorTime: event.doorTime,
       startDate: event.startDate,
+      hasStarted: event.eventStatus !== "postponed" && event.startDate <= now,
       endDate: event.endDate,
       location,
       organizer: organizer(event.organizerId, organizers),
