@@ -30,6 +30,8 @@ export function TextField({
       value={value}
       onChange={onChange}
       isInvalid={Boolean(error)}
+      // The page decides when it is right again. Otherwise the browser blocks the form.
+      validationBehavior="aria"
       // Browsers would fill in or correct what must be typed exactly.
       autoComplete="off"
       autoCorrect="off"
