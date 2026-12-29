@@ -272,6 +272,8 @@ type PlatformOrder @cacheControl(maxAge: 0, scope: PRIVATE) {
 
 "A concert, as its organiser sees it. Also a draft."
 type OrganizerMusicEvent @cacheControl(maxAge: 0, scope: PRIVATE) {
+  "Null without TicketInvitation.edit."
+  sharing: OrganizerSharing
   id: ID!
   "The name of the main act, unless an own organiser chose another."
   name: String!
@@ -307,6 +309,143 @@ type OrganizerMusicEvent @cacheControl(maxAge: 0, scope: PRIVATE) {
   fee: TicketFee!
   "Null without DiscountCode.edit or MusicEvent.viewIncome."
   discountCodes: [DiscountCode!]
+}
+
+enum InvitationStatus {
+  open
+  accepted
+  withdrawn
+  expired
+}
+
+"Someone who works for an organiser, without their address."
+type OrganizerMember @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  name: String!
+  "owner or eventManager."
+  roleName: String!
+  dateJoined: DateTime!
+}
+
+type TeamInvitation @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  label: String!
+  invitationStatus: InvitationStatus!
+  expires: DateTime!
+}
+
+"The code is shown once. We keep only its hash."
+type NewTeamInvitation @cacheControl(maxAge: 0, scope: PRIVATE) {
+  invitation: TeamInvitation!
+  code: String!
+}
+
+type LinkedTeamInvitation @cacheControl(maxAge: 0, scope: PRIVATE) {
+  organizerName: String!
+  roleName: String!
+  expires: DateTime!
+}
+
+type OrganizerTeam @cacheControl(maxAge: 0, scope: PRIVATE) {
+  members: [OrganizerMember!]!
+  "The newest 100."
+  invitations: [TeamInvitation!]!
+}
+
+input CreateTeamInvitationInput {
+  organizerId: ID!
+  label: String!
+}
+
+input WithdrawTeamInvitationInput {
+  teamInvitationId: ID!
+}
+
+input AcceptTeamInvitationInput {
+  code: String!
+}
+
+input RemoveMemberInput {
+  organizerId: ID!
+  memberId: ID!
+}
+
+input LeaveOrganizerInput {
+  organizerId: ID!
+}
+
+enum TicketInvitationKind {
+  paid
+  gift
+}
+
+"Tickets that someone shares with one person."
+type TicketInvitation @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  "A note such as \"Noa\". The person with the link doesn't see it."
+  label: String!
+  kind: TicketInvitationKind!
+  invitationStatus: InvitationStatus!
+  offerName: String!
+  ticketCount: Int!
+  seats: [Seat!]!
+  expires: DateTime!
+}
+
+"The code is shown once. We keep only its hash."
+type NewTicketInvitation @cacheControl(maxAge: 0, scope: PRIVATE) {
+  invitation: TicketInvitation!
+  code: String!
+}
+
+"What the person with the link sees."
+type LinkedTicketInvitation @cacheControl(maxAge: 0, scope: PRIVATE) {
+  musicEvent: MusicEvent!
+  offerName: String!
+  kind: TicketInvitationKind!
+  ticketCount: Int!
+  seats: [Seat!]!
+  "Zero for a gift."
+  totalInCents: Int!
+  total: String!
+  priceCurrency: String!
+  expires: DateTime!
+}
+
+"How many tickets the organiser shares themselves."
+type OrganizerSharing @cacheControl(maxAge: 0, scope: PRIVATE) {
+  "Chosen by the organiser. 0 until they choose."
+  ticketLimit: Int!
+  "Open, or accepted and not given back."
+  ticketsShared: Int!
+  "The newest 100."
+  invitations: [TicketInvitation!]!
+}
+
+input SetSharedTicketLimitInput {
+  musicEventId: ID!
+  "0 to 10."
+  ticketLimit: Int!
+}
+
+input ShareOfferInput {
+  offerId: ID!
+  kind: TicketInvitationKind!
+  label: String!
+  "1 to 4."
+  ticketCount: Int!
+  "For a seated area: as many as ticketCount."
+  seatIds: [ID!]
+}
+
+input WithdrawTicketInvitationInput {
+  ticketInvitationId: ID!
+}
+
+input AcceptTicketInvitationInput {
+  code: String!
+  "For a gift to a guest. Left out for an account, and for tickets to pay."
+  email: String
 }
 
 type OrganizerMusicEventPage @cacheControl(maxAge: 0, scope: PRIVATE) {
@@ -485,6 +624,12 @@ type OrderPage @cacheControl(maxAge: 0, scope: PRIVATE) {
 }
 
 type Query {
+  "Without a session. Null when the link doesn't work any more."
+  linkedTicketInvitation(code: String!): LinkedTicketInvitation
+  "Needs OrganizationRole.edit. Null when the caller has nothing to do with it."
+  organizerTeam(organizerId: ID!): OrganizerTeam
+  "Without a session. Null when the link doesn't work any more."
+  linkedTeamInvitation(code: String!): LinkedTeamInvitation
   "Needs User.view. Null when no account has exactly this address."
   platformUser(email: String!): PlatformUser
   "Needs Order.view. Null when there is no such order."
@@ -730,6 +875,26 @@ input ResumeOfferInput {
 }
 
 type Mutation {
+  "Needs TicketInvitation.edit. Not below what is shared already: invalidInput."
+  setSharedTicketLimit(input: SetSharedTicketLimitInput!): OrganizerMusicEvent!
+  "An organiser shares unsold tickets. Needs TicketInvitation.edit. Refuses with shareLimit."
+  shareOffer(input: ShareOfferInput!): NewTicketInvitation!
+  "For who may share it. Refuses with linkUsed. Withdrawing twice changes nothing."
+  withdrawTicketInvitation(
+    input: WithdrawTicketInvitationInput!
+  ): TicketInvitation!
+  "A guest session or an own account. A gift is paid at once. Otherwise pay the order."
+  acceptTicketInvitation(input: AcceptTicketInvitationInput!): Order!
+  "Needs OrganizationRole.edit. Refuses with teamLimit."
+  createTeamInvitation(input: CreateTeamInvitationInput!): NewTeamInvitation!
+  "Refuses with linkUsed. Withdrawing twice changes nothing."
+  withdrawTeamInvitation(input: WithdrawTeamInvitationInput!): TeamInvitation!
+  "Needs an own account."
+  acceptTeamInvitation(input: AcceptTeamInvitationInput!): Organization!
+  "Needs OrganizationRole.edit. An owner can't be removed: forbidden."
+  removeMember(input: RemoveMemberInput!): OrganizerTeam!
+  "Only for an event manager. An owner gets forbidden."
+  leaveOrganizer(input: LeaveOrganizerInput!): Boolean!
   "Needs a guest session. Refuses with emailTaken or tooManyAttempts."
   signUp(input: SignUpInput!): UserSession!
   "Ends all other sessions of the caller. Refuses with signInFailed, signInBlocked, tooManyAttempts or sharedAccount."

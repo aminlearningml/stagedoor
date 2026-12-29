@@ -42,6 +42,10 @@ const codes = [
   "codeNotValid",
   "codeTaken",
   "codeLimit",
+  "teamLimit",
+  "alreadyMember",
+  "linkUsed",
+  "shareLimit",
 ] as const;
 const ourCodes: ReadonlySet<string> = new Set(codes);
 

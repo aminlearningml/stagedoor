@@ -65,7 +65,12 @@ export function confirmationEmail(
     concert.eventStatus === "scheduled" ||
     concert.eventStatus === "rescheduled";
 
-  const thanks = `You paid ${amount(paid.totalInCents)} for ${paid.ticketCount} ${paid.ticketCount === 1 ? "ticket" : "tickets"}.${isOn ? " Enjoy the concert." : ""}`;
+  const tickets = `${paid.ticketCount} ${paid.ticketCount === 1 ? "ticket" : "tickets"}`;
+  const got =
+    paid.totalInCents === 0
+      ? `You got ${tickets} as a gift.`
+      : `You paid ${amount(paid.totalInCents)} for ${tickets}.`;
+  const thanks = `${got}${isOn ? " Enjoy the concert." : ""}`;
   const where = `${concert.location.name}, ${concert.location.addressLocality}`;
   const about = `, ${when(concert)}, ${where}.${isOn && concert.doorTime ? ` Doors open at ${timeInWords(concert.location.timeZone, concert.doorTime)}.` : ""}`;
   const lines = paid.orderedItem.map(

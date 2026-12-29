@@ -37,7 +37,11 @@ it("are added when they are missing, once, and each one works", async () => {
   const all = await accounts();
   expect(all).toMatchObject([
     { name: "Femke de Wit", roleName: "owner", email: "owner@example.com" },
-    { name: "Joris Bakker", roleName: "staff", email: "staff@example.com" },
+    {
+      name: "Joris Bakker",
+      roleName: "eventManager",
+      email: "staff@example.com",
+    },
   ]);
   for (const { email, passphrase, organizer } of all) {
     expect(organizer.name).toBe("Lantaarn Live");

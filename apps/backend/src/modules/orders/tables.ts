@@ -340,3 +340,75 @@ export const orderItem = pgTable(
     ),
   ],
 );
+
+/** Tickets that an organiser or a customer shares with one person (RFC-007, section 11). */
+export const ticketInvitation = pgTable(
+  "TicketInvitation",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    sharedBy: text("sharedBy", { enum: ["organizer", "customer"] }).notNull(),
+    kind: text("kind", { enum: ["paid", "gift"] }).notNull(),
+    musicEventId: uuid("musicEventId").notNull(),
+    offerId: uuid("offerId").notNull(),
+    /** Only of a customer: the ticket that they share. */
+    ticketId: uuid("ticketId"),
+    /** A note for who shares, such as "Noa". */
+    label: text("label").notNull(),
+    ticketCount: integer("ticketCount").notNull(),
+    /** Never the code itself. */
+    tokenHash: text("tokenHash").notNull().unique("TicketInvitation_tokenHash"),
+    createdByUserId: uuid("createdByUserId").notNull(),
+    /** Open and past its time also counts as expired, before the job says so. */
+    invitationStatus: text("invitationStatus", {
+      enum: ["open", "accepted", "withdrawn", "expired"],
+    })
+      .notNull()
+      .default("open"),
+    expires: moment("expires").notNull(),
+    /** The order of who took it. */
+    orderId: uuid("orderId").references(() => order.id),
+  },
+  (table) => [
+    index("TicketInvitation_musicEventId").on(table.musicEventId),
+    uniqueIndex("TicketInvitation_openTicket")
+      .on(table.ticketId)
+      .where(sql`${table.invitationStatus} = 'open'`),
+    check(
+      "TicketInvitation_sharedBy",
+      sql`${table.sharedBy} in ('organizer', 'customer')`,
+    ),
+    check("TicketInvitation_kind", sql`${table.kind} in ('paid', 'gift')`),
+    check(
+      "TicketInvitation_invitationStatus",
+      sql`${table.invitationStatus} in ('open', 'accepted', 'withdrawn', 'expired')`,
+    ),
+    check(
+      "TicketInvitation_orderId",
+      sql`(${table.invitationStatus} = 'accepted') = (${table.orderId} is not null)`,
+    ),
+    check(
+      "TicketInvitation_ticketId",
+      sql`(${table.sharedBy} = 'customer') = (${table.ticketId} is not null)`,
+    ),
+    check(
+      "TicketInvitation_ticketCount",
+      sql`${table.ticketCount} between 1 and 4`,
+    ),
+  ],
+);
+
+/** How many tickets of a concert its organiser shares themselves. */
+export const sharedTicketLimit = pgTable(
+  "SharedTicketLimit",
+  {
+    musicEventId: uuid("musicEventId").primaryKey(),
+    ticketLimit: integer("ticketLimit").notNull(),
+  },
+  (table) => [
+    check(
+      "SharedTicketLimit_ticketLimit",
+      sql`${table.ticketLimit} between 0 and 10`,
+    ),
+  ],
+);

@@ -17,7 +17,7 @@ export const demoAccounts = [
   },
   {
     name: "Joris Bakker",
-    roleName: "staff",
+    roleName: "eventManager",
     organizer: organizers.amsterdam,
     email: "staff@example.com",
     passphrase: "lantern-staff",

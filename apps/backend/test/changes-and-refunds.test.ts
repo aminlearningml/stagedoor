@@ -26,7 +26,8 @@ beforeAll(async () => {
   const elsewhere = await office.addOrganizer("Day Larks");
   const own = { isShared: false };
   owner = (await office.colleague("owner", office.organizerId, own)).token;
-  staff = (await office.colleague("staff", office.organizerId, own)).token;
+  staff = (await office.colleague("eventManager", office.organizerId, own))
+    .token;
   sharedOwner = (await office.colleague("owner")).token;
   stranger = (await office.colleague("owner", elsewhere, own)).token;
   support = await office.stagedoor("support");

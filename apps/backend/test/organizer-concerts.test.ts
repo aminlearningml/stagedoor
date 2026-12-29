@@ -14,7 +14,7 @@ let staff: string;
 beforeAll(async () => {
   office = await openBoxOffice();
   owner = (await office.colleague("owner")).token;
-  staff = (await office.colleague("staff")).token;
+  staff = (await office.colleague("eventManager")).token;
 });
 afterAll(() => office.close());
 
@@ -40,7 +40,7 @@ async function list(
 describe("the lists of an organiser", () => {
   it("put each concert in one list, in the right order, over pages", async () => {
     const organizerId = await office.addOrganizer("Sorted Shows");
-    const { token } = await office.colleague("staff", organizerId);
+    const { token } = await office.colleague("eventManager", organizerId);
     const add = async (musicEvent: object) =>
       (
         await office.concert([5], {
@@ -123,7 +123,7 @@ describe("who sees what", () => {
     const { token, id } = await office.colleague("owner");
     await office.sql.query(
       `insert into "OrganizationRole" ("userId", "organizationId", "roleId", kind)
-       select $1, $2, id, kind from "Role" where name = 'staff'`,
+       select $1, $2, id, kind from "Role" where name = 'eventManager'`,
       [id, second],
     );
     const first = await office.concert([5]);
@@ -135,7 +135,7 @@ describe("who sees what", () => {
       currentUser: {
         organizationRole: [
           { organizer: { name: "Night Owls" }, roleName: "owner" },
-          { organizer: { name: "Second Job" }, roleName: "staff" },
+          { organizer: { name: "Second Job" }, roleName: "eventManager" },
         ],
       },
     });
@@ -397,7 +397,7 @@ describe("a concert in the dashboard", () => {
   });
 
   it("leaves the list of drafts when its time is up", async () => {
-    const { id: createdByUserId } = await office.colleague("staff");
+    const { id: createdByUserId } = await office.colleague("eventManager");
     const make = async (expires: Date) =>
       (
         await office.concert([5], {
@@ -429,7 +429,7 @@ describe("a concert in the dashboard", () => {
   });
 
   it("disappears everywhere when its time is up, but not for its orders", async () => {
-    const { id: createdByUserId } = await office.colleague("staff");
+    const { id: createdByUserId } = await office.colleague("eventManager");
     const concert = await office.concert([5], {
       musicEvent: { createdByUserId, expires: inDays(1) },
     });

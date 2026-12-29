@@ -41,7 +41,7 @@ async function organiser() {
     id: writeId("Organization", id),
     owner: owner.token,
     ownerId: owner.id,
-    staff: (await office.colleague("staff", id, own)).token,
+    staff: (await office.colleague("eventManager", id, own)).token,
   };
 }
 type Organiser = Awaited<ReturnType<typeof organiser>>;

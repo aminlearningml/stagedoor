@@ -24,6 +24,7 @@ export {
   markHandled,
 } from "./last-changes.ts";
 export { findOrganizerConcerts } from "./organizer-queries.ts";
+export { findOfferConcert, findOfferNames } from "./queries.ts";
 export type { ChangeSoon } from "./event-changes.ts";
 export { currencyOf } from "./currency.ts";
 export { addSeatMap, findSeats } from "./seat-maps.ts";

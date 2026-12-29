@@ -23,7 +23,12 @@ import {
   findOrganizerConcerts,
   type ChangeSoon,
 } from "./modules/catalog/index.ts";
-import { identityChanges, identityQueries } from "./modules/identity/index.ts";
+import {
+  identityChanges,
+  identityQueries,
+  teamChanges,
+  teamQueries,
+} from "./modules/identity/index.ts";
 import {
   inboxQueries,
   savePasswordReset,
@@ -32,6 +37,9 @@ import {
 import {
   addGuestOrders,
   codeFields,
+  invitationChanges,
+  invitationFields,
+  invitationQueries,
   orderChanges,
   orderQueries,
   salesQueries,
@@ -65,7 +73,10 @@ export async function createServer(options: {
   const demoLogins = options.demoLogins ?? demoAccounts;
   const resolvers: Resolvers = withReadableIds(typeDefs, {
     DateTime: dateTime,
-    OrganizerMusicEvent: codeFields(options.db),
+    OrganizerMusicEvent: {
+      ...codeFields(options.db),
+      ...invitationFields(options.db),
+    },
     Mutation: {
       ...identityChanges(options.db, {
         addGuestOrders,
@@ -73,6 +84,8 @@ export async function createServer(options: {
           savePasswordReset(transaction, options.sendSoon, request),
         demoLogins,
       }),
+      ...teamChanges(options.db),
+      ...invitationChanges(options.db, options.sendSoon),
       ...catalogChanges(options.db, options.changeSoon),
       ...billingChanges(options.db),
       ...orderChanges(
@@ -86,6 +99,8 @@ export async function createServer(options: {
       systemParts: () => systemParts(options.checks),
       ...catalogQueries(options.db),
       ...identityQueries(options.db, demoLogins),
+      ...teamQueries(options.db),
+      ...invitationQueries(options.db),
       ...orderQueries(options.db),
       ...salesQueries(options.db),
       ...billingQueries(options.db, {

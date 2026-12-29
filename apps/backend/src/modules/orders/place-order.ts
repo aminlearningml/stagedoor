@@ -96,7 +96,7 @@ export async function placeOrder(
       .returning();
     const no = await holdTickets(
       transaction,
-      added.id,
+      { orderId: added.id },
       musicEventId,
       lines.map((line) => ({
         orderItemId: line.id,
@@ -131,7 +131,7 @@ interface Item {
 }
 
 /** For a seated area: as many different seats of it as tickets. Otherwise none (RFC-006). */
-async function checkSeats(
+export async function checkSeats(
   db: Db,
   lines: (Pick<Item, "orderQuantity" | "seatIds"> & {
     seatedAreaId: string | null;
