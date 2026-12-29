@@ -44,6 +44,7 @@ async function visitAccount(more: Partial<Account> = {}) {
 
 const roleAt = (name: string, roleName: string) => ({
   roleName,
+  permissions: [] as string[],
   organizer: { id: "org_1", name },
 });
 

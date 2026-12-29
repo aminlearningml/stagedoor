@@ -63,6 +63,15 @@
   /* The value of "display" for what only fits on one kind of screen. */
   --on-wide: none;
   --on-narrow: flex;
+
+  --menu-width: 13rem;
+  /* A table is a list of cards on a narrow screen. */
+  --table-display: block;
+  --table-head-display: none;
+  --table-body-display: grid;
+  --table-row-display: grid;
+  --table-cell-display: flex;
+  --table-label-display: inline;
 }
 
 /* The one place that knows when a screen is wide. */
@@ -72,5 +81,11 @@
     --banner-height: 18rem;
     --on-wide: flex;
     --on-narrow: none;
+    --table-display: table;
+    --table-head-display: table-header-group;
+    --table-body-display: table-row-group;
+    --table-row-display: table-row;
+    --table-cell-display: table-cell;
+    --table-label-display: none;
   }
 }

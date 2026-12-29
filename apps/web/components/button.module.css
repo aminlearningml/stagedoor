@@ -29,6 +29,12 @@
   color: var(--action);
 }
 
+.danger {
+  border-color: var(--bad);
+  background: var(--background);
+  color: var(--bad);
+}
+
 .button:hover {
   text-decoration: underline;
 }

@@ -1,0 +1,21 @@
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-24);
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--press-size);
+  border-bottom: var(--focus-ring) solid transparent;
+  color: var(--text-quiet);
+  font-weight: var(--weight-title);
+  text-decoration: none;
+}
+
+.tab[aria-current="page"] {
+  border-color: var(--action);
+  color: var(--text);
+}

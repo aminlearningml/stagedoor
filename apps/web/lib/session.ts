@@ -28,6 +28,7 @@ const who = graphql(`
       isShared
       organizationRole {
         roleName
+        permissions
         organizer {
           id
           name

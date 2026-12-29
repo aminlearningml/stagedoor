@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import styles from "./button.module.css";
 
 interface Look {
-  variant?: "primary" | "secondary";
+  /** "danger" is for what takes something away. */
+  variant?: "primary" | "secondary" | "danger";
   /** As wide as what it is in, such as below a form. */
   isWide?: boolean;
 }

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ButtonLink } from "../../components/button.tsx";
 import { Message } from "../../components/message.tsx";
 import { NeedsScript } from "../../components/needs-script.tsx";
 import { PageFrame } from "../../components/page-frame.tsx";
@@ -87,7 +88,11 @@ function Work({ t, account }: { t: Words; account: Account }) {
     <>
       <h2>{t.account.workTitle}</h2>
       <RowList rows={rows} />
-      <p>{t.account.organizerSoon}</p>
+      {account.organizationRole.length > 0 && (
+        <ButtonLink href="/dashboard" variant="secondary">
+          {t.account.dashboardLink}
+        </ButtonLink>
+      )}
     </>
   );
 }

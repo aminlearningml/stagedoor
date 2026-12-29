@@ -44,6 +44,18 @@ const usual = new Set([
   "concertStarted",
   "concertCancelled",
   "ticketShared",
+  "forbidden",
+  "sharedAccount",
+  "exampleConcert",
+  "alreadyPublished",
+  "changedMeanwhile",
+  "notReady",
+  "notPublished",
+  "concertLimit",
+  "organizerBlocked",
+  "alreadyMoved",
+  "codeTaken",
+  "codeLimit",
 ]);
 
 /**

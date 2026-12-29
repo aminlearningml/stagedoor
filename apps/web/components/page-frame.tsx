@@ -29,7 +29,7 @@ export function PageFrame({
   const less = (
     <>
       <TextLink href="/inbox">{nav.inbox}</TextLink>
-      <TextLink href="/account">{nav.sell}</TextLink>
+      <TextLink href="/dashboard">{nav.sell}</TextLink>
     </>
   );
   return (
