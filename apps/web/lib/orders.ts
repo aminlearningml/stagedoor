@@ -1,12 +1,14 @@
 import { graphql } from "../generated/index.ts";
 import type {
+  LinkedOrderQuery,
   OrderQuery,
   OrdersQuery,
   PayOrderInput,
   PlaceOrderInput,
+  ResendConfirmationInput,
 } from "../generated/graphql.ts";
-import { askBackend, BackendRefused } from "./backend.ts";
-import { sessionToken } from "./session.ts";
+import { askBackend } from "./backend.ts";
+import { asVisitor, sessionToken } from "./session.ts";
 
 // Never kept, not even for a moment: an order belongs to one visitor.
 
@@ -39,6 +41,39 @@ const one = graphql(`
           amountInCents
           priceCurrency
         }
+      }
+      confirmation {
+        toRecipient
+        messageStatus
+        isResendable
+      }
+    }
+  }
+`);
+
+const linked = graphql(`
+  query LinkedOrder($id: ID!) {
+    linkedOrder(id: $id) {
+      orderStatus
+      totalInCents
+      priceCurrency
+      musicEvent {
+        id
+        name
+      }
+      orderedItem {
+        name
+        orderQuantity
+        priceInCents
+        tickets {
+          id
+          position
+        }
+      }
+      refund {
+        refundStatus
+        amountInCents
+        priceCurrency
       }
     }
   }
@@ -104,28 +139,29 @@ const pay = graphql(`
   }
 `);
 
+const resend = graphql(`
+  mutation ResendConfirmation($input: ResendConfirmationInput!) {
+    resendConfirmation(input: $input) {
+      id
+    }
+  }
+`);
+
+export type LinkedOrder = NonNullable<LinkedOrderQuery["linkedOrder"]>;
 export type Order = NonNullable<OrderQuery["order"]>;
 export type OrderPage = OrdersQuery["orders"];
-
-/** Asks as this visitor. Someone without a session, or with an old one, has no orders. */
-async function asVisitor<Answer>(
-  ask: (token: string) => Promise<Answer>,
-): Promise<Answer | null> {
-  const token = await sessionToken();
-  if (!token) return null;
-  try {
-    return await ask(token);
-  } catch (error) {
-    if (error instanceof BackendRefused && error.code === "unauthenticated")
-      return null;
-    throw error;
-  }
-}
 
 /** Null when this visitor has no such order. */
 export const findOrder = async (id: string): Promise<Order | null> =>
   (await asVisitor((token) => askBackend(one, { id }, { token })))?.order ??
   null;
+
+/** What the link in an email shows. Null when the link doesn't work, whatever the reason. */
+export const findLinkedOrder = async (
+  id: string,
+  linkCode: string,
+): Promise<LinkedOrder | null> =>
+  (await askBackend(linked, { id }, { linkCode })).linkedOrder ?? null;
 
 export const findOrders = async (
   after: string | undefined,
@@ -158,4 +194,10 @@ export const cancelOrder = async (orderId: string): Promise<void> => {
 /** The order says afterwards what happened to the payment. */
 export const payOrder = async (input: PayOrderInput): Promise<void> => {
   await askBackend(pay, { input }, await asChange());
+};
+
+export const resendConfirmation = async (
+  input: ResendConfirmationInput,
+): Promise<void> => {
+  await askBackend(resend, { input }, await asChange());
 };

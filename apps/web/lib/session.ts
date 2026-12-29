@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { graphql } from "../generated/index.ts";
-import { askBackend } from "./backend.ts";
+import { askBackend, BackendRefused } from "./backend.ts";
 
 const cookieName = "session";
 
@@ -34,4 +34,19 @@ export async function startSession(isSecure: boolean): Promise<void> {
     secure: isSecure,
     path: "/",
   });
+}
+
+/** Asks as this visitor. Someone without a session, or with an old one, has nothing. */
+export async function asVisitor<Answer>(
+  ask: (token: string) => Promise<Answer>,
+): Promise<Answer | null> {
+  const token = await sessionToken();
+  if (!token) return null;
+  try {
+    return await ask(token);
+  } catch (error) {
+    if (error instanceof BackendRefused && error.code === "unauthenticated")
+      return null;
+    throw error;
+  }
 }
