@@ -1,0 +1,71 @@
+info:
+  name: Look at one concert with its sales
+  type: graphql
+  seq: 8
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query OrganizerMusicEvent($id: ID!) {
+        organizerMusicEvent(id: $id) {
+          id
+          name
+          version
+          eventStatus
+          datePublished
+          isExample
+          expires
+          hasStarted
+          startDate
+          location {
+            name
+            timeZone
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: '{ "id": "{{concertId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows the income of the concert and of each ticket type", () => {
+          const { offers, sales } = res.body.data.organizerMusicEvent;
+          expect(sales.income).to.be.a("string");
+          for (const offer of offers) expect(offer.sales.income).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

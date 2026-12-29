@@ -1,0 +1,60 @@
+info:
+  name: Refuse the old session
+  type: graphql
+  seq: 14
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query OrganizerMusicEvents(
+        $organizerId: ID!
+        $list: OrganizerMusicEventList!
+        $first: Int
+        $after: String
+      ) {
+        organizerMusicEvents(
+          organizerId: $organizerId
+          list: $list
+          first: $first
+          after: $after
+        ) {
+          musicEvents {
+            id
+            name
+            startDate
+            datePublished
+            hasStarted
+            location {
+              name
+            }
+            priceCurrency
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+          nextCursor
+        }
+      }
+    variables: '{ "organizerId": "{{organizerId}}", "list": "upcoming", "first": 20 }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("doesn't know the caller any more", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("unauthenticated");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

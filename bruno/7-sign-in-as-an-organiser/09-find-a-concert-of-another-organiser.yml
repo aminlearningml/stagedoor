@@ -1,0 +1,45 @@
+info:
+  name: Find a concert of another organiser
+  type: graphql
+  seq: 9
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query ConcertOrganizers {
+        musicEvents(first: 50) {
+          musicEvents {
+            id
+            name
+            organizer {
+              id
+              name
+            }
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const other = res.body.data.musicEvents.musicEvents.find(
+          (one) => one.organizer.id !== bru.getVar("organizerId"),
+        );
+        bru.setVar("otherConcertId", other.id);
+        bru.setVar("otherOrganizerId", other.organizer.id);
+    - type: tests
+      code: |-
+        test("has one that every visitor can see", () => {
+          expect(bru.getVar("otherConcertId")).to.match(/^con_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
