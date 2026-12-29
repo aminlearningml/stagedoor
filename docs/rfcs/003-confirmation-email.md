@@ -1,6 +1,6 @@
 # RFC-003: The Confirmation Email
 
-**Status:** Draft
+**Status:** Approved
 
 This is the design of step 6 in the [roadmap](../00-roadmap.md). It relies on [ADR-002](../adr/002-parts-of-the-system.md), [ADR-003](../adr/003-data-model.md), [ADR-004](../adr/004-idempotent-purchases.md) and [ADR-006](../adr/006-tech-stack.md), and continues where [RFC-002](002-hold-and-pay.md) stops.
 
