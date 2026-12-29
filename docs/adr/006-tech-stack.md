@@ -65,7 +65,7 @@ The backend also calls the payment simulator itself when a customer pays, and th
 ## The Rules That Come With GraphQL
 - **The web app sends only queries we know in advance.** Each gets an ID when we build the app. The backend refuses anything else from the web app.
 - **Public data can be cached.** A query with an ID is a normal GET request, so a concert page can be saved for a few seconds. Personal data is never saved this way. The number of tickets on screen can be slightly old, and a purchase always checks the real one.
-- **Organisers use the same API from outside,** from Phase 3. They write their own queries, so each query gets a cost limit. "All my concerts with all their orders" is refused, and "the first 50" is fine.
+- **Organisers use the same API from outside,** from Stage 2. They write their own queries, so each query gets a cost limit. "All my concerts with all their orders" is refused, and "the first 50" is fine.
 - **The module that owns the data checks the permission,** as ADR-002 says. An organiser who asks for a buyer's email address doesn't get it.
 - **Placing an order** carries the idempotency key of ADR-004, and in a rush the pass of ADR-005.
 
@@ -78,7 +78,7 @@ Every request from outside carries a proof, and the backend checks it itself.
 | :--- | :--- | :--- |
 | **Browser** | A cookie, only to the web app. It never calls the backend directly | Nothing yet |
 | **Web app** | Its own **app key**, and the **session token** of the visitor if there is one | Which program is calling, and which person |
-| **An organiser's program** (Phase 3) | An API key, which we show once and store as a hash | Which organiser, and what the key may do |
+| **An organiser's program** (Stage 2) | An API key, which we show once and store as a hash | Which organiser, and what the key may do |
 | **Worker** | None: it makes no request to the backend | The audit log says "system" and the name of the job |
 | **Payment simulator** | It never calls us. We ask it, as ADR-004 says | |
 | **Email simulator** | A signed message, following [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) | It really comes from the simulator, and nobody changed it |

@@ -53,7 +53,7 @@ Most names come from [schema.org](https://schema.org/), as our [conventions](../
 | **Her payment arrives after that?** | She gets a full Refund |
 | **She clicks twice?** | The second click finds the first Order |
 | **She has no account?** | She is a User of the kind "guest". A link in her email opens the order again |
-| **The email doesn't arrive?** | The Message says "bounced". She corrects the address on the order page and sends it again. From Phase 3, Support can do that too |
+| **The email doesn't arrive?** | The Message says "bounced". She corrects the address on the order page and sends it again. Later, Support can do that too |
 | **The concert is cancelled?** | Sales stop, holds are released, tickets are cancelled, and every payment is refunded once |
 | **The concert moves?** | Tickets stay valid, and everyone with an order gets a Message |
 
@@ -95,7 +95,7 @@ The [complete design](../research/complete-data-model.md) lists the fields of th
 | **Order** | paymentDue → paid → cancelled, or paymentDue → expired or cancelled |
 | **Payment** | open → complete, declined or cancelled |
 | **Refund** | open → complete, or open → failed → open when we try again |
-| **Ticket** | valid → cancelled. From Phase 3 also valid → used |
+| **Ticket** | valid → cancelled. Later also valid → used |
 | **Message** | queued → sending → sent → delivered or bounced. After too many attempts: failed. Bounced or failed → queued when it is sent again |
 | **Organization** | pending → active → suspended → active. A pending organiser can prepare a concert, but not sell |
 
@@ -132,6 +132,6 @@ We design as if real customers used it, so the GDPR (the European privacy law) a
 ## What Follows
 - **The tech stack needs** a database with transactions, and with unique rules on only some of the rows.
 - **We estimate about 27 million rows a year,** instead of the 15.5 million in ADR-002, because a purchase that isn't paid also leaves rows. It still fits one database. We clean up unpaid orders.
-- **Still open, and only for Phase 3:** the fees, and the exact rules for refunds of merch.
-- **Three modules come in Phase 3:** Files, Billing and Support. That changes ADR-002, so it needs its own ADR.
+- **Still open, and only for later:** the fees, and the exact rules for refunds of merch.
+- **Three modules come later:** Files, Billing and Support. That changes ADR-002, so it needs its own ADR.
 - **Decided on its own:** how a retry never charges or issues twice.

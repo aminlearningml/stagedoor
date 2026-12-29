@@ -38,7 +38,7 @@ Database  (each module owns its own tables)
 
 **Inventory alone guards the invariant** of ADR-001: the same ticket is never sold twice, and we never sell more tickets than there are. A rule with one home is easier to test and harder to break.
 
-The web app reaches the data only through the backend's API. The organiser API of Phase 3 and the MCP server of Stage 2 can use the same modules.
+The web app reaches the data only through the backend's API. The organiser API and the MCP server, both of Stage 2, can use the same modules.
 
 ### Users
 - **Anyone can buy a ticket,** also as a **guest**, without signing up.
