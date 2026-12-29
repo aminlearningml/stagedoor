@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -87,6 +88,8 @@ export const reservation = pgTable(
       .notNull()
       .default("hold"),
     expires: moment("expires").notNull(),
+    /** A friend takes over a ticket that exists (RFC-007): it holds no place or seat itself. */
+    isTransfer: boolean("isTransfer").notNull().default(false),
     dateEnded: moment("dateEnded"),
   },
   (table) => [
@@ -173,7 +176,9 @@ export const ticket = pgTable(
       .references(() => reservationItem.id),
     /** The first, second and so on of its type in this order. */
     position: integer("position").notNull(),
-    ticketStatus: text("ticketStatus", { enum: ["valid", "cancelled"] })
+    ticketStatus: text("ticketStatus", {
+      enum: ["valid", "cancelled", "shared"],
+    })
       .notNull()
       .default("valid"),
     dateCancelled: moment("dateCancelled"),
@@ -190,7 +195,7 @@ export const ticket = pgTable(
     check("Ticket_position", sql`${table.position} between 1 and 10`),
     check(
       "Ticket_ticketStatus",
-      sql`${table.ticketStatus} in ('valid', 'cancelled')`,
+      sql`${table.ticketStatus} in ('valid', 'cancelled', 'shared')`,
     ),
   ],
 );

@@ -33,6 +33,8 @@ export const notification = pgTable(
         "musicEventPostponed",
         "musicEventMoved",
         "refundDecided",
+        "ticketShared",
+        "giftRefunded",
       ],
     }).notNull(),
     /** What it is about. For orderPaid the order, for passwordReset the request. */
@@ -47,7 +49,7 @@ export const notification = pgTable(
       .nullsNotDistinct(),
     check(
       "Notification_template",
-      sql`${table.template} in ('orderPaid', 'passwordReset', 'musicEventCancelled', 'musicEventPostponed', 'musicEventMoved', 'refundDecided')`,
+      sql`${table.template} in ('orderPaid', 'passwordReset', 'musicEventCancelled', 'musicEventPostponed', 'musicEventMoved', 'refundDecided', 'ticketShared', 'giftRefunded')`,
     ),
   ],
 );

@@ -61,8 +61,20 @@ async function closeAll(
 }
 
 /** It can run twice at once, or stop halfway: the next run does the rest. */
-export const expireLateInvitations = async (db: Db): Promise<void> =>
-  closeAll(db, await findLateInvitationHolds(db), "expired");
+export async function expireLateInvitations(db: Db): Promise<void> {
+  await closeAll(db, await findLateInvitationHolds(db), "expired");
+  // A link of a customer holds nothing, so it isn't found above.
+  await db
+    .update(ticketInvitation)
+    .set({ invitationStatus: "expired" })
+    .where(
+      and(
+        eq(ticketInvitation.sharedBy, "customer"),
+        eq(ticketInvitation.invitationStatus, "open"),
+        sql`${ticketInvitation.expires} <= now()`,
+      ),
+    );
+}
 
 /** After a cancellation, no link of the concert works any more. */
 export async function withdrawInvitationsOf(

@@ -1,0 +1,38 @@
+info:
+  name: Start as Mila, a guest
+  type: graphql
+  seq: 13
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation StartGuestSession {
+        startGuestSession {
+          token
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", "");
+    - type: after-response
+      code: |-
+        bru.setVar("mila", res.body.data.startGuestSession.token);
+        bru.setVar("token", res.body.data.startGuestSession.token);
+    - type: tests
+      code: |-
+        test("gives a session", () => {
+          expect(res.body.data.startGuestSession.token).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

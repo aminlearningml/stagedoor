@@ -51,6 +51,14 @@ export const nl: Texts = {
   stagedoorDeclined: "Stagedoor heeft je verzoek afgewezen voor:",
   why: (reason) => `Reden: ${reason}`,
 
+  sharedSubject: (concert: string) => `Je vriend heeft het ticket: ${concert}`,
+  friendHasTicket: (concert: string) =>
+    `Je vriend heeft je ticket voor ${concert}.`,
+  friendPaid: (amount: string) =>
+    `Het is betaald, dus je krijgt ${amount} terug.`,
+  giftReturned: (amount: string) =>
+    `Het ticket dat je cadeau gaf, is teruggegeven. Je krijgt ${amount} terug.`,
+
   passwordSubject: "Stel een nieuw wachtwoord in",
   setPassword: (link) => `Stel een nieuw wachtwoord in: ${link}`,
   passwordNote:

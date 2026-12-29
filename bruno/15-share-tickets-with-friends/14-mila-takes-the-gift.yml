@@ -1,0 +1,43 @@
+info:
+  name: Mila takes the gift
+  type: graphql
+  seq: 14
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation AcceptTicketInvitation($input: AcceptTicketInvitationInput!) {
+        acceptTicketInvitation(input: $input) {
+          id
+          orderStatus
+          total
+        }
+      }
+    variables: |-
+      { "input": { "code": "{{milaCode}}", "email": "mila@example.com" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("mila"));
+    - type: after-response
+      code: |-
+        bru.setVar("milaOrder", res.body.data.acceptTicketInvitation.id);
+    - type: tests
+      code: |-
+        test("has a ticket and paid nothing", () => {
+          const order = res.body.data.acceptTicketInvitation;
+          expect(order.orderStatus).to.equal("paid");
+          expect(order.total).to.equal("0.00");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

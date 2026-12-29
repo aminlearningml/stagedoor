@@ -11,6 +11,7 @@ import type {
   QueryResolvers,
   ShareOfferInput,
   TicketInvitation,
+  TicketResolvers,
 } from "../../generated/graphql.ts";
 import { readId } from "../../ids.ts";
 import {
@@ -29,6 +30,7 @@ import {
 import {
   currentCustomer,
   currentDashboardUser,
+  findCustomer,
   findKnownAccount,
   findOrganizerStanding,
   findPermissions,
@@ -41,14 +43,22 @@ import {
 import {
   countInvitationTickets,
   findInvitationSeats,
+  findTicketPlaces,
   holdTickets,
   takeInvitationHold,
 } from "../inventory/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
 import { chooseEmail } from "./accounts.ts";
+import {
+  acceptOwnLink,
+  findWorkingTicket,
+  shareTicket,
+  withdrawOwnLink,
+} from "./customer-links.ts";
 import { checkNotBlocked, openConcert } from "./discount-codes.ts";
 import { completeOrder } from "./finish.ts";
 import { closeInvitation } from "./invitation-jobs.ts";
+import { checkLabel, isOpen, linkDays, linkExpired } from "./link-rules.ts";
 import { checkSeats } from "./place-order.ts";
 import { findOrders, hasId, isOf } from "./queries.ts";
 import {
@@ -57,20 +67,13 @@ import {
   sharedTicketLimit,
   ticketInvitation,
 } from "./tables.ts";
+import { findLinks } from "./transfers.ts";
 
 const mostShared = 10;
 const mostPerLink = 4;
-const linkDays = 7;
 const day = 86_400_000;
 
 type Invitation = typeof ticketInvitation.$inferSelect;
-
-const linkExpired = () =>
-  refusal("linkExpired", "This link doesn't work any more");
-
-/** Still open and not past its time. */
-const isOpen = (row: Invitation, now: Date) =>
-  row.invitationStatus === "open" && row.expires > now;
 
 /** As the API shows them. */
 async function show(db: Db, rows: Invitation[]): Promise<TicketInvitation[]> {
@@ -82,6 +85,15 @@ async function show(db: Db, rows: Invitation[]): Promise<TicketInvitation[]> {
     db,
     rows.map((row) => row.id),
   );
+  // A link of a customer holds nothing: its seat is that of the ticket.
+  const shared = await findTicketPlaces(
+    db,
+    rows.flatMap((row) => row.ticketId ?? []),
+  );
+  for (const row of rows) {
+    const seatId = shared.find((one) => one.ticketId === row.ticketId)?.seatId;
+    if (seatId) places.push({ ticketInvitationId: row.id, seatId });
+  }
   const seats = await findSeats(
     db,
     places.map((place) => place.seatId),
@@ -274,22 +286,23 @@ async function shareOffer(db: Db, caller: Caller, input: ShareOfferInput) {
   return { invitation: shown!, code };
 }
 
-const checkLabel = (label: string): string => {
-  const text = label.trim();
-  if (text.length < 1 || text.length > 40 || text.includes("\0"))
-    throw wrongField("label", "Use 1 to 40 characters");
-  return text;
-};
-
 async function withdrawTicketInvitation(
   db: Db,
   caller: Caller,
   readableId: string,
 ): Promise<TicketInvitation> {
-  const userId = await currentDashboardUser(db, caller);
   const notFound = refusal("notFound", "We can't find this link");
   const id = readId("TicketInvitation", readableId);
   if (!id) throw notFound;
+  const [own] = await db
+    .select()
+    .from(ticketInvitation)
+    .where(eq(ticketInvitation.id, id));
+  if (own?.sharedBy === "customer") {
+    const [shown] = await show(db, [await withdrawOwnLink(db, caller, own)]);
+    return shown!;
+  }
+  const userId = await currentDashboardUser(db, caller);
   const closed = await db.transaction(async (transaction) => {
     const [found] = await transaction
       .select()
@@ -468,6 +481,27 @@ async function acceptTicketInvitation(
   });
 }
 
+/** A link of a customer, to who has it: the price that they paid, and nothing about them. */
+async function linkedTicket(db: Db, found: Invitation) {
+  const working = await findWorkingTicket(db, found);
+  if (!working) return null;
+  const [musicEvent] = await findMusicEvents(db, [found.musicEventId]);
+  const [{ offerName, seats }] = (await show(db, [found])) as [
+    TicketInvitation,
+  ];
+  return {
+    musicEvent: musicEvent!,
+    offerName,
+    kind: found.kind,
+    ticketCount: found.ticketCount,
+    seats,
+    totalInCents: working.totalInCents,
+    total: price(working.totalInCents),
+    priceCurrency: working.own.priceCurrency,
+    expires: found.expires,
+  };
+}
+
 export function invitationQueries(
   db: Db,
 ): Pick<QueryResolvers, "linkedTicketInvitation"> {
@@ -476,6 +510,7 @@ export function invitationQueries(
     async linkedTicketInvitation(_parent, { code }) {
       const found = await findByCode(db, code);
       if (!found || !isOpen(found, await databaseNow(db))) return null;
+      if (found.sharedBy === "customer") return linkedTicket(db, found);
       const working = await findWorkingSale(db, found);
       if (!working) return null;
       const [musicEvent] = await findMusicEvents(db, [found.musicEventId]);
@@ -512,6 +547,7 @@ export function invitationChanges(
   MutationResolvers,
   | "setSharedTicketLimit"
   | "shareOffer"
+  | "shareTicket"
   | "withdrawTicketInvitation"
   | "acceptTicketInvitation"
 > {
@@ -533,11 +569,20 @@ export function invitationChanges(
       return concert!;
     },
     shareOffer: (_parent, { input }, caller) => shareOffer(db, caller, input),
+    async shareTicket(_parent, { input }, caller) {
+      const { invitation, code } = await shareTicket(db, caller, input);
+      const [shown] = await show(db, [invitation]);
+      return { invitation: shown!, code };
+    },
     withdrawTicketInvitation: (_parent, { input }, caller) =>
       withdrawTicketInvitation(db, caller, input.ticketInvitationId),
     async acceptTicketInvitation(_parent, { input }, caller) {
       const customer = await currentCustomer(db, caller);
-      const id = await acceptTicketInvitation(db, sendSoon, customer, input);
+      const link = await findByCode(db, input.code);
+      const id =
+        link?.sharedBy === "customer"
+          ? await acceptOwnLink(db, sendSoon, customer, link, input)
+          : await acceptTicketInvitation(db, sendSoon, customer, input);
       const [found] = await findOrders(db, customer.id, {
         where: hasId(id),
         limit: 1,
@@ -577,3 +622,26 @@ export const invitationFields = (
     };
   },
 });
+
+/** Only for the customer who shares the ticket: everyone else gets null. */
+export const ticketFields = (db: Db): Pick<TicketResolvers, "invitation"> => ({
+  async invitation(ticket, _input, caller) {
+    const customer = await findCustomer(db, caller);
+    if (!customer) return null;
+    const [found] = await findLinks(db, [ticket.id]);
+    // By the order, not by who made it: a guest may have an account by now.
+    if (!found || !(await isOwnTicket(db, customer, ticket.id))) return null;
+    const [shown] = await show(db, [found.link]);
+    // A link past its time is no link any more.
+    return shown!.invitationStatus === "expired" ? null : shown!;
+  },
+});
+
+async function isOwnTicket(db: Db, customerId: string, ticketId: string) {
+  const [place] = await findTicketPlaces(db, [ticketId]);
+  const [own] = await db
+    .select({ id: order.id })
+    .from(order)
+    .where(and(eq(order.id, place!.orderId), isOf(customerId)));
+  return !!own;
+}

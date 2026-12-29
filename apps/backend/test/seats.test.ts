@@ -568,3 +568,30 @@ it("keeps the chosen seats for a link, and gives them to who takes it", async ()
     Balcony: [a, b],
   });
 });
+
+describe("a ticket that a customer shares", () => {
+  it("keeps its seat, which goes to the friend with the ticket", async () => {
+    const concert = await seated();
+    const [a] = (await seatsOf(1)) as [string];
+    const ben = await office.guest();
+    const { order } = await hold(ben, concert, [line(concert.balcony, a)]);
+    await office.pay(ben, order!.id);
+    const ticketId = (await office.ask("order", ben, { id: order!.id })).order!
+      .orderedItem[0]!.tickets[0]!.id;
+    const shared = await office.ask("shareTicket", ben, {
+      input: { ticketId, kind: "paid", label: "Noa" },
+    });
+    const { code, invitation } = shared.data!["shareTicket"] as {
+      code: string;
+      invitation: { seats: { id: string }[] };
+    };
+    expect(invitation.seats).toEqual([{ id: a }]);
+    const noa = await office.guest();
+    const answer = await office.ask("take", noa, { input: { code } });
+    const made = answer.data!["acceptTicketInvitation"] as { id: string };
+    await office.pay(noa, made.id);
+    const hers = await orderSeats(noa, made.id);
+    expect(hers.orderedItem[0]!.tickets[0]!.seat).toEqual({ id: a });
+    expect(await taken(concert)).toEqual([a]);
+  });
+});

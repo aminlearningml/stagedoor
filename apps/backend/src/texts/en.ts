@@ -55,6 +55,14 @@ export const en = {
   stagedoorDeclined: "Stagedoor declined your request for:",
   why: (reason: string) => `Why: ${reason}`,
 
+  sharedSubject: (concert: string) => `Your friend has the ticket: ${concert}`,
+  friendHasTicket: (concert: string) =>
+    `Your friend has your ticket for ${concert}.`,
+  friendPaid: (amount: string) =>
+    `They paid for it, so you get ${amount} back.`,
+  giftReturned: (amount: string) =>
+    `The ticket that you gave away was returned. You get ${amount} back.`,
+
   passwordSubject: "Set a new password",
   setPassword: (link: string) => `Set a new password: ${link}`,
   passwordNote:

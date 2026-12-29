@@ -1,0 +1,43 @@
+info:
+  name: Ben gives the other ticket to Mila
+  type: graphql
+  seq: 12
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation ShareTicket($input: ShareTicketInput!) {
+        shareTicket(input: $input) {
+          code
+          invitation {
+            id
+            invitationStatus
+          }
+        }
+      }
+    variables: |-
+      { "input": { "ticketId": "{{second}}", "kind": "gift", "label": "Mila" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: after-response
+      code: |-
+        bru.setVar("milaCode", res.body.data.shareTicket.code);
+    - type: tests
+      code: |-
+        test("is open", () => {
+          expect(res.body.data.shareTicket.invitation.invitationStatus).to.equal("open");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

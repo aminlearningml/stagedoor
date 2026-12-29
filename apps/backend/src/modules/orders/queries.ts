@@ -11,6 +11,7 @@ import {
 import {
   findHoldEnds,
   findSeatAllocations,
+  findTicketPlaces,
   findTickets,
 } from "../inventory/index.ts";
 import { findConfirmations } from "../notifications/index.ts";
@@ -24,6 +25,7 @@ import {
   refundItem,
   refundRequest,
   refundRequestItem,
+  ticketInvitation,
 } from "./tables.ts";
 
 export const hasId = (id: string) => eq(order.id, id);
@@ -80,6 +82,7 @@ async function findWhere(
     requests,
     confirmations,
     codes,
+    gifts,
   } = await db.transaction(
     async (transaction) => {
       const found = await transaction
@@ -89,7 +92,58 @@ async function findWhere(
         .orderBy(desc(order.id))
         .limit(limit);
       const ids = found.map((row) => row.id);
+      // The gifts of customers among them, and the lines that were paid for.
+      const links = await transaction
+        .select({
+          orderId: ticketInvitation.orderId,
+          ticketId: ticketInvitation.ticketId,
+        })
+        .from(ticketInvitation)
+        .where(
+          and(
+            inArray(ticketInvitation.orderId, ids),
+            eq(ticketInvitation.sharedBy, "customer"),
+            eq(ticketInvitation.kind, "gift"),
+          ),
+        );
+      const sources = await findTicketPlaces(
+        transaction,
+        links.map((one) => one.ticketId!),
+      );
+      const paidLines = await transaction
+        .select()
+        .from(orderItem)
+        .where(
+          inArray(
+            orderItem.id,
+            sources.map((one) => one.orderItemId),
+          ),
+        );
+      // A refund of a gift names the ticket that was paid for, on the payment of the giver.
+      const giftRefunds = await transaction
+        .select()
+        .from(refundItem)
+        .where(
+          inArray(
+            refundItem.ticketId,
+            links.map((one) => one.ticketId!),
+          ),
+        );
       return {
+        gifts: new Map(
+          links.map((link) => {
+            const source = sources.find(
+              (one) => one.ticketId === link.ticketId,
+            )!;
+            const line = paidLines.find(
+              (one) => one.id === source.orderItemId,
+            )!;
+            const went = giftRefunds.find(
+              (one) => one.ticketId === link.ticketId,
+            );
+            return [link.orderId!, { line, went }];
+          }),
+        ),
         rows: found,
         codes: await transaction
           .select({ id: discountCode.id, code: discountCode.code })
@@ -175,8 +229,9 @@ async function findWhere(
     const own = payments.filter((one) => one.orderId === row.id);
     const last = own[0];
     const lines = items.filter((item) => item.orderId === row.id);
+    const gift = gifts.get(row.id);
     const option = refundOption(
-      row,
+      { ...row, isGiftOfCustomer: !!gift },
       {
         ...musicEvent,
         lastChange: musicEvent.lastChange as
@@ -221,11 +276,15 @@ async function findWhere(
         .map((one) => one.RefundRequestItem.ticketId);
       // What went back, or what would go back now.
       const amountInCents = ids.reduce((sum, id) => {
-        const went = refunds.find((one) => one.RefundItem?.ticketId === id);
-        if (request.requestStatus === "approved" && went?.RefundItem)
-          return sum + went.RefundItem.priceInCents;
+        const went =
+          gift?.went ??
+          refunds.find((one) => one.RefundItem?.ticketId === id)?.RefundItem;
+        if (request.requestStatus === "approved" && went)
+          return sum + went.priceInCents;
         const ticket = tickets.find((one) => one.id === id);
-        const line = lines.find((item) => item.id === ticket?.orderItemId);
+        // For a gift of a customer: what goes back to them.
+        const line =
+          gift?.line ?? lines.find((item) => item.id === ticket?.orderItemId);
         if (!line) return sum;
         const fee = option === "atOnce" ? line.feeInCents : 0;
         return sum + line.priceInCents - line.discountInCents + fee;

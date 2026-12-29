@@ -209,8 +209,10 @@ async function release(db: Db, which: SQL | undefined): Promise<boolean> {
     .update(reservation)
     .set({ reservationStatus: "released", dateEnded: sql`now()` })
     .where(and(which, eq(reservation.reservationStatus, "hold")))
-    .returning({ id: reservation.id });
+    .returning({ id: reservation.id, isTransfer: reservation.isTransfer });
   if (!released) return false;
+  // Nothing was taken from the counters or the seats.
+  if (released.isTransfer) return true;
   const items = await db
     .select({
       id: reservationItem.id,
@@ -520,3 +522,101 @@ export const findInvitationSeats = (db: Db, ticketInvitationIds: string[]) =>
     .innerJoin(reservation, eq(reservationItem.reservationId, reservation.id))
     .where(inArray(reservation.ticketInvitationId, ticketInvitationIds))
     .orderBy(asc(seatAllocation.position));
+
+/** Where these tickets are: their order, ticket type and seat, if they have one. */
+export const findTicketPlaces = (db: Db, ticketIds: string[]) =>
+  db
+    .select({
+      ticketId: ticket.id,
+      ticketStatus: ticket.ticketStatus,
+      orderId: sql<string>`${reservation.orderId}`,
+      orderItemId: ofOrder,
+      offerId: stock.offerId,
+      stockId: reservationItem.stockId,
+      seatId: seatAllocation.seatId,
+    })
+    .from(ticket)
+    .innerJoin(
+      reservationItem,
+      eq(ticket.reservationItemId, reservationItem.id),
+    )
+    .innerJoin(reservation, eq(reservationItem.reservationId, reservation.id))
+    .innerJoin(stock, eq(reservationItem.stockId, stock.id))
+    .leftJoin(
+      seatAllocation,
+      and(
+        eq(seatAllocation.reservationItemId, ticket.reservationItemId),
+        eq(seatAllocation.position, ticket.position),
+        isNull(seatAllocation.dateReleased),
+      ),
+    )
+    .where(inArray(ticket.id, ticketIds));
+
+/** For an order that takes over one ticket: 10 minutes to pay, and no counter changes. */
+export async function holdTransfer(
+  db: Db,
+  taken: {
+    orderId: string;
+    ticketInvitationId: string;
+    orderItemId: string;
+    stockId: string;
+    discountInCents: number;
+  },
+): Promise<void> {
+  const { orderId, ticketInvitationId, ...line } = taken;
+  const [held] = await db
+    .insert(reservation)
+    .values({
+      orderId,
+      ticketInvitationId,
+      isTransfer: true,
+      expires: sql`now() + interval '10 minutes'`,
+    })
+    .returning({ id: reservation.id });
+  await db
+    .insert(reservationItem)
+    .values({ ...line, reservationId: held!.id, quantity: 1 });
+}
+
+/**
+ * After the new ticket is made: the old one is shared, and its seat goes to the new one. The
+ * caller holds the lock on both orders.
+ */
+export async function moveTicket(
+  db: Db,
+  ticketId: string,
+  toOrderId: string,
+): Promise<void> {
+  const [old] = await db
+    .update(ticket)
+    .set({ ticketStatus: "shared" })
+    .where(and(eq(ticket.id, ticketId), eq(ticket.ticketStatus, "valid")))
+    .returning({
+      reservationItemId: ticket.reservationItemId,
+      position: ticket.position,
+    });
+  if (!old) throw new Error("A ticket to share isn't valid");
+  const [seat] = await db
+    .update(seatAllocation)
+    .set({ dateReleased: sql`now()` })
+    .where(
+      and(
+        eq(seatAllocation.reservationItemId, old.reservationItemId),
+        eq(seatAllocation.position, old.position),
+        isNull(seatAllocation.dateReleased),
+      ),
+    )
+    .returning({
+      musicEventId: seatAllocation.musicEventId,
+      seatId: seatAllocation.seatId,
+    });
+  if (!seat) return;
+  const [line] = await db
+    .select({ id: reservationItem.id })
+    .from(reservationItem)
+    .innerJoin(reservation, eq(reservationItem.reservationId, reservation.id))
+    .where(eq(reservation.orderId, toOrderId));
+  await db
+    .insert(seatAllocation)
+    .values({ ...seat, reservationItemId: line!.id, position: 1 });
+}

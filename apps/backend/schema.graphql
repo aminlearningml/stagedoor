@@ -440,6 +440,12 @@ input ShareOfferInput {
   seatIds: [ID!]
 }
 
+input ShareTicketInput {
+  ticketId: ID!
+  kind: TicketInvitationKind!
+  label: String!
+}
+
 input WithdrawTicketInvitationInput {
   ticketInvitationId: ID!
 }
@@ -477,6 +483,8 @@ enum OrderStatus {
 }
 
 enum TicketStatus {
+  "Someone else has it now, through a link."
+  shared
   valid
   cancelled
 }
@@ -487,6 +495,8 @@ type Ticket @cacheControl(maxAge: 0, scope: PRIVATE) {
   "The first, second and so on of its type in this order."
   position: Int!
   ticketStatus: TicketStatus!
+  "The open or accepted link of this ticket, only for the customer who shares it."
+  invitation: TicketInvitation
   seat: Seat
 }
 
@@ -877,6 +887,8 @@ input ResumeOfferInput {
 }
 
 type Mutation {
+  "A customer shares a ticket of their own order. Refuses with notShareable."
+  shareTicket(input: ShareTicketInput!): NewTicketInvitation!
   "Needs TicketInvitation.edit. Not below what is shared already: invalidInput."
   setSharedTicketLimit(input: SetSharedTicketLimitInput!): OrganizerMusicEvent!
   "An organiser shares unsold tickets. Needs TicketInvitation.edit. Refuses with shareLimit."
@@ -1018,6 +1030,8 @@ input MoveMusicEventInput {
 }
 
 enum RefundReason {
+  "A friend paid for the ticket."
+  ticketShared
   latePayment
   eventCancelled
   eventMoved
