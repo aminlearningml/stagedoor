@@ -504,7 +504,7 @@ test("each new hold keeps the same guest for 7 days again", async ({
   const [after] = await context.cookies();
   expect((after!.expires - Date.now() / 1000) / 86_400).toBeCloseTo(7, 1);
   await page.goto("/orders");
-  const names = page.getByRole("main").getByRole("region");
+  const names = page.getByRole("main").getByRole("article");
   await expect(names).toHaveCount(2);
   await expect(names.first()).toContainText("The Buttonwood Band");
   await expect(names.last()).toContainText(concertName);

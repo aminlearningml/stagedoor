@@ -52,6 +52,9 @@ test("a guest pays and gets the tickets", async ({ page }) => {
   await expect(
     page.getByRole("textbox", { name: /Made-up email address/ }),
   ).toHaveValue(/^guest-[0-9a-f]{4}$/);
+  await expect(
+    page.getByRole("textbox", { name: /Made-up email address/ }),
+  ).toHaveAccessibleDescription("@example.com");
   await pay(page).click();
   await expect(tickets(page)).toContainText("Balcony seat1 of 2");
   await expect(tickets(page)).toContainText("Balcony seat2 of 2");
@@ -153,7 +156,7 @@ test("my orders keeps the orders for one concert together", async ({
   await expect(tickets(page)).toBeVisible();
   await holdSeats(page);
   await page.goto("/orders");
-  const concert = page.getByRole("main").getByRole("region");
+  const concert = page.getByRole("main").getByRole("article");
   await expect(concert).toHaveCount(1);
   await expect(concert.getByRole("heading")).toHaveText(concertName);
   await expect(concert).toContainText("2 tickets paid, 1 ticket held");

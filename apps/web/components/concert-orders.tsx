@@ -23,7 +23,7 @@ export function ConcertOrders({
   orders: OrderRow[];
 }) {
   return (
-    <section className={styles.concert} aria-label={name}>
+    <article className={styles.concert} aria-label={name}>
       <span className={styles.picture}>
         <ConcertDrawing seed={seed} />
       </span>
@@ -46,6 +46,6 @@ export function ConcertOrders({
           ))}
         </ul>
       </div>
-    </section>
+    </article>
   );
 }

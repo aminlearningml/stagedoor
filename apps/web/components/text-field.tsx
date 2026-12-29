@@ -4,6 +4,7 @@ import {
   Group,
   Input,
   Label,
+  Text,
   TextField as AriaTextField,
 } from "react-aria-components";
 import styles from "./text-field.module.css";
@@ -35,13 +36,10 @@ export function TextField({
       spellCheck="false"
       className={styles.field}
     >
-      <Label className={styles.label}>
-        {label}
-        {ending && <span className={styles.ending}>, ending in {ending}</span>}
-      </Label>
+      <Label className={styles.label}>{label}</Label>
       <Group className={styles.group}>
         <Input className={styles.input} autoCapitalize="none" />
-        {ending && <span aria-hidden="true">{ending}</span>}
+        {ending && <Text slot="description">{ending}</Text>}
       </Group>
       <FieldError className={styles.error}>{error}</FieldError>
     </AriaTextField>

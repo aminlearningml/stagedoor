@@ -7,10 +7,6 @@
   font-weight: var(--weight-strong);
 }
 
-.ending {
-  font-weight: var(--weight-text);
-}
-
 .group {
   display: flex;
   align-items: center;
