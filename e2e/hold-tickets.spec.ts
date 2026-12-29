@@ -115,7 +115,7 @@ test("a lost answer and a refresh don't hold twice", async ({ page }) => {
   await hold(page).click();
   await expect(page).toHaveURL(/\/orders\/ord_/);
   await page.goto("/orders");
-  await expect(page.getByRole("link", { name: concertName })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Held/ })).toHaveCount(1);
 });
 
 test("says when there aren't enough tickets left", async ({ page }) => {
@@ -234,7 +234,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/\/orders\/ord_/);
     await fits();
     await page.goto("/orders");
-    await expect(page.getByRole("link", { name: concertName })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Held/ })).toBeVisible();
     await fits();
   });
 }
