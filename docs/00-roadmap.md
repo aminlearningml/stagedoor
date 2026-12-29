@@ -62,10 +62,12 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 - [x] **14. Accounts and roles.** Visitors create their own account with a made-up address, reset their password, buy tickets with it, and start their own organiser. The limit on wrong passwords comes first. The platform's own support and admins get their roles here. *Needs 10.*
 - [x] **15. Changes, refunds and sales.** An organiser cancels or moves a concert, and sees and manages the sales. Everyone with a ticket hears about a change, and gets their money back if the concert is cancelled. An admin can do the same for every organiser. *Needs 14 and 16.*
 - [x] **16. Numbered seats.** A customer chooses the exact seats, and two people never get the same one. *Needs 14.*
-- [ ] **17. Fees, discount codes and payouts.** Stagedoor earns a fee, and an admin changes the fee, the language and the currency of the site without a release, or starts a promotion for all concerts. Organisers make discount codes, and are paid after the concert. All money is simulated. *Needs 15.*
-- [ ] **18. Links for tickets and staff.** An owner shares remaining tickets with a link, to pay or as a gift, and adds staff in the same way. *Needs 17.*
+- [ ] **17. Fees, discount codes and payouts.** Stagedoor earns a fee, in every currency that we sell in. An admin changes it without a release, or starts a promotion for all concerts. Organisers make discount codes, and are paid after the concert. All money is simulated. *Needs 15.*
+- [ ] **18. A team that shares tickets.** The owner adds employees, who create and publish concerts. The organiser shares a few unsold tickets with a link, to pay or as a gift. *Needs 17.*
+- [ ] **19. Languages.** A customer chooses English or Dutch, and gets every email in it. *Needs 15.*
+- [ ] **20. Share tickets with friends.** A customer buys for a group and sends each friend a ticket, to pay or as a gift. *Needs 18 and 19.*
 
-**Designs (RFCs) come first.** Steps 15 and 16 share [RFC-006](rfcs/006-seats-changes-and-refunds.md). We build 16 before 15, because a refund also gives a seat back. Steps 17 and 18 share [RFC-007](rfcs/007-fees-codes-and-links.md).
+**Designs (RFCs) come first.** Steps 15 and 16 share [RFC-006](rfcs/006-seats-changes-and-refunds.md). We build 16 before 15, because a refund also gives a seat back. Steps 17 to 20 share [RFC-007](rfcs/007-fees-codes-and-links.md).
 
 **Why accounts come first:** orders and the inbox accept only guests today. Every feature for customers that we build before accounts must be changed again.
 
