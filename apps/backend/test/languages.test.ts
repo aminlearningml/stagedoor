@@ -99,7 +99,7 @@ describe("choosing a language", () => {
     const unknown = await speak(guest, "fr");
     expect([unknown.code, unknown.field]).toEqual(["invalidInput", "language"]);
     expect((await speak(undefined, "nl")).code).toBe("unauthenticated");
-    expect(await office.ask("siteSettings")).toMatchObject({
+    expect(await office.ask("siteSettings", undefined)).toMatchObject({
       data: { siteSettings: { languages: ["en", "nl"] } },
     });
   });
