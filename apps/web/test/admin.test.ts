@@ -3,7 +3,7 @@ import { POST } from "../app/api/admin/[change]/route.ts";
 import FeesPage from "../app/admin/fees/page.tsx";
 import OrganisersPage from "../app/admin/organisers/page.tsx";
 import LateRefundsPage from "../app/admin/refunds/page.tsx";
-import { findWork, isBarred } from "../app/dashboard/work.ts";
+import { findWork, isBarred, type Work } from "../app/dashboard/work.ts";
 import { words } from "../lib/words.ts";
 import { backendAnswers, shown } from "./visit.ts";
 
@@ -107,6 +107,13 @@ describe("the pages of Stagedoor", () => {
     expect(settings.words).toContain("4% plus €0.99 per ticket.");
     expect(settings.buttons).not.toContain("Change fee");
     expect(settings.words).not.toContain("What we earned");
+  });
+
+  it("bar a shared demo account only at its own organiser", () => {
+    const account = { isShared: true } as Work["account"];
+    const role = {} as Work["role"];
+    expect(isBarred({ account, role, isVisit: false })).toBe(true);
+    expect(isBarred({ account, role, isVisit: true })).toBe(false);
   });
 
   it("let support look at an organiser, also with a shared account", async () => {

@@ -6,6 +6,7 @@ import { venueClock } from "../../../../../lib/venue-time.ts";
 import { words } from "../../../../../lib/words.ts";
 import { ConcertForm } from "../../../concert-form.tsx";
 import { Frame } from "../../../frame.tsx";
+import { may } from "../../../work.ts";
 import { concertPath, findPage } from "../concert-frame.tsx";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,12 @@ export default async function EditPage({
 }) {
   const { id } = await params;
   const { work, concert } = await findPage(id, `${concertPath(id)}/edit`);
-  if (concert.datePublished || concert.isExample) redirect(concertPath(id));
+  if (
+    concert.datePublished ||
+    concert.isExample ||
+    !may(work.role, "MusicEvent.edit")
+  )
+    redirect(concertPath(id));
   const t = await words();
   const o = t.organizer;
   const choices = await findChoices();
