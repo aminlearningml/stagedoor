@@ -33,7 +33,7 @@ import {
   completeForOrganizer,
   findOneForOrganizer,
 } from "./organizer-queries.ts";
-import { databaseNow } from "./queries.ts";
+import { databaseNow, isNotGone } from "./queries.ts";
 import {
   musicEvent,
   musicEventPerformer,
@@ -226,14 +226,19 @@ async function open(
   notFound = refusal("notFound", "We can't find this concert"),
 ) {
   const now = await databaseNow(db);
-  const [row] = id
-    ? await findOneForOrganizer(db, now, id).for("update", { of: musicEvent })
+  // Without its venue: when we wait for a colleague who moves the concert to another one,
+  // PostgreSQL would look for the new row next to the old venue, and find nothing.
+  const [found] = id
+    ? await db
+        .select()
+        .from(musicEvent)
+        .where(and(eq(musicEvent.id, id), isNotGone(now)))
+        .for("update")
     : [];
   const permissions =
-    row && (await findPermissions(db, userId, row.musicEvent.organizerId));
+    found && (await findPermissions(db, userId, found.organizerId));
   if (!permissions) throw notFound;
   checkMay(permissions, permission);
-  const found = row.musicEvent;
   if (found.createdByUserId === null)
     throw refusal("exampleConcert", "Nobody can change one of our examples");
   return { found, now, permissions };

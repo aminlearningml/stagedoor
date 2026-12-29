@@ -622,6 +622,21 @@ describe("two people at once", () => {
     }
   });
 
+  it("say that the draft changed, also when a colleague moves it to another venue", async () => {
+    const made = await make();
+    const id = readId("MusicEvent", made.id);
+    // Holds the concert, as a colleague who is saving it does.
+    await office.sql.query("begin");
+    await office.sql.query(
+      `update "MusicEvent" set version = 2, "placeId" = $2 where id = $1`,
+      [id, london],
+    );
+    const waiting = send("publish", owner, ref(made));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await office.sql.query("commit");
+    expect((await waiting).code).toBe("changedMeanwhile");
+  });
+
   it("never change a concert after it is published", async () => {
     const at = await newOrganizer();
     for (let round = 0; round < 25; round += 1) {
