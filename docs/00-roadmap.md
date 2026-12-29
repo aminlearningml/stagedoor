@@ -60,10 +60,10 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 **Goal:** a marketplace complete enough to add MCP to. We build one step after the other, the foundation first.
 
 - [x] **14. Accounts and roles.** Visitors create their own account with a made-up address, reset their password, buy tickets with it, and start their own organiser. The limit on wrong passwords comes first. The platform's own support and admins get their roles here. *Needs 10.*
-- [ ] **15. Changes, refunds and sales.** An organiser cancels or moves a concert, and sees and manages the sales. Everyone with a ticket hears about a change, and gets their money back if the concert is cancelled. An admin can do the same for every organiser. *Needs 14.*
-- [ ] **16. Numbered seats.** A customer chooses the exact seats, and two people never get the same one. *Needs 15.*
+- [ ] **15. Changes, refunds and sales.** An organiser cancels or moves a concert, and sees and manages the sales. Everyone with a ticket hears about a change, and gets their money back if the concert is cancelled. An admin can do the same for every organiser. *Needs 14 and 16.*
+- [ ] **16. Numbered seats.** A customer chooses the exact seats, and two people never get the same one. *Needs 14.*
 
-**Designs (RFCs) come first** for each of these steps.
+**Designs (RFCs) come first.** Steps 15 and 16 share [RFC-006](rfcs/006-seats-changes-and-refunds.md). We build 16 before 15, because a refund also gives a seat back.
 
 **Why accounts come first:** orders and the inbox accept only guests today. Every feature for customers that we build before accounts must be changed again.
 
