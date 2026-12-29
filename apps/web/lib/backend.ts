@@ -26,6 +26,8 @@ const usual = new Set([
   "alreadyHolding",
   "paymentOpen",
   "orderClosed",
+  "alreadySent",
+  "resendLimit",
 ]);
 
 /**
@@ -35,7 +37,16 @@ const usual = new Set([
 export async function askBackend<Data, Variables>(
   query: TypedDocumentString<Data, Variables>,
   variables: Variables,
-  { token, isChange = false }: { token?: string; isChange?: boolean } = {},
+  {
+    token,
+    linkCode,
+    isChange = false,
+  }: {
+    token?: string;
+    /** In a header, because the address of a question could end up in a log. */
+    linkCode?: string;
+    isChange?: boolean;
+  } = {},
 ): Promise<Data> {
   const backendUrl = process.env["BACKEND_URL"];
   if (!backendUrl) throw new Error("The setting BACKEND_URL is missing");
@@ -51,6 +62,7 @@ export async function askBackend<Data, Variables>(
       headers: {
         ...appKeyHeader(),
         ...(token && { authorization: `Bearer ${token}` }),
+        ...(linkCode && { "x-link-code": linkCode }),
         ...(isChange && { "content-type": "application/json" }),
       },
       ...(isChange && {

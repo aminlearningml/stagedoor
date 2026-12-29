@@ -7,8 +7,8 @@ export default function OrderNotFound() {
     <PageFrame title="Not found">
       <Message>
         <p>
-          We can&apos;t find this order. You can only see it in the browser you
-          ordered with, for 7 days.
+          We can&apos;t find this order. Open it in the browser you ordered
+          with, within 7 days, or with the link in your email.
         </p>
       </Message>
     </PageFrame>
