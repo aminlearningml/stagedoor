@@ -59,7 +59,10 @@ async function results(search: string, after: string | undefined) {
     page = await findConcerts(search, after);
   } catch (error) {
     // Such as a damaged link to a later page. Trying again wouldn't help.
-    if (error instanceof BackendRefused && error.code === "invalidInput") {
+    // Only for an address that holds something: a plain "/" is never at fault.
+    const refused =
+      error instanceof BackendRefused && error.code === "invalidInput";
+    if (refused && (search || after)) {
       return say("We can't read this address.");
     }
     return say("We can't show the concerts right now. Try again in a minute.");
