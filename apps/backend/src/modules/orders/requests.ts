@@ -20,11 +20,19 @@ import {
 } from "../identity/index.ts";
 import { findTickets } from "../inventory/index.ts";
 import { saveOrderEmail, type SendSoon } from "../notifications/index.ts";
+import { closeInvitation } from "./invitation-jobs.ts";
 import { isOf } from "./queries.ts";
 import { isInTime, refundOption } from "./refund-rules.ts";
 import { returnAndRefund } from "./returns.ts";
 import { order, refundRequest, refundRequestItem } from "./tables.ts";
 import { emailOf } from "./tell.ts";
+import { findLinks, findSource } from "./transfers.ts";
+
+/** For refundOption: a gift of a customer has money behind it. */
+const asPaid = async (db: Db, found: typeof order.$inferSelect) => ({
+  ...found,
+  isGiftOfCustomer: !!(await findSource(db, found.id)),
+});
 
 /** Asks the worker to send the money back now, as soon as the transaction is saved. */
 export type RefundSoon = (db: Db) => Promise<void>;
@@ -69,7 +77,11 @@ export async function requestRefund(
     const approved = earlier.find((one) => one.requestStatus === "approved");
     const concert = await findConcertState(transaction, found.musicEventId);
     if (!concert) throw new Error("The concert of an order is missing");
-    const option = refundOption(found, concert, await databaseNow(transaction));
+    const option = refundOption(
+      await asPaid(transaction, found),
+      concert,
+      await databaseNow(transaction),
+    );
     // A double press does nothing more, also when the order is closed by now. But one that
     // waits doesn't keep a customer from money that nobody has to accept any more.
     for (const same of [option === "atOnce" ? undefined : waiting, approved])
@@ -97,6 +109,13 @@ export async function requestRefund(
         );
       return ticket.id;
     });
+    // A friend who is paying for one of them comes first. A link that waits ends here.
+    for (const { link, friendStatus } of await findLinks(transaction, chosen)) {
+      if (friendStatus === "paymentDue")
+        throw refusal("ticketShared", "A friend is paying for this ticket");
+      if (link.invitationStatus === "open")
+        await closeInvitation(transaction, link.id, "withdrawn");
+    }
     // One that a new request replaces doesn't count: nobody decided on it.
     const refused = earlier.filter(
       (one) =>
@@ -237,7 +256,11 @@ export async function answerAsOrganizer(
     const isApproved =
       isStagedoor ||
       isInTime(request.dateCreated, concert) ||
-      refundOption(found, concert, await databaseNow(transaction)) === "atOnce";
+      refundOption(
+        await asPaid(transaction, found),
+        concert,
+        await databaseNow(transaction),
+      ) === "atOnce";
     await transaction
       .update(refundRequest)
       .set({
@@ -401,14 +424,27 @@ async function approve(
   const concert = await findConcertState(db, found.musicEventId);
   if (!concert) throw new Error("The concert of an order is missing");
   const isMoved =
-    refundOption(found, concert, await databaseNow(db)) === "atOnce";
-  await returnAndRefund(
+    refundOption(await asPaid(db, found), concert, await databaseNow(db)) ===
+    "atOnce";
+  const toGiver = await returnAndRefund(
     db,
     found.id,
     items.map((item) => item.ticketId),
     isMoved ? "eventMoved" : reason,
   );
   await tellDecision(db, sendSoon, found, requestId);
+  if (toGiver) {
+    const [giver] = await db
+      .select({ id: order.id, customerId: order.customerId })
+      .from(order)
+      .where(eq(order.id, toGiver.giverOrderId));
+    await saveOrderEmail(db, sendSoon, {
+      recipientUserId: giver!.customerId,
+      template: "giftRefunded",
+      subjectId: toGiver.refundId,
+      email: await emailOf(db, giver!),
+    });
+  }
   await refundSoon(db);
 }
 

@@ -16,6 +16,7 @@ import type { RefundSoon } from "./requests.ts";
 import { returnAndRefund } from "./returns.ts";
 import { order, refundRequest, ticketInvitation } from "./tables.ts";
 import { tellAboutChange } from "./tell.ts";
+import { findSource, hasTickets } from "./transfers.ts";
 
 /** A run stops after this, and the next one continues. */
 const runsForMs = 50_000;
@@ -116,6 +117,9 @@ const handleOrder = (
       return false;
     }
     if (found.orderStatus !== "paid" || (!isCancelled && isTold)) return false;
+    // Someone who got money back for every ticket that they shared hears nothing more.
+    const concerns = await hasTickets(transaction, id, { onlyGifts: true });
+    const source = await findSource(transaction, id);
     if (isCancelled) {
       const valid = (await findTickets(transaction, [id])).filter(
         (one) => one.ticketStatus === "valid",
@@ -137,7 +141,15 @@ const handleOrder = (
           ),
         );
     }
-    await tellAboutChange(transaction, sendSoon, found, change);
+    if (concerns) await tellAboutChange(transaction, sendSoon, found, change);
+    // Who gave this ticket away hears it too: their order may be closed by now.
+    if (isCancelled && source && found.totalInCents === 0) {
+      const [giver] = await transaction
+        .select()
+        .from(order)
+        .where(eq(order.id, source.orderId));
+      await tellAboutChange(transaction, sendSoon, giver!, change);
+    }
     if (!isTold)
       await transaction
         .update(order)

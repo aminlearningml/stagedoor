@@ -15,6 +15,7 @@ import { findKnownAccount, saveEmail } from "../identity/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
 import { completeOrder } from "./finish.ts";
 import { isOf } from "./queries.ts";
+import { releaseOrder } from "./release.ts";
 import { tellAboutChange } from "./tell.ts";
 import { order, orderItem, payment, refund } from "./tables.ts";
 
@@ -143,7 +144,13 @@ async function finishPayment(
     const concert = await findConcertState(transaction, found.musicEventId);
     const change = concert?.lastChange;
     if (!(await completeOrder(transaction, sendSoon, found))) {
-      // Too late: the tickets are back on sale. The job sends the money back.
+      // Too late: the tickets are back on sale, or the ticket of the friend is gone. The job
+      // sends the money back.
+      if (await releaseOrder(transaction, found.id))
+        await transaction
+          .update(order)
+          .set({ orderStatus: "cancelled", dateClosed: sql`now()` })
+          .where(eq(order.id, found.id));
       const isCancelled = concert?.eventStatus === "cancelled";
       await transaction.insert(refund).values({
         paymentId: id,

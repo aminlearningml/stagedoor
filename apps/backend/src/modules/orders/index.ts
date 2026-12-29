@@ -9,6 +9,7 @@ export { addGuestOrders } from "./accounts.ts";
 export { findConcertsWithOpenRequests } from "./requests.ts";
 export { writeConfirmation } from "./confirmation-email.ts";
 export { writeOrderEmail } from "./order-emails.ts";
+export { writeShareEmail } from "./share-emails.ts";
 export { finishRefunds } from "./refunds.ts";
 export { handleChange, handleChanges } from "./event-changes.ts";
 export type { RefundSoon } from "./requests.ts";
@@ -17,6 +18,7 @@ export {
   invitationChanges,
   invitationFields,
   invitationQueries,
+  ticketFields,
 } from "./invitations.ts";
 export { salesQueries } from "./organizer-queries.ts";
 

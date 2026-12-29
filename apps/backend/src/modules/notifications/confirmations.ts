@@ -168,7 +168,9 @@ export async function saveOrderEmail(
       | "musicEventCancelled"
       | "musicEventPostponed"
       | "musicEventMoved"
-      | "refundDecided";
+      | "refundDecided"
+      | "ticketShared"
+      | "giftRefunded";
     subjectId: string;
     causeId?: string;
     email: string;

@@ -38,6 +38,7 @@ export {
 export { checkEmail, checkText } from "./rules.ts";
 export {
   currentCustomer,
+  findCustomer,
   currentDashboardUser,
   currentGuest,
   findSessionUser,

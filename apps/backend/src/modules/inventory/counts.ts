@@ -27,6 +27,8 @@ export async function countTickets(db: Db, musicEventIds: string[]) {
       and(
         eq(reservationItem.stockId, stock.id),
         eq(reservation.reservationStatus, "hold"),
+        // A friend who pays takes a ticket that is sold already.
+        eq(reservation.isTransfer, false),
       ),
     );
   /** What discount codes took off the tickets that are valid. */

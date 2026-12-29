@@ -177,6 +177,16 @@ export function orderEmail(
           ];
   }
 
+  return layout(words, subject, paragraphs, link);
+}
+
+/** The same words as HTML and as plain text, with a link to the order. */
+export function layout(
+  words: Texts,
+  subject: string,
+  paragraphs: string[],
+  link: string,
+) {
   return {
     // A line break could start another header in a real email.
     subject: subject.replaceAll(/\s+/g, " "),

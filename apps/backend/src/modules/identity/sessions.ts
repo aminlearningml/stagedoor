@@ -168,6 +168,15 @@ export async function currentCustomer(
   };
 }
 
+/** Who is calling as a customer, or null. */
+export async function findCustomer(
+  db: Db,
+  caller: Caller,
+): Promise<string | null> {
+  const found = await findCaller(db, caller);
+  return found && !found.isShared ? found.id : null;
+}
+
 /** The registered user who is calling, or null. A guest session counts as none. */
 export async function findDashboardUser(
   db: Db,

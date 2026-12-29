@@ -178,7 +178,13 @@ export const refund = pgTable(
     /** The part of the amount that is our fee. */
     feeInCents: integer("feeInCents").notNull().default(0),
     reason: text("reason", {
-      enum: ["latePayment", "eventCancelled", "eventMoved", "requested"],
+      enum: [
+        "latePayment",
+        "eventCancelled",
+        "eventMoved",
+        "requested",
+        "ticketShared",
+      ],
     }).notNull(),
     refundStatus: text("refundStatus", { enum: ["open", "complete", "failed"] })
       .notNull()
@@ -199,7 +205,7 @@ export const refund = pgTable(
     ),
     check(
       "Refund_reason",
-      sql`${table.reason} in ('latePayment', 'eventCancelled', 'eventMoved', 'requested')`,
+      sql`${table.reason} in ('latePayment', 'eventCancelled', 'eventMoved', 'requested', 'ticketShared')`,
     ),
     check(
       "Refund_refundStatus",

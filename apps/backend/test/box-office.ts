@@ -175,6 +175,10 @@ const knownQueries = {
     "query($code: String!) { linkedTicketInvitation(code: $code) { offerName kind ticketCount totalInCents priceCurrency expires seats { id } musicEvent { id } } }",
   take: "mutation($input: AcceptTicketInvitationInput!) { acceptTicketInvitation(input: $input) { id orderStatus totalInCents ticketCount refundOption expires orderedItem { discountInCents feeInCents priceInCents tickets { id ticketStatus } } } }",
   start: "mutation { startGuestSession { token } }",
+  shareTicket:
+    "mutation($input: ShareTicketInput!) { shareTicket(input: $input) { code invitation { id invitationStatus seats { id } } } }",
+  ticketLinks:
+    "query($id: ID!) { order(id: $id) { orderStatus orderedItem { tickets { id ticketStatus seat { id } invitation { id invitationStatus kind } } } } }",
   setLanguage:
     "mutation($input: SetLanguageInput!) { setLanguage(input: $input) }",
   language: "{ currentUser { language } }",
@@ -577,7 +581,7 @@ export async function openBoxOffice() {
             `with held as (
                select i."stockId", sum(i.quantity)::int as quantity
                from "ReservationItem" i join "Reservation" r on r.id = i."reservationId"
-               where r."reservationStatus" <> 'released' group by 1),
+               where r."reservationStatus" <> 'released' and not r."isTransfer" group by 1),
              perStock as (
                select s.*, coalesce(h.quantity, 0) as quantity
                from "Stock" s left join held h on h."stockId" = s.id

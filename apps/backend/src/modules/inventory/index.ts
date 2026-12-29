@@ -4,6 +4,9 @@ import { stock, stockPool } from "./tables.ts";
 
 export {
   confirmHold,
+  findTicketPlaces,
+  holdTransfer,
+  moveTicket,
   countInvitationTickets,
   findInvitationSeats,
   findLateInvitationHolds,

@@ -19,6 +19,8 @@ export function refundOption(
     orderStatus: string;
     musicEventVersion: number;
     totalInCents: number;
+    /** A customer paid for it, so it is no free ticket. */
+    isGiftOfCustomer?: boolean;
   },
   concert: Concert,
   now: Date,
@@ -30,7 +32,7 @@ export function refundOption(
   )
     return "none";
   // Nothing was paid, so nobody has to accept it: a gift (RFC-007, section 9).
-  if (order.totalInCents === 0) return "atOnce";
+  if (order.totalInCents === 0 && !order.isGiftOfCustomer) return "atOnce";
   const change = concert.lastChange;
   if (!change || change.version <= order.musicEventVersion) return "onRequest";
   // No deadline while there is no new date.

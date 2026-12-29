@@ -44,6 +44,7 @@ import {
   invitationChanges,
   invitationFields,
   invitationQueries,
+  ticketFields,
   orderChanges,
   orderQueries,
   salesQueries,
@@ -81,6 +82,7 @@ export async function createServer(options: {
       ...codeFields(options.db),
       ...invitationFields(options.db),
     },
+    Ticket: ticketFields(options.db),
     Mutation: {
       ...identityChanges(options.db, {
         addGuestOrders,
