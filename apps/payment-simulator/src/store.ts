@@ -32,9 +32,19 @@ export interface Refund {
 export function openStore(file: string) {
   const payments = new Map<string, Payment>();
   const refunds = new Map<string, Refund>();
+  /** What went back of each payment, so that a new refund doesn't add up all old ones. */
+  const refunded = new Map<string, number>();
   const remember = (row: Payment | Refund) => {
-    if (row.kind === "payment") payments.set(row.id, row);
-    else refunds.set(row.id, row);
+    if (row.kind === "payment") {
+      payments.set(row.id, row);
+      return;
+    }
+    if (!refunds.has(row.id) && row.status === "complete")
+      refunded.set(
+        row.paymentId,
+        (refunded.get(row.paymentId) ?? 0) + row.amountInCents,
+      );
+    refunds.set(row.id, row);
   };
 
   const saved = existsSync(file) ? readFileSync(file) : Buffer.alloc(0);
@@ -51,11 +61,7 @@ export function openStore(file: string) {
     refund: (id: string) => refunds.get(id),
 
     refundedInCents: (paymentId: string): number =>
-      [...refunds.values()]
-        .filter(
-          (one) => one.paymentId === paymentId && one.status === "complete",
-        )
-        .reduce((total, one) => total + one.amountInCents, 0),
+      refunded.get(paymentId) ?? 0,
 
     /** On the disk first, so we never answer with something that we could forget. */
     save<Row extends Payment | Refund>(row: Row): Row {

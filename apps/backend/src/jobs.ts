@@ -64,7 +64,10 @@ export async function startJobs(
     /** Work to do at the start and every minute, by name. It must be safe to run twice. */
     everyMinute?: Record<string, (sender: JobSender) => Promise<unknown>>;
     /** Work for one row, by name, as soon as a sender asks for it. */
-    onRequest?: Record<string, (id: string) => Promise<unknown>>;
+    onRequest?: Record<
+      string,
+      (id: string, sender: JobSender) => Promise<unknown>
+    >;
   } = {},
 ) {
   const boss = await startBoss({ connectionString: databaseUrl });
@@ -88,7 +91,7 @@ export async function startJobs(
       name,
       { pollingIntervalSeconds: 1, batchSize: 10 },
       async (requests) => {
-        await Promise.all(requests.map(({ data }) => work(data.id)));
+        await Promise.all(requests.map(({ data }) => work(data.id, sender)));
       },
     );
   }

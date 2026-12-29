@@ -18,11 +18,18 @@ import type {
   TicketSales,
 } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
-import { organizationNames, type Permission } from "../identity/index.ts";
+import {
+  isBarredAsShared,
+  organizationNames,
+  suspendedOrganizers,
+  type Permission,
+} from "../identity/index.ts";
 import { countTickets, type TicketCount } from "../inventory/index.ts";
 import { offerAvailability } from "./availability.ts";
 import type { Position } from "./cursor.ts";
+import { findLastChanges } from "./last-changes.ts";
 import {
+  databaseNow,
   findPerformers,
   hasStarted,
   isNotGone,
@@ -118,6 +125,7 @@ export async function completeForOrganizer(
   now: Date,
   rows: Awaited<ReturnType<typeof findForOrganizer>>,
   permissions: ReadonlySet<Permission>,
+  userId: string,
 ): Promise<OrganizerMusicEvent[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.musicEvent.id);
@@ -137,6 +145,14 @@ export async function completeForOrganizer(
     db,
     rows.map((row) => row.place.id),
   );
+  const changes = await findLastChanges(db, ids);
+  const blocked = await suspendedOrganizers(db);
+  // What this caller could do at all, for the flags.
+  const may = async (permission: Permission) =>
+    permissions.has(permission) &&
+    !(await isBarredAsShared(db, userId, permission));
+  const mayCancel = await may("MusicEvent.cancel");
+  const mayMove = await may("MusicEvent.move");
   const sales = (count: TicketCount, cents: number): TicketSales => ({
     ...count,
     ...(permissions.has("MusicEvent.viewIncome")
@@ -154,8 +170,17 @@ export async function completeForOrganizer(
         if (!count) throw new Error(`${writeId("Offer", row.id)} has no stock`);
         return { ...row, count, cents: count.sold * row.priceInCents };
       });
+    const isOpen =
+      event.datePublished !== null &&
+      event.createdByUserId !== null &&
+      event.eventStatus !== "cancelled" &&
+      !hasStarted(event, now);
     return {
       id: event.id,
+      lastChange: changes.get(event.id) ?? null,
+      isCancellable: isOpen && mayCancel,
+      isPostponable: isOpen && mayMove && event.eventStatus === "scheduled",
+      isMovable: isOpen && mayMove && !blocked.includes(event.organizerId),
       name: event.name,
       isListed: event.isListed,
       version: event.version,
@@ -188,4 +213,25 @@ export async function completeForOrganizer(
       ),
     };
   });
+}
+
+/** Concerts for a list of refund requests, also ones that are gone from the site. */
+export async function findOrganizerConcerts(
+  db: Db,
+  ids: string[],
+  permissions: ReadonlySet<Permission>,
+  userId: string,
+): Promise<OrganizerMusicEvent[]> {
+  const rows = await db
+    .select({ musicEvent, place })
+    .from(musicEvent)
+    .innerJoin(place, eq(musicEvent.placeId, place.id))
+    .where(inArray(musicEvent.id, ids));
+  return completeForOrganizer(
+    db,
+    await databaseNow(db),
+    rows,
+    permissions,
+    userId,
+  );
 }

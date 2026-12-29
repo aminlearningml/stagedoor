@@ -31,7 +31,7 @@ export async function holdTickets(
     quantity: number;
     seatIds: string[];
   }[],
-): Promise<"soldOut" | "seatTaken" | undefined> {
+): Promise<"soldOut" | "seatTaken" | "stopped" | undefined> {
   const rows = await db
     .select()
     .from(stock)
@@ -88,7 +88,21 @@ export async function holdTickets(
       .returning({ id: seatAllocation.id });
     if (taken.length < seats.length) return "seatTaken";
   }
-  return (await changeCounters(db, changes, -1)) ? undefined : "soldOut";
+  if (await changeCounters(db, changes, -1)) return undefined;
+  // The concert was cancelled just now, or there is not enough left.
+  const stopped = await db
+    .select({ id: stock.id })
+    .from(stock)
+    .where(
+      and(
+        inArray(
+          stock.id,
+          changes.map((change) => change.stockId),
+        ),
+        eq(stock.stockStatus, "stopped"),
+      ),
+    );
+  return stopped.length > 0 ? "stopped" : "soldOut";
 }
 
 /** Turns a hold into tickets, once. False when the tickets aren't held any more. */
@@ -246,7 +260,8 @@ export async function findHoldEnds(db: Db, orderIds: string[]) {
 /**
  * Lowers (-1) or raises (1) the counters: first those of the ticket types and then those of
  * the shared places, each in the order of their IDs. Otherwise two purchases could wait for
- * each other forever (ADR-003). False when a counter can't change that far.
+ * each other forever (ADR-003). False when a counter can't change that far, or a ticket type
+ * that is stopped would be lowered.
  */
 async function changeCounters(
   db: Db,
@@ -267,6 +282,10 @@ async function changeCounters(
           and(
             eq(table.id, id),
             gte(table.available, direction === -1 ? quantity : 0),
+            // In the same statement that takes the row: so no hold slips past a cancellation.
+            direction === -1 && table === stock
+              ? eq(stock.stockStatus, "open")
+              : undefined,
           ),
         )
         .returning({ id: table.id });
@@ -281,4 +300,76 @@ function totals(changes: Change[], key: (change: Change) => string) {
   for (const change of changes)
     found.set(key(change), (found.get(key(change)) ?? 0) + change.quantity);
   return [...found].toSorted(([a], [b]) => (a < b ? -1 : 1));
+}
+
+/** No new hold for this concert, for good. In the order of the IDs, like the counters. */
+export async function stopSales(db: Db, musicEventId: string): Promise<void> {
+  const rows = await db
+    .select({ id: stock.id })
+    .from(stock)
+    .where(eq(stock.musicEventId, musicEventId));
+  for (const { id } of rows.toSorted((a, b) => (a.id < b.id ? -1 : 1)))
+    await db
+      .update(stock)
+      .set({ stockStatus: "stopped" })
+      .where(eq(stock.id, id));
+}
+
+/**
+ * Ends these tickets of one order: their seats and places are free again. The caller holds the
+ * lock on the order. Gives the line of the order of each ticket.
+ */
+export async function returnTickets(
+  db: Db,
+  ticketIds: string[],
+): Promise<{ ticketId: string; orderItemId: string }[]> {
+  const returned = await db
+    .update(ticket)
+    .set({ ticketStatus: "cancelled", dateCancelled: sql`now()` })
+    .where(and(inArray(ticket.id, ticketIds), eq(ticket.ticketStatus, "valid")))
+    .returning({
+      id: ticket.id,
+      reservationItemId: ticket.reservationItemId,
+      position: ticket.position,
+    });
+  // Otherwise money or a place would come back twice.
+  if (returned.length !== ticketIds.length)
+    throw new Error("A ticket to return isn't valid");
+  for (const one of returned)
+    await db
+      .update(seatAllocation)
+      .set({ dateReleased: sql`now()` })
+      .where(
+        and(
+          eq(seatAllocation.reservationItemId, one.reservationItemId),
+          eq(seatAllocation.position, one.position),
+          isNull(seatAllocation.dateReleased),
+        ),
+      );
+  const lines = await db
+    .select({
+      id: reservationItem.id,
+      orderItemId: reservationItem.orderItemId,
+      stockId: reservationItem.stockId,
+      stockPoolId: stock.stockPoolId,
+    })
+    .from(reservationItem)
+    .innerJoin(stock, eq(reservationItem.stockId, stock.id))
+    .where(
+      inArray(
+        reservationItem.id,
+        returned.map((one) => one.reservationItemId),
+      ),
+    );
+  const changes = returned.map((one) => ({
+    ...lines.find((line) => line.id === one.reservationItemId)!,
+    ticketId: one.id,
+    quantity: 1,
+  }));
+  if (!(await changeCounters(db, changes, 1)))
+    throw new Error("The counters of a returned ticket are wrong");
+  return changes.map(({ ticketId, orderItemId }) => ({
+    ticketId,
+    orderItemId,
+  }));
 }

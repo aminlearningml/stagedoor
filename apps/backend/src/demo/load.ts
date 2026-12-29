@@ -1,5 +1,6 @@
 import type { Db } from "../database.ts";
 import {
+  addMusicEventChanges,
   addMusicEvents,
   addMusicGroups,
   addOffers,
@@ -82,6 +83,22 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
         placeId: placeIds.get(venue) as string,
       },
     ])) as [string];
+    if (event.eventStatus !== "scheduled") {
+      const isMoved = event.eventStatus === "rescheduled";
+      // Nobody has to hear it. The old date of an example is made up.
+      await addMusicEventChanges(db, [
+        {
+          musicEventId,
+          version: 1,
+          kind: event.eventStatus,
+          previousStartDate: isMoved
+            ? new Date(event.startDate.getTime() - 86_400_000)
+            : null,
+          newStartDate: isMoved ? event.startDate : null,
+          dateHandled: now,
+        },
+      ]);
+    }
     await addPerformers(
       db,
       performers.map((name, position) => ({

@@ -9,10 +9,12 @@ import type {
   PaymentProvider,
   PaymentResult,
 } from "../../payment-simulator.ts";
+import { findConcertState } from "../catalog/index.ts";
 import { findEmail, findKnownAccount, saveEmail } from "../identity/index.ts";
 import { confirmHold } from "../inventory/index.ts";
 import { saveConfirmation, type SendSoon } from "../notifications/index.ts";
 import { isOf } from "./queries.ts";
+import { tellAboutChange } from "./tell.ts";
 import { order, payment, refund } from "./tables.ts";
 
 /**
@@ -102,7 +104,12 @@ async function finishPayment(
   await db.transaction(async (transaction) => {
     // The order's own row first, as every step that changes an order (ADR-004).
     const [found] = await transaction
-      .select({ id: order.id, customerId: order.customerId })
+      .select({
+        id: order.id,
+        customerId: order.customerId,
+        musicEventId: order.musicEventId,
+        toldMusicEventVersion: order.toldMusicEventVersion,
+      })
       .from(order)
       .where(
         inArray(
@@ -124,11 +131,22 @@ async function finishPayment(
       .returning({ amountInCents: payment.amountInCents });
     if (!found || !ended || result !== "paid") return;
 
+    const concert = await findConcertState(transaction, found.musicEventId);
+    const change = concert?.lastChange;
     if (!(await confirmHold(transaction, found.id))) {
       // Too late: the tickets are back on sale. The job sends the money back.
+      const isCancelled = concert?.eventStatus === "cancelled";
+      await transaction.insert(refund).values({
+        paymentId: id,
+        amountInCents: ended.amountInCents,
+        reason: isCancelled ? "eventCancelled" : "latePayment",
+      });
       await transaction
-        .insert(refund)
-        .values({ paymentId: id, amountInCents: ended.amountInCents });
+        .update(payment)
+        .set({ refundedInCents: ended.amountInCents })
+        .where(eq(payment.id, id));
+      if (isCancelled && change)
+        await tellAboutChange(transaction, sendSoon, found, change);
       return;
     }
     await transaction
@@ -140,6 +158,19 @@ async function finishPayment(
       customerId: found.customerId,
       email: await findEmail(transaction, found.customerId),
     });
+    // The concert changed while they held the tickets. A cancellation is for its own job,
+    // which also gives the money back.
+    if (
+      change &&
+      change.version > found.toldMusicEventVersion &&
+      change.kind !== "cancelled"
+    ) {
+      await tellAboutChange(transaction, sendSoon, found, change);
+      await transaction
+        .update(order)
+        .set({ toldMusicEventVersion: change.version })
+        .where(eq(order.id, found.id));
+    }
   });
 }
 
@@ -168,50 +199,6 @@ export async function finishOpenPayments(
         await provider.settle(writeId("Payment", id)),
       ),
     ),
-  );
-}
-
-/** Sends back the money of every payment that came too late. */
-export async function finishRefunds(
-  db: Db,
-  provider: PaymentProvider,
-): Promise<void> {
-  // The provider keeps its answer to an ID, so a refund that failed needs the next number.
-  await db
-    .update(refund)
-    .set({
-      refundStatus: "open",
-      attemptNumber: sql`${refund.attemptNumber} + 1`,
-    })
-    .where(eq(refund.refundStatus, "failed"));
-  const open = await db
-    .select()
-    .from(refund)
-    .where(eq(refund.refundStatus, "open"))
-    .orderBy(asc(refund.id));
-  await inGroups(open, ({ id, paymentId, amountInCents, attemptNumber }) =>
-    orLog("no answer about a refund", paymentId, async () => {
-      const refundStatus = await provider.refund({
-        id: `${writeId("Refund", id)}-${attemptNumber}`,
-        paymentId: writeId("Payment", paymentId),
-        amountInCents,
-      });
-      if (refundStatus === "failed")
-        log("error", "a refund failed", { refundId: writeId("Refund", id) });
-      await db
-        .update(refund)
-        .set({
-          refundStatus,
-          ...(refundStatus === "complete" && { dateCompleted: sql`now()` }),
-        })
-        .where(
-          and(
-            eq(refund.id, id),
-            eq(refund.refundStatus, "open"),
-            eq(refund.attemptNumber, attemptNumber),
-          ),
-        );
-    }),
   );
 }
 

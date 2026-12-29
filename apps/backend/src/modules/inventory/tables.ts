@@ -52,8 +52,16 @@ export const stock = pgTable(
       .references(() => stockPool.id),
     capacity: integer("capacity").notNull(),
     available: integer("available").notNull(),
+    /** Stopped for good when its concert is cancelled: no new hold gets in. */
+    stockStatus: text("stockStatus", { enum: ["open", "stopped"] })
+      .notNull()
+      .default("open"),
   },
   (table) => [
+    check(
+      "Stock_stockStatus",
+      sql`${table.stockStatus} in ('open', 'stopped')`,
+    ),
     index("Stock_musicEventId").on(table.musicEventId),
     check(
       "Stock_available",
@@ -159,11 +167,16 @@ export const ticket = pgTable(
     ticketStatus: text("ticketStatus", { enum: ["valid", "cancelled"] })
       .notNull()
       .default("valid"),
+    dateCancelled: moment("dateCancelled"),
   },
   (table) => [
     unique("Ticket_reservationItemId_position").on(
       table.reservationItemId,
       table.position,
+    ),
+    check(
+      "Ticket_dateCancelled",
+      sql`(${table.ticketStatus} = 'cancelled') = (${table.dateCancelled} is not null)`,
     ),
     check("Ticket_position", sql`${table.position} between 1 and 10`),
     check(

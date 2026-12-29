@@ -3,6 +3,8 @@ import { auditEntry } from "./tables.ts";
 
 type Action =
   | `MusicEvent.${"created" | "updated" | "published" | "deleted"}`
+  | `MusicEvent.${"cancelled" | "postponed" | "moved"}`
+  | `RefundRequest.${"accepted" | "approved" | "declined"}`
   | `Offer.${"paused" | "resumed"}`
   | `Organization.${"created" | "blocked" | "unblocked"}`
   | `User.${"signedUp" | "passwordChanged" | "passwordReset" | "blocked" | "unblocked"}`;
@@ -27,7 +29,7 @@ export async function saveAuditEntry(
     reason: entry.reason ?? null,
     action: entry.action,
     subjectKind: entry.action.split(".")[0] as
-      "MusicEvent" | "Offer" | "Organization" | "User",
+      "MusicEvent" | "Offer" | "Organization" | "User" | "RefundRequest",
     subjectId: entry.subjectId,
   });
 }

@@ -143,6 +143,8 @@ type MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC) {
   priceCurrency: String
   "Null when the concert has no numbered seats."
   seatMap: SeatMap
+  "The newest change after publishing, or null."
+  lastChange: MusicEventChange
 }
 
 type MusicEventPage @cacheControl(maxAge: 10, scope: PUBLIC) {
@@ -292,6 +294,11 @@ type OrganizerMusicEvent @cacheControl(maxAge: 0, scope: PRIVATE) {
   offers: [OrganizerOffer!]!
   sales: TicketSales!
   seatMap: SeatMap
+  lastChange: MusicEventChange
+  "Whether the caller can do this now: the role, the account and the status."
+  isCancellable: Boolean!
+  isPostponable: Boolean!
+  isMovable: Boolean!
 }
 
 type OrganizerMusicEventPage @cacheControl(maxAge: 0, scope: PRIVATE) {
@@ -345,8 +352,12 @@ enum PaymentStatus {
 type Payment @cacheControl(maxAge: 0, scope: PRIVATE) {
   id: ID!
   paymentStatus: PaymentStatus!
-  "Only when the payment came after the tickets went back on sale."
   refund: Refund
+    @deprecated(
+      reason: "Use refunds: one payment can have several. This is the newest."
+    )
+  "The newest first."
+  refunds: [Refund!]!
 }
 
 enum RefundStatus {
@@ -355,13 +366,16 @@ enum RefundStatus {
   failed
 }
 
-"Always the full amount. A failed one is tried again."
+"Money that goes back. A failed one is tried again."
 type Refund @cacheControl(maxAge: 0, scope: PRIVATE) {
   id: ID!
   refundStatus: RefundStatus!
   amountInCents: Int!
   amount: String!
   priceCurrency: String!
+  reason: RefundReason!
+  "The tickets that it is for. Empty when the payment came too late: then there were none."
+  tickets: [Ticket!]!
 }
 
 "Tickets of one type in an order, with the name and price of that moment."
@@ -397,6 +411,14 @@ type Order @cacheControl(maxAge: 0, scope: PRIVATE) {
   payment: Payment
   "Null until the order is paid."
   confirmation: Confirmation
+  "The newest change since this order was placed, or null."
+  lastChange: MusicEventChange
+  refundOption: RefundOption!
+  "The newest first."
+  refundRequests: [RefundRequest!]!
+  "What went back, or is on its way."
+  refundedInCents: Int!
+  refunded: String!
 }
 
 enum MessageStatus {
@@ -426,7 +448,10 @@ type LinkedOrder @cacheControl(maxAge: 0, scope: PRIVATE) {
   totalInCents: Int!
   total: String!
   priceCurrency: String!
-  refund: Refund
+  refund: Refund @deprecated(reason: "Use refunds.")
+  lastChange: MusicEventChange
+  "The newest first."
+  refunds: [Refund!]!
 }
 
 "An email in the demo inbox. The HTML is untrusted: show it only where no script can run."
@@ -495,6 +520,26 @@ type Query {
   "The seats of this area that nobody can choose now. Null for the same concerts as musicEvent."
   takenSeatIds(musicEventId: ID!, seatMapAreaId: ID!): [ID!]
     @cacheControl(maxAge: 10, scope: PUBLIC)
+  "Paid orders and those that were cancelled after payment, the newest first. Needs MusicEvent.viewIncome."
+  organizerOrders(
+    musicEventId: ID!
+    first: Int! = 20
+    after: String
+  ): OrganizerOrderPage!
+  "The oldest first. Needs RefundRequest.decide."
+  organizerRefundRequests(
+    organizerId: ID!
+    requestStatus: RefundRequestStatus! = open
+    first: Int! = 20
+    after: String
+  ): OrganizerRefundRequestPage!
+  "The requests that are inReview, the oldest first. Needs RefundRequest.review."
+  platformRefundRequests(
+    first: Int! = 20
+    after: String
+  ): PlatformRefundRequestPage!
+  "Needs MusicEvent.viewIncome. Null for the same concerts as organizerMusicEvent."
+  musicEventRefunds(musicEventId: ID!): MusicEventRefunds
 }
 
 input SignInInput {
@@ -696,4 +741,191 @@ type Mutation {
   pauseOffer(input: PauseOfferInput!): OrganizerMusicEvent!
   "Refuses like pauseOffer, and with notForSale for a withdrawn type. Resuming twice changes nothing."
   resumeOffer(input: ResumeOfferInput!): OrganizerMusicEvent!
+  "Can't be undone. Refuses with sharedAccount, exampleConcert, notPublished, concertStarted or changedMeanwhile. Cancelling twice changes nothing."
+  cancelMusicEvent(input: CancelMusicEventInput!): OrganizerMusicEvent!
+  "The sale pauses until the concert moves. Refuses like cancelMusicEvent, and with concertCancelled or alreadyMoved. Postponing twice changes nothing."
+  postponeMusicEvent(input: PostponeMusicEventInput!): OrganizerMusicEvent!
+  "Refuses like cancelMusicEvent, and with concertCancelled or organizerBlocked. Moving to what is already so changes nothing."
+  moveMusicEvent(input: MoveMusicEventInput!): OrganizerMusicEvent!
+  "Approved at once when refundOption is atOnce. Replaces a request of this order that is open or inReview. Refuses with orderClosed, concertCancelled, concertStarted or requestLimit."
+  requestRefund(input: RequestRefundInput!): Order!
+  "Refuses with requestClosed. Withdrawing twice changes nothing."
+  withdrawRefundRequest(input: WithdrawRefundRequestInput!): Order!
+  "The organiser's yes. The request becomes approved when it was in time, and otherwise inReview. Needs RefundRequest.decide. Refuses with sharedAccount or requestClosed. Twice changes nothing."
+  acceptRefundRequest(input: AcceptRefundRequestInput!): OrganizerRefundRequest!
+  "The organiser's no. Refuses like acceptRefundRequest."
+  declineRefundRequest(
+    input: DeclineRefundRequestInput!
+  ): OrganizerRefundRequest!
+  "Stagedoor's yes or no to a request that is inReview. Needs RefundRequest.review. Refuses with requestClosed, or waitingForOrganizer when it is still open. The same decision twice changes nothing."
+  reviewRefundRequest(input: ReviewRefundRequestInput!): PlatformRefundRequest!
+}
+
+"rescheduled: another date, and maybe another venue. placeChanged: only another venue."
+enum MusicEventChangeKind {
+  cancelled
+  postponed
+  rescheduled
+  placeChanged
+}
+
+"A change that customers must hear about."
+type MusicEventChange @cacheControl(maxAge: 10, scope: PUBLIC) {
+  kind: MusicEventChangeKind!
+  dateCreated: DateTime!
+  "The start before this change. Null when it stays the same, and for cancelled."
+  previousStartDate: DateTime
+  "The venue before this change. Null when it stays the same."
+  previousLocation: Place
+  "Until when a customer can return tickets. Null for cancelled, and for postponed: then there is no limit yet."
+  refundDeadlineDate: DateTime
+}
+
+input CancelMusicEventInput {
+  musicEventId: ID!
+  version: Int!
+}
+
+input PostponeMusicEventInput {
+  musicEventId: ID!
+  version: Int!
+}
+
+"Everything about the new date and venue, so also send what stays the same."
+input MoveMusicEventInput {
+  musicEventId: ID!
+  version: Int!
+  placeId: ID!
+  doorTime: DateTime
+  startDate: DateTime!
+  endDate: DateTime
+}
+
+enum RefundReason {
+  latePayment
+  eventCancelled
+  eventMoved
+  requested
+}
+
+enum RefundRequestReason {
+  ill
+  cannotAttend
+  other
+}
+
+"open: the organiser must decide. inReview: the organiser said yes, and Stagedoor must decide."
+enum RefundRequestStatus {
+  open
+  inReview
+  approved
+  declined
+  withdrawn
+}
+
+"How a customer gets money back now. atOnce: nobody has to accept it. onRequest: the organiser decides, and then Stagedoor."
+enum RefundOption {
+  none
+  onRequest
+  atOnce
+}
+
+type RefundRequest @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  dateCreated: DateTime!
+  reason: RefundRequestReason!
+  requestStatus: RefundRequestStatus!
+  "The tickets that the customer wants to return."
+  tickets: [Ticket!]!
+  amountInCents: Int!
+  amount: String!
+  priceCurrency: String!
+  dateDecided: DateTime
+  "What the organiser or Stagedoor wrote when they declined."
+  declineReason: String
+}
+
+"An order as its organiser sees it: no name and no address."
+type OrganizerOrder @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  dateCreated: DateTime!
+  orderStatus: OrderStatus!
+  orderedItem: [OrderItem!]!
+  ticketCount: Int!
+  "Without the cancelled ones."
+  validTicketCount: Int!
+  totalInCents: Int!
+  total: String!
+  refundedInCents: Int!
+  refunded: String!
+  priceCurrency: String!
+  refundRequests: [RefundRequest!]!
+}
+
+type OrganizerOrderPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  orders: [OrganizerOrder!]!
+  nextCursor: String
+}
+
+"A request, with what the organiser needs to decide."
+type OrganizerRefundRequest @cacheControl(maxAge: 0, scope: PRIVATE) {
+  request: RefundRequest!
+  order: OrganizerOrder!
+  musicEvent: OrganizerMusicEvent!
+}
+
+type PlatformRefundRequest @cacheControl(maxAge: 0, scope: PRIVATE) {
+  request: RefundRequest!
+  order: PlatformOrder!
+}
+
+type PlatformRefundRequestPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  refundRequests: [PlatformRefundRequest!]!
+  nextCursor: String
+}
+
+type OrganizerRefundRequestPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  refundRequests: [OrganizerRefundRequest!]!
+  nextCursor: String
+}
+
+"How far the refunds of one concert are, for every reason together."
+type MusicEventRefunds @cacheControl(maxAge: 0, scope: PRIVATE) {
+  "Orders of a cancelled concert that the worker still has to handle."
+  waitingOrders: Int!
+  "Refunds that are not finished. The worker keeps trying."
+  openRefunds: Int!
+  completeRefunds: Int!
+  "Only the complete ones. A whole number, which can be too large for an Int."
+  refundedInCents: Float!
+  refunded: String!
+  priceCurrency: String!
+}
+
+input RequestRefundInput {
+  orderId: ID!
+  "Valid tickets of this order, each once."
+  ticketIds: [ID!]!
+  reason: RefundRequestReason!
+}
+
+input WithdrawRefundRequestInput {
+  refundRequestId: ID!
+}
+
+input AcceptRefundRequestInput {
+  refundRequestId: ID!
+}
+
+input ReviewRefundRequestInput {
+  refundRequestId: ID!
+  isApproved: Boolean!
+  "Needed for a no, and left out for a yes. 5 to 500 characters. The customer reads it."
+  declineReason: String
+}
+
+input DeclineRefundRequestInput {
+  refundRequestId: ID!
+  "5 to 500 characters. The customer reads it."
+  reason: String!
 }

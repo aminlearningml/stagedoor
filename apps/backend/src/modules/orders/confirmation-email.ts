@@ -116,7 +116,7 @@ function when({
 }
 
 /** So that a name can't become a piece of HTML (RFC-003, section 5). */
-const escaped = (text: string): string =>
+export const escaped = (text: string): string =>
   text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

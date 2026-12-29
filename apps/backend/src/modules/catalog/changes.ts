@@ -91,7 +91,7 @@ export const createDraft = (
       action: "MusicEvent.created",
       subjectId: id,
     });
-    return show(transaction, now, id, permissions);
+    return show(transaction, now, id, permissions, userId);
   });
 
 export const updateDraft = (
@@ -119,7 +119,7 @@ export const updateDraft = (
       action: "MusicEvent.updated",
       subjectId: found.id,
     });
-    return show(transaction, now, found.id, permissions);
+    return show(transaction, now, found.id, permissions, userId);
   });
 
 /** Gives the UUID of the draft that is no longer there. */
@@ -178,7 +178,7 @@ export const publish = (
         subjectId: found.id,
       });
     }
-    return show(transaction, now, found.id, permissions);
+    return show(transaction, now, found.id, permissions, userId);
   });
 
 /** Pauses the sale of a ticket type, or starts it again. */
@@ -226,19 +226,21 @@ export const setPaused = (
         subjectId: chosen.id,
       });
     }
-    return show(transaction, now, found.id, permissions);
+    return show(transaction, now, found.id, permissions, userId);
   });
 
 /**
  * Locks a concert that this user may change, so two changes of it happen one after the other.
  * A purchase doesn't lock it, and so never waits for the dashboard.
  */
-async function open(
+export async function open(
   db: Db,
   userId: string,
   id: string | undefined,
   permission: Permission,
   notFound = refusal("notFound", "We can't find this concert"),
+  /** Runs after the permission, before we say that it is an example. */
+  checkFirst?: () => Promise<void>,
 ) {
   const now = await databaseNow(db);
   // Without its venue: when we wait for a colleague who moves the concert to another one,
@@ -254,6 +256,7 @@ async function open(
     found && (await findPermissions(db, userId, found.organizerId));
   if (!permissions) throw notFound;
   checkMay(permissions, permission);
+  await checkFirst?.();
   if (found.createdByUserId === null)
     throw refusal("exampleConcert", "Nobody can change one of our examples");
   return { found, now, permissions };
@@ -284,7 +287,7 @@ function checkMay(
     throw refusal("forbidden", "Your role doesn't allow this");
 }
 
-async function checkNotBlocked(db: Db, organizerId: string) {
+export async function checkNotBlocked(db: Db, organizerId: string) {
   const standing = await findOrganizerStanding(db, organizerId);
   if (standing.isBlocked)
     throw refusal("organizerBlocked", "This organiser is blocked");
@@ -322,7 +325,10 @@ const lockOrganizerConcerts = (db: Db, organizerId: string) =>
     sql`select pg_advisory_xact_lock(hashtextextended(${organizerId}, 0))`,
   );
 
-function checkVersion(found: { version: number }, version: number): void {
+export function checkVersion(
+  found: { version: number },
+  version: number,
+): void {
   if (found.version !== version)
     throw refusal("changedMeanwhile", "A colleague changed this concert");
 }
@@ -497,13 +503,20 @@ async function makeRoom(
 }
 
 /** The concert as it is after the change, in the same transaction. */
-async function show(
+export async function show(
   db: Db,
   now: Date,
   id: string,
   permissions: ReadonlySet<Permission>,
+  userId: string,
 ): Promise<OrganizerMusicEvent> {
   const rows = await findOneForOrganizer(db, now, id);
-  const [found] = await completeForOrganizer(db, now, rows, permissions);
+  const [found] = await completeForOrganizer(
+    db,
+    now,
+    rows,
+    permissions,
+    userId,
+  );
   return found!;
 }

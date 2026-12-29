@@ -15,7 +15,11 @@ import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
-import { catalogChanges, catalogQueries } from "./modules/catalog/index.ts";
+import {
+  catalogChanges,
+  catalogQueries,
+  type ChangeSoon,
+} from "./modules/catalog/index.ts";
 import { identityChanges, identityQueries } from "./modules/identity/index.ts";
 import {
   inboxQueries,
@@ -26,6 +30,8 @@ import {
   addGuestOrders,
   orderChanges,
   orderQueries,
+  salesQueries,
+  type RefundSoon,
 } from "./modules/orders/index.ts";
 import type { PaymentProvider } from "./payment-simulator.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
@@ -47,6 +53,10 @@ export async function createServer(options: {
   knownQueries: KnownQueries;
   payments: PaymentProvider;
   sendSoon: SendSoon;
+  /** Asks the worker to send refunds now. */
+  refundSoon: RefundSoon;
+  /** Asks the worker to tell about a change of a concert. */
+  changeSoon: ChangeSoon;
 }) {
   const demoLogins = options.demoLogins ?? demoAccounts;
   const resolvers: Resolvers = withReadableIds(typeDefs, {
@@ -58,14 +68,20 @@ export async function createServer(options: {
           savePasswordReset(transaction, options.sendSoon, request),
         demoLogins,
       }),
-      ...catalogChanges(options.db),
-      ...orderChanges(options.db, options.payments, options.sendSoon),
+      ...catalogChanges(options.db, options.changeSoon),
+      ...orderChanges(
+        options.db,
+        options.payments,
+        options.sendSoon,
+        options.refundSoon,
+      ),
     },
     Query: {
       systemParts: () => systemParts(options.checks),
       ...catalogQueries(options.db),
       ...identityQueries(options.db, demoLogins),
       ...orderQueries(options.db),
+      ...salesQueries(options.db),
       ...inboxQueries(options.db, options.emails),
     },
   });

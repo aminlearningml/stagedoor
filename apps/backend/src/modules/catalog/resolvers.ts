@@ -20,6 +20,12 @@ import {
 } from "./changes.ts";
 import { readCursor, writeCursor } from "./cursor.ts";
 import {
+  cancelMusicEvent,
+  moveMusicEvent,
+  postponeMusicEvent,
+  type ChangeSoon,
+} from "./event-changes.ts";
+import {
   atOneMoment,
   completeForOrganizer,
   findForOrganizer,
@@ -152,6 +158,7 @@ export function catalogQueries(
             now,
             page,
             permissions,
+            userId,
           ),
           nextCursor: rows.length > first && last ? writeCursor(last) : null,
         };
@@ -176,6 +183,7 @@ export function catalogQueries(
           now,
           rows,
           permissions,
+          userId,
         );
         return found ?? null;
       });
@@ -185,8 +193,12 @@ export function catalogQueries(
 
 export function catalogChanges(
   db: Db,
+  changeSoon: ChangeSoon,
 ): Pick<
   MutationResolvers,
+  | "cancelMusicEvent"
+  | "moveMusicEvent"
+  | "postponeMusicEvent"
   | "createMusicEvent"
   | "deleteMusicEvent"
   | "pauseOffer"
@@ -195,6 +207,27 @@ export function catalogChanges(
   | "updateMusicEvent"
 > {
   return {
+    cancelMusicEvent: async (_parent, { input }, caller) =>
+      cancelMusicEvent(
+        db,
+        changeSoon,
+        await currentDashboardUser(db, caller),
+        input,
+      ),
+    postponeMusicEvent: async (_parent, { input }, caller) =>
+      postponeMusicEvent(
+        db,
+        changeSoon,
+        await currentDashboardUser(db, caller),
+        input,
+      ),
+    moveMusicEvent: async (_parent, { input }, caller) =>
+      moveMusicEvent(
+        db,
+        changeSoon,
+        await currentDashboardUser(db, caller),
+        input,
+      ),
     createMusicEvent: async (_parent, { input }, caller) =>
       createDraft(db, await currentDashboardUser(db, caller), input),
     updateMusicEvent: async (_parent, { input }, caller) =>

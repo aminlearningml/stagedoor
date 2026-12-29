@@ -9,11 +9,23 @@ import type { PaymentProvider } from "../../payment-simulator.ts";
 import { readId, writeId } from "../../ids.ts";
 import {
   currentCustomer,
+  currentDashboardUser,
   currentPlatformUser,
   findLinkUser,
 } from "../identity/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
 import { chooseEmail, findPlatformOrder } from "./accounts.ts";
+import {
+  findOrganizerRequest,
+  findPlatformRequest,
+} from "./organizer-queries.ts";
+import {
+  answerAsOrganizer,
+  requestRefund,
+  reviewRefundRequest,
+  withdrawRefundRequest,
+  type RefundSoon,
+} from "./requests.ts";
 import { cancelOrder } from "./close-order.ts";
 import { placeOrder } from "./place-order.ts";
 import { payOrder } from "./pay-order.ts";
@@ -68,6 +80,8 @@ export function orderQueries(
         totalInCents: found.totalInCents,
         total: found.total,
         priceCurrency: found.priceCurrency,
+        lastChange: found.lastChange ?? null,
+        refunds: found.payment?.refunds ?? [],
         refund: found.payment?.refund ?? null,
       };
     },
@@ -110,10 +124,20 @@ export function orderChanges(
   db: Db,
   provider: PaymentProvider,
   sendSoon: SendSoon,
+  refundSoon: RefundSoon,
 ): Pick<
   MutationResolvers,
-  "placeOrder" | "cancelOrder" | "payOrder" | "resendConfirmation"
+  | "placeOrder"
+  | "cancelOrder"
+  | "payOrder"
+  | "resendConfirmation"
+  | "requestRefund"
+  | "withdrawRefundRequest"
+  | "acceptRefundRequest"
+  | "declineRefundRequest"
+  | "reviewRefundRequest"
 > {
+  const jobs = { sendSoon, refundSoon };
   const read = async (customerId: string, id: string): Promise<Order> => {
     const [found] = await findOrders(db, customerId, {
       where: hasId(id),
@@ -122,6 +146,41 @@ export function orderChanges(
     return found!;
   };
   return {
+    async requestRefund(_parent, { input }, caller) {
+      const { id: customerId } = await currentCustomer(db, caller);
+      return read(customerId, await requestRefund(db, jobs, customerId, input));
+    },
+
+    async withdrawRefundRequest(_parent, { input }, caller) {
+      const { id: customerId } = await currentCustomer(db, caller);
+      return read(
+        customerId,
+        await withdrawRefundRequest(db, customerId, input.refundRequestId),
+      );
+    },
+
+    acceptRefundRequest: async (_parent, { input }, caller) =>
+      findOrganizerRequest(
+        db,
+        await answerAsOrganizer(db, jobs, caller, {
+          refundRequestId: input.refundRequestId,
+        }),
+        await currentDashboardUser(db, caller),
+      ),
+
+    declineRefundRequest: async (_parent, { input }, caller) =>
+      findOrganizerRequest(
+        db,
+        await answerAsOrganizer(db, jobs, caller, input),
+        await currentDashboardUser(db, caller),
+      ),
+
+    reviewRefundRequest: async (_parent, { input }, caller) =>
+      findPlatformRequest(
+        db,
+        await reviewRefundRequest(db, jobs, caller, input),
+      ),
+
     async placeOrder(_parent, { input }, caller) {
       const { id: customerId } = await currentCustomer(db, caller);
       return read(customerId, await placeOrder(db, customerId, input));

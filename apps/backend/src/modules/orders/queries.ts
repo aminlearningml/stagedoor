@@ -2,14 +2,28 @@ import { and, asc, desc, eq, inArray, lt, or, type SQL } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import type { Order } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
-import { findMusicEvents, findSeats, price } from "../catalog/index.ts";
+import {
+  databaseNow,
+  findMusicEvents,
+  findSeats,
+  price,
+} from "../catalog/index.ts";
 import {
   findHoldEnds,
   findSeatAllocations,
   findTickets,
 } from "../inventory/index.ts";
 import { findConfirmations } from "../notifications/index.ts";
-import { order, orderItem, payment, refund } from "./tables.ts";
+import { refundOption } from "./refund-rules.ts";
+import {
+  order,
+  orderItem,
+  payment,
+  refund,
+  refundItem,
+  refundRequest,
+  refundRequestItem,
+} from "./tables.ts";
 
 export const hasId = (id: string) => eq(order.id, id);
 
@@ -37,6 +51,12 @@ export const findOrders = (
 ): Promise<Order[]> =>
   findWhere(db, and(isOf(userId), options.where), options.limit);
 
+/** For an organiser and Stagedoor, the newest first: check the permission first. */
+export const findAnyOrders = (db: Db, ids: string[]) =>
+  ids.length === 0
+    ? Promise.resolve([])
+    : findWhere(db, inArray(order.id, ids), ids.length);
+
 /** Whoever it belongs to: only for support and admin, so check the permission first. */
 export const findAnyOrder = async (db: Db, id: string) =>
   (await findWhere(db, hasId(id), 1))[0];
@@ -48,37 +68,61 @@ async function findWhere(
 ): Promise<Order[]> {
   // All of it at one moment. Otherwise an order that is being paid right now could come back
   // unpaid, but with its tickets.
-  const { rows, items, holdEnds, tickets, places, payments, confirmations } =
-    await db.transaction(
-      async (transaction) => {
-        const found = await transaction
+  const {
+    rows,
+    items,
+    holdEnds,
+    tickets,
+    places,
+    payments,
+    refunds,
+    requests,
+    confirmations,
+  } = await db.transaction(
+    async (transaction) => {
+      const found = await transaction
+        .select()
+        .from(order)
+        .where(where)
+        .orderBy(desc(order.id))
+        .limit(limit);
+      const ids = found.map((row) => row.id);
+      return {
+        rows: found,
+        items: await transaction
           .select()
-          .from(order)
-          .where(where)
-          .orderBy(desc(order.id))
-          .limit(limit);
-        const ids = found.map((row) => row.id);
-        return {
-          rows: found,
-          items: await transaction
-            .select()
-            .from(orderItem)
-            .where(inArray(orderItem.orderId, ids))
-            .orderBy(asc(orderItem.id)),
-          holdEnds: await findHoldEnds(transaction, ids),
-          tickets: await findTickets(transaction, ids),
-          places: await findSeatAllocations(transaction, ids),
-          confirmations: await findConfirmations(transaction, ids),
-          payments: await transaction
-            .select()
-            .from(payment)
-            .leftJoin(refund, eq(refund.paymentId, payment.id))
-            .where(inArray(payment.orderId, ids))
-            .orderBy(desc(payment.id)),
-        };
-      },
-      { isolationLevel: "repeatable read", accessMode: "read only" },
-    );
+          .from(orderItem)
+          .where(inArray(orderItem.orderId, ids))
+          .orderBy(asc(orderItem.id)),
+        holdEnds: await findHoldEnds(transaction, ids),
+        tickets: await findTickets(transaction, ids),
+        places: await findSeatAllocations(transaction, ids),
+        confirmations: await findConfirmations(transaction, ids),
+        payments: await transaction
+          .select()
+          .from(payment)
+          .where(inArray(payment.orderId, ids))
+          .orderBy(desc(payment.id)),
+        refunds: await transaction
+          .select()
+          .from(refund)
+          .innerJoin(payment, eq(refund.paymentId, payment.id))
+          .leftJoin(refundItem, eq(refundItem.refundId, refund.id))
+          .where(inArray(payment.orderId, ids))
+          .orderBy(desc(refund.id)),
+        requests: await transaction
+          .select()
+          .from(refundRequest)
+          .innerJoin(
+            refundRequestItem,
+            eq(refundRequestItem.refundRequestId, refundRequest.id),
+          )
+          .where(inArray(refundRequest.orderId, ids))
+          .orderBy(desc(refundRequest.id)),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
   if (rows.length === 0) return [];
   const musicEvents = await findMusicEvents(db, [
     ...new Set(rows.map((row) => row.musicEventId)),
@@ -98,6 +142,17 @@ async function findWhere(
           throw new Error(`${writeId("Seat", place.seatId)} is missing`);
         return { position: place.position, seat };
       });
+  const now = await databaseNow(db);
+  /** A ticket as the API shows it, with its seat. */
+  const show = (ticket: (typeof tickets)[number]) => ({
+    ...ticket,
+    seat:
+      seatsOf(ticket.orderItemId).find(
+        (one) => one.position === ticket.position,
+      )?.seat ?? null,
+  });
+  const shown = (ids: string[]) =>
+    tickets.filter((one) => ids.includes(one.id)).map(show);
   return rows.map((row) => {
     const musicEvent = musicEvents.find((one) => one.id === row.musicEventId);
     const hold = holdEnds.get(row.id);
@@ -106,30 +161,95 @@ async function findWhere(
       throw new Error(
         `${writeId("Order", row.id)} misses its concert or its hold`,
       );
-    const last = payments.find((one) => one.Payment.orderId === row.id);
+    const own = payments.filter((one) => one.orderId === row.id);
+    const last = own[0];
+    const lines = items.filter((item) => item.orderId === row.id);
+    const priceOf = (ticketId: string) => {
+      const ticket = tickets.find((one) => one.id === ticketId);
+      return (
+        lines.find((item) => item.id === ticket?.orderItemId)?.priceInCents ?? 0
+      );
+    };
+    // One row per ticket of a refund or request: back to one of each.
+    const refundsOf = (paymentId: string) =>
+      [
+        ...new Map(
+          refunds
+            .filter((one) => one.Refund.paymentId === paymentId)
+            .map((one) => [one.Refund.id, one.Refund]),
+        ).values(),
+      ].map((one) => ({
+        id: one.id,
+        reason: one.reason,
+        refundStatus: one.refundStatus,
+        amountInCents: one.amountInCents,
+        amount: price(one.amountInCents),
+        priceCurrency: row.priceCurrency,
+        tickets: shown(
+          refunds.flatMap((each) =>
+            each.Refund.id === one.id && each.RefundItem
+              ? [each.RefundItem.ticketId]
+              : [],
+          ),
+        ),
+      }));
+    const ownRequests = [
+      ...new Map(
+        requests
+          .filter((one) => one.RefundRequest.orderId === row.id)
+          .map((one) => [one.RefundRequest.id, one.RefundRequest]),
+      ).values(),
+    ].map((request) => {
+      const ids = requests
+        .filter((one) => one.RefundRequest.id === request.id)
+        .map((one) => one.RefundRequestItem.ticketId);
+      const amountInCents = ids.reduce((sum, id) => sum + priceOf(id), 0);
+      return {
+        id: request.id,
+        dateCreated: request.dateCreated,
+        reason: request.reason,
+        requestStatus: request.requestStatus,
+        tickets: shown(ids),
+        amountInCents,
+        amount: price(amountInCents),
+        priceCurrency: row.priceCurrency,
+        dateDecided: request.dateDecided,
+        declineReason: request.declineReason,
+      };
+    });
+    const refundedInCents = own.reduce(
+      (sum, one) => sum + one.refundedInCents,
+      0,
+    );
+    const lastRefunds = last ? refundsOf(last.id) : [];
+    const change = musicEvent.lastChange as
+      | (NonNullable<typeof musicEvent.lastChange> & { version: number })
+      | null
+      | undefined;
     return {
       id: row.id,
       dateCreated: row.dateCreated,
       orderStatus: row.orderStatus,
       musicEvent,
-      orderedItem: items
-        .filter((item) => item.orderId === row.id)
-        .map((item) => ({
-          seats: seatsOf(item.id).map((one) => one.seat),
-          name: item.name,
-          orderQuantity: item.orderQuantity,
-          priceInCents: item.priceInCents,
-          price: price(item.priceInCents),
-          priceCurrency: row.priceCurrency,
-          tickets: tickets
-            .filter((one) => one.orderItemId === item.id)
-            .map((ticket) => ({
-              ...ticket,
-              seat:
-                seatsOf(item.id).find((one) => one.position === ticket.position)
-                  ?.seat ?? null,
-            })),
-        })),
+      lastChange:
+        change && change.version > row.musicEventVersion ? change : null,
+      refundOption: refundOption(
+        row,
+        { ...musicEvent, lastChange: change },
+        now,
+      ),
+      refundRequests: ownRequests,
+      refundedInCents,
+      refunded: price(refundedInCents),
+      orderedItem: lines.map((item) => ({
+        seats: seatsOf(item.id).map((one) => one.seat),
+        name: item.name,
+        orderQuantity: item.orderQuantity,
+        priceInCents: item.priceInCents,
+        price: price(item.priceInCents),
+        priceCurrency: row.priceCurrency,
+        tickets: tickets.filter((one) => one.orderItemId === item.id).map(show),
+      })),
       ticketCount: row.ticketCount,
       totalInCents: row.totalInCents,
       total: price(row.totalInCents),
@@ -138,15 +258,10 @@ async function findWhere(
       isLate: hold.isLate,
       payment: last
         ? {
-            id: last.Payment.id,
-            paymentStatus: last.Payment.paymentStatus,
-            refund: last.Refund && {
-              id: last.Refund.id,
-              refundStatus: last.Refund.refundStatus,
-              amountInCents: last.Refund.amountInCents,
-              amount: price(last.Refund.amountInCents),
-              priceCurrency: row.priceCurrency,
-            },
+            id: last.id,
+            paymentStatus: last.paymentStatus,
+            refund: lastRefunds[0] ?? null,
+            refunds: lastRefunds,
           }
         : null,
       confirmation: confirmations.get(row.id) ?? null,
