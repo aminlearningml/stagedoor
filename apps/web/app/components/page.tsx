@@ -3,14 +3,18 @@ import { ConcertList, ConcertRow } from "../../components/concert-row.tsx";
 import { SearchField } from "../../components/search-field.tsx";
 import { ConcertDrawing } from "../../components/concert-drawing.tsx";
 import { DemoBand } from "../../components/demo-band.tsx";
+import { LocalTime } from "../../components/local-time.tsx";
 import { Message } from "../../components/message.tsx";
 import { TextLink } from "../../components/text-link.tsx";
 import { ZoneNote } from "../../components/zone-note.tsx";
 import { Logo } from "../../components/logo.tsx";
+import { NeedsScript } from "../../components/needs-script.tsx";
+import { OrderSummary } from "../../components/order-summary.tsx";
 import { PageFrame } from "../../components/page-frame.tsx";
 import { RowList } from "../../components/row-list.tsx";
 import { Status } from "../../components/status.tsx";
 import { ThemeSample } from "../../components/theme-sample.tsx";
+import { StepperSample } from "./stepper-sample.tsx";
 
 export const metadata = { title: "Components" };
 
@@ -30,7 +34,8 @@ export default function ComponentsPage() {
           />
           <p>
             <Button>Primary</Button>{" "}
-            <Button variant="secondary">Secondary</Button>
+            <Button variant="secondary">Secondary</Button>{" "}
+            <Button isDisabled>Disabled</Button> <Button isPending>Busy</Button>
           </p>
           <ConcertList>
             <ConcertRow
@@ -50,6 +55,20 @@ export default function ComponentsPage() {
           <p>
             Doors open at 19:30 <ZoneNote timeZone="Pacific/Auckland" />
           </p>
+          <StepperSample />
+          <OrderSummary
+            lines={[
+              { ticketType: "Standing", quantity: 2, price: "€55.00" },
+              { ticketType: "Balcony seat", quantity: 1, price: "€42.50" },
+            ]}
+            total="€97.50"
+          />
+          <p>
+            Held until <LocalTime moment="2027-07-10T18:14:00Z" />
+          </p>
+          <NeedsScript otherwise={<p>Turn on JavaScript to see this.</p>}>
+            <p>This needs JavaScript.</p>
+          </NeedsScript>
           <RowList
             rows={[
               { label: "Good", value: <Status tone="good">Works</Status> },

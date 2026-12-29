@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./logo.tsx";
+import { TextLink } from "./text-link.tsx";
 import styles from "./page-frame.module.css";
 
-/** What every page has: the logo and a title. */
+/** What every page has: the logo, the way to your orders, and a title. */
 export function PageFrame({
   title,
   children,
@@ -13,10 +14,11 @@ export function PageFrame({
 }) {
   return (
     <div className={styles.frame}>
-      <header>
+      <header className={styles.header}>
         <Link href="/" className={styles.home}>
           <Logo />
         </Link>
+        <TextLink href="/orders">My orders</TextLink>
       </header>
       <main>
         <h1>{title}</h1>

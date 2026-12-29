@@ -7,14 +7,29 @@ import styles from "./button.module.css";
 export function Button({
   type = "button",
   variant = "primary",
+  onPress,
+  isPending = false,
+  isDisabled = false,
   children,
 }: {
   type?: "button" | "submit";
   variant?: "primary" | "secondary";
+  onPress?: () => void;
+  /** It is busy with the last press, and ignores another one. */
+  isPending?: boolean;
+  isDisabled?: boolean;
   children: ReactNode;
 }) {
   return (
-    <AriaButton type={type} className={`${styles.button} ${styles[variant]}`}>
+    <AriaButton
+      type={type}
+      // Not React Aria's isPending: when the next page opens, it leaves an empty label behind.
+      aria-disabled={isPending}
+      data-busy={isPending || undefined}
+      isDisabled={isDisabled}
+      {...(onPress && !isPending && { onPress })}
+      className={`${styles.button} ${styles[variant]}`}
+    >
       {children}
     </AriaButton>
   );

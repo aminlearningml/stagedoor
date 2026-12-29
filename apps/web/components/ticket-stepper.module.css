@@ -1,0 +1,36 @@
+.group {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+}
+
+.step,
+.input {
+  box-sizing: border-box;
+  width: var(--press-size);
+  height: var(--press-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--corner);
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.step {
+  color: var(--action);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.step[data-disabled] {
+  color: var(--text-quiet);
+  cursor: default;
+}
+
+/* Above the buttons beside it, so that they don't cover its ring. */
+.input:focus-visible {
+  position: relative;
+}
