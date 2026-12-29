@@ -24,6 +24,9 @@ import { musicEvent, musicEventChange, place } from "./tables.ts";
 /** Asks the worker to tell the customers, as soon as the transaction is saved. */
 export type ChangeSoon = (db: Db, changeId: string) => Promise<void>;
 
+/** A new date is at least so far away, so that customers can still return their tickets. */
+const noticeHours = 48;
+
 /** After a move, the money goes back at once until this many days after the change. */
 const returnDays = 14;
 
@@ -116,6 +119,11 @@ export const moveMusicEvent = (
 
       // A postponed concert always becomes rescheduled, also with the old date.
       const isNewDate = wasPostponed || !isSameDate;
+      if (isNewDate && +input.startDate - +now < noticeHours * 3_600_000)
+        throw wrongField(
+          "startDate",
+          `A new date is at least ${noticeHours} hours away`,
+        );
       const deadline = new Date(+now + returnDays * 86_400_000);
       return {
         fields: {

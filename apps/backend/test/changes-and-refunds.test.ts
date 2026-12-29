@@ -561,11 +561,20 @@ describe("postponing and moving", () => {
     const startDate = rows[0]!.startDate.toISOString();
     for (const [input, field] of [
       [{ startDate: inDays(-1).toISOString() }, "startDate"],
+      // Less than 48 hours of notice.
+      [{ startDate: inDays(1.9).toISOString() }, "startDate"],
       [{ startDate, endDate: inDays(30.1).toISOString() }, "startDate"],
       [{ placeId: "ven_00000000000000000000000000000000" }, "placeId"],
       [{ doorTime: inDays(61).toISOString() }, "doorTime"],
     ] as const)
       expect((await move(owner, at, input)).field).toBe(field);
+    expect(
+      (
+        await move(owner, await concert(), {
+          startDate: inDays(2.1).toISOString(),
+        })
+      ).code,
+    ).toBeUndefined();
     // What is so already changes nothing, whatever the version.
     const same = await move(owner, at, { startDate }, 9);
     expect(same.data!["moveMusicEvent"]).toMatchObject({ version: 1 });
