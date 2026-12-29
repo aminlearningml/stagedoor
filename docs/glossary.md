@@ -31,6 +31,10 @@
 | Word | Meaning |
 | :--- | :--- |
 | **Marketplace** | The ticketing system: customers on one side, organisers on the other. |
+| **Guest, account** | A guest buys without signing up. An account has a name, an address and a password. |
+| **Owner of an organiser, staff** | The people who work for an organiser. Staff can do less. Without "of an organiser", Owner is the person of this project. |
+| **Companion** | Someone who goes to a concert with the customer. A companion doesn't work for an organiser. Later, companions can split a payment. |
+| **Support, admin** | The people who work for Stagedoor itself. |
 | **Lab** | One problem or possible feature that visitors can play with, apart from the marketplace. |
 | **Post** | The story of one piece of work, for visitors. |
 

@@ -131,7 +131,7 @@ A solid line is a foreign key. A dotted line crosses a module border, so only th
 | **SeatAllocation** | Phase 3 | Which chair belongs to which place in the hold | `musicEventSeatId` → MusicEventSeat; `reservationItemId` → ReservationItem; `position`; `dateReleased`? |
 | **Ticket** | Phase 2 | One admission, with its own code and status | `reservationItemId` → ReservationItem; `position`; `ticketToken`, unique; `ticketStatus`: valid / used / cancelled; `holderUserId`? ⇢ User (Later); `holderName`? (Phase 3); `dateUsed`? (Phase 3); `dateCancelled`? |
 | **ProductUnit** | Phase 3 | One piece of merch that someone bought, and whether they have it | `reservationItemId` → ReservationItem; `position`; `unitStatus`: open / handedOver / sent / returned / cancelled; `dateHandedOver`?; `handedOverByUserId`? ⇢ User; `scanDeviceId`? ⇢ ScanDevice |
-| **TicketTransfer** | Later | Gives a ticket to a friend through a link | `ticketId` → Ticket; `fromUserId` ⇢ User; `toUserId`? ⇢ User; `tokenHash`, unique; `transferStatus`: offered / accepted / withdrawn / expired; `expires` |
+| **TicketTransfer** | Later | Gives a ticket to a companion through a link | `ticketId` → Ticket; `fromUserId` ⇢ User; `toUserId`? ⇢ User; `tokenHash`, unique; `transferStatus`: offered / accepted / withdrawn / expired; `expires` |
 | **TicketScan** | Phase 3 | Every scan at the door, also a refused one | `musicEventId` ⇢ MusicEvent; `scanDeviceId` ⇢ ScanDevice; `ticketId`? → Ticket; `direction`: in / out; `result`: admitted / refused; `refusalReason`?; `dateScanned`; `isOffline` |
 | **WaitingListEntry** | Phase 3 | A place in the line for a sold-out ticket type | `userId` ⇢ User; `stockId` → Stock; `quantity`; `entryStatus`: waiting / offered / ordered / expired / left / closed; `expires`?; `orderId`? ⇢ Order, unique |
 
@@ -147,7 +147,7 @@ A solid line is a foreign key. A dotted line crosses a module border, so only th
 | **TrackingLink** | Phase 3 | A link that shows an organiser which poster or post sells | `musicEventId` ⇢ MusicEvent; `code`; `name` |
 | **DiscountCode** | Phase 3 | Lowers the price of an order for one concert | `musicEventId` ⇢ MusicEvent; `code`; `kind`: percentage / amount; `appliesTo`: tickets / products / all; `value`; `validFrom`; `validThrough`; `maximumUses`; `uses`; `discountStatus`: active / paused |
 | **Payment** | Phase 2 | One attempt to pay one part of an order. Its ID is the key at the provider | `orderId` → Order; `part`; `paymentShareId`? → PaymentShare (Later); `giftVoucherId`? → GiftVoucher (Later); `amountInCents`; `priceCurrency`; `paymentStatus`: open / complete / declined / cancelled; `providerReference`?; `declineReason`?; `amountRefundedInCents`; `providerFeeInCents` (Phase 3); `dateCompleted`? |
-| **PaymentShare** | Later | What one friend pays: exactly one ticket | `orderId` → Order; `part`; `orderItemId` → OrderItem; `position`; `amountInCents`; `payerId`? ⇢ User; `tokenHash`, unique |
+| **PaymentShare** | Later | What one companion pays: exactly one ticket | `orderId` → Order; `part`; `orderItemId` → OrderItem; `position`; `amountInCents`; `payerId`? ⇢ User; `tokenHash`, unique |
 | **GiftVoucher** | Later | Money with a balance, to pay with | `codeHash`, unique; `initialAmountInCents`; `balanceInCents`; `priceCurrency`; `voucherStatus`: active / blocked; `purchaseOrderId`? → Order, unique |
 | **GiftVoucherEntry** | Later | Every change of that balance. Only added | `giftVoucherId` → GiftVoucher; `kind`: issue / spend / return; `amountInCents`; `paymentId`? → Payment, unique; `refundId`? → Refund, unique |
 | **Refund** | Phase 2 | Money back for one payment, whole or in part | `paymentId` → Payment; `amountInCents`; `feeInCents` (Phase 3); `shippingInCents` (Later); `providerFeeInCents` (Phase 3); `reason`: latePayment / eventCancelled / eventMoved / requested / upgraded; `refundStatus`: open / complete / failed; `attemptNumber`; `requestedByUserId`? ⇢ User; `refundRequestId`? → RefundRequest, unique (Phase 3); `refundBatchId`? → RefundBatch (Later); `failureReason`?; `dateCompleted`? |
@@ -210,7 +210,7 @@ These rules shaped the later tables. All money is simulated. The RFCs of Phase 3
 | **A ticket comes with a free shirt that was already collected** | The full price of the ticket, paid by the organiser |
 | **A ticket comes with a free shirt that wasn't collected** | The price of the ticket. The shirt is cancelled too |
 | **The order was paid with a gift voucher and a card** | First to the card, the rest to the voucher |
-| **Friends split the payment** | To the friend who paid for that ticket |
+| **Companions split the payment** | To the companion who paid for that ticket |
 
 **To check first:** what the law says about merch that someone sends back, such as whether our fee and the shipping costs must go back too.
 
