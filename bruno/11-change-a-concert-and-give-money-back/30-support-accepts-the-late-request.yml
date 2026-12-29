@@ -1,0 +1,39 @@
+info:
+  name: Support accepts the late request
+  type: graphql
+  seq: 30
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Review($input: ReviewRefundRequestInput!) {
+        reviewRefundRequest(input: $input) {
+          request {
+            requestStatus
+            amount
+          }
+        }
+      }
+    variables: |-
+      { "input": { "refundRequestId": "{{requestId}}", "isApproved": true } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("support"));
+    - type: tests
+      code: |-
+        test("is approved", () => {
+          expect(res.body.data.reviewRefundRequest.request.requestStatus).to.equal("approved");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

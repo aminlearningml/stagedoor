@@ -194,3 +194,37 @@ export const offer = pgTable(
     ),
   ],
 );
+
+/** A change after publishing that customers must hear about (RFC-006, section 8). */
+export const musicEventChange = pgTable(
+  "MusicEventChange",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    musicEventId: uuid("musicEventId")
+      .notNull()
+      .references(() => musicEvent.id),
+    /** The version of the concert that this change made. */
+    version: integer("version").notNull(),
+    kind: text("kind", {
+      enum: ["cancelled", "postponed", "rescheduled", "placeChanged"],
+    }).notNull(),
+    previousStartDate: moment("previousStartDate"),
+    newStartDate: moment("newStartDate"),
+    previousPlaceId: uuid("previousPlaceId").references(() => place.id),
+    newPlaceId: uuid("newPlaceId").references(() => place.id),
+    refundDeadlineDate: moment("refundDeadlineDate"),
+    /** When everybody who had to hear it, or get money back, did. */
+    dateHandled: moment("dateHandled"),
+  },
+  (table) => [
+    unique("MusicEventChange_version").on(table.musicEventId, table.version),
+    index("MusicEventChange_unhandled")
+      .on(table.id)
+      .where(sql`${table.dateHandled} is null`),
+    check(
+      "MusicEventChange_kind",
+      sql`${table.kind} in ('cancelled', 'postponed', 'rescheduled', 'placeChanged')`,
+    ),
+  ],
+);

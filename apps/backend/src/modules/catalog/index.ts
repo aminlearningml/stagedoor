@@ -1,13 +1,29 @@
 import type { Db } from "../../database.ts";
 import {
   musicEvent,
+  musicEventChange,
   musicEventPerformer,
   musicGroup,
   offer,
   place,
 } from "./tables.ts";
 
-export { databaseNow, findMusicEvents, findSale, price } from "./queries.ts";
+export {
+  databaseNow,
+  findMusicEvents,
+  findSale,
+  hasStarted,
+  price,
+} from "./queries.ts";
+export {
+  findChangeToHandle,
+  findConcertState,
+  findDashboardConcert,
+  findUnhandledChanges,
+  markHandled,
+} from "./last-changes.ts";
+export { findOrganizerConcerts } from "./organizer-queries.ts";
+export type { ChangeSoon } from "./event-changes.ts";
 export { currencyOf } from "./currency.ts";
 export { addSeatMap, findSeats } from "./seat-maps.ts";
 export { catalogChanges, catalogQueries } from "./resolvers.ts";
@@ -57,4 +73,11 @@ export async function addOffers(
 ): Promise<string[]> {
   const added = await db.insert(offer).values(rows).returning({ id: offer.id });
   return added.map((row) => row.id);
+}
+
+export async function addMusicEventChanges(
+  db: Db,
+  rows: (typeof musicEventChange.$inferInsert)[],
+): Promise<void> {
+  if (rows.length > 0) await db.insert(musicEventChange).values(rows);
 }

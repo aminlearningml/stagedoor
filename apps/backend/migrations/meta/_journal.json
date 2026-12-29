@@ -85,6 +85,13 @@
       "when": 1798558805267,
       "tag": "0011_numbered-seats",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798560036135,
+      "tag": "0012_changes-and-refunds",
+      "breakpoints": true
     }
   ]
 }

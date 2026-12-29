@@ -23,6 +23,7 @@ import {
 } from "./availability.ts";
 import { currencyOf } from "./currency.ts";
 import type { Position } from "./cursor.ts";
+import { findLastChanges } from "./last-changes.ts";
 import { findSeatMaps } from "./seat-maps.ts";
 import {
   musicEvent,
@@ -132,6 +133,8 @@ export async function findSale(db: Db, musicEventId: string) {
   const seatMaps = await findSeatMaps(db, [found.place.id]);
   return {
     organizerId: found.musicEvent.organizerId,
+    /** Read together with the prices: what the customer buys (RFC-006, section 8). */
+    version: found.musicEvent.version,
     offers: offers.map((row) => ({
       id: row.id,
       name: row.name,
@@ -208,6 +211,8 @@ export async function complete(
     rows.map((row) => row.place.id),
   );
 
+  const changes = await findLastChanges(db, ids);
+
   return rows.map(({ musicEvent: event, place: location }) => {
     const shown = offers
       .filter((row) => row.musicEventId === event.id)
@@ -233,6 +238,7 @@ export async function complete(
       id: event.id,
       name: event.name,
       eventStatus: event.eventStatus,
+      lastChange: changes.get(event.id) ?? null,
       doorTime: event.doorTime,
       startDate: event.startDate,
       hasStarted: hasStarted(event, now),

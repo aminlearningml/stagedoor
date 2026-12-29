@@ -1,0 +1,39 @@
+info:
+  name: Olga moves the concert to another day
+  type: graphql
+  seq: 17
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Move($input: MoveMusicEventInput!) {
+        moveMusicEvent(input: $input) {
+          eventStatus
+          version
+        }
+      }
+    variables: |-
+      { "input": { "musicEventId": "{{concertId}}", "version": 1, "placeId": "{{placeId}}", "startDate": "{{newStart}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+        const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString();
+        bru.setVar("newStart", inDays(45));
+    - type: tests
+      code: |-
+        test("is rescheduled", () => {
+          expect(res.body.data.moveMusicEvent.eventStatus).to.equal("rescheduled");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -18,6 +18,8 @@ export type WriteEmail = (
   transaction: Db,
   subjectId: string,
   template: (typeof notification.$inferSelect)["template"],
+  /** The change of a concert, for an email about one. */
+  causeId: string | null,
 ) => Promise<(db: Db) => Promise<Omit<Email, "to">>>;
 
 /** The wait after each attempt that failed. After the attempt that follows the last one, we stop. */
@@ -134,12 +136,12 @@ const take = (
 async function prepare(
   db: Db,
   writeEmail: WriteEmail,
-  { subjectId, template }: typeof notification.$inferSelect,
+  { subjectId, template, causeId }: typeof notification.$inferSelect,
 ): Promise<Taken["write"]> {
   try {
     // A transaction inside the other one: when it breaks, only its own work is undone.
     return await db.transaction((inner) =>
-      writeEmail(inner, subjectId, template),
+      writeEmail(inner, subjectId, template, causeId),
     );
   } catch (error) {
     return () => Promise.reject(error);

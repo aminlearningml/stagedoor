@@ -11,6 +11,8 @@ export {
   findTickets,
   holdTickets,
   releaseHold,
+  returnTickets,
+  stopSales,
 } from "./holds.ts";
 
 export { countTickets, type TicketCount } from "./counts.ts";

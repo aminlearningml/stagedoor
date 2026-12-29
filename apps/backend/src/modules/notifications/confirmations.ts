@@ -128,3 +128,61 @@ export async function resendConfirmation(
     .where(eq(message.id, id));
   await sendSoon(db, id);
 }
+
+/** Gives every email about these that isn't sent yet another address. */
+export async function redirectUnsent(
+  db: Db,
+  subjectIds: string[],
+  email: string,
+): Promise<void> {
+  await db
+    .update(message)
+    .set({ toRecipient: email })
+    .where(
+      and(
+        inArray(message.messageStatus, ["queued", "sending"]),
+        inArray(
+          message.notificationId,
+          db
+            .select({ id: notification.id })
+            .from(notification)
+            .where(inArray(notification.subjectId, subjectIds)),
+        ),
+      ),
+    );
+}
+
+/** Saves an email about an order, once per person, subject and cause (RFC-006, section 10). */
+export async function saveOrderEmail(
+  db: Db,
+  sendSoon: SendSoon,
+  {
+    recipientUserId,
+    template,
+    subjectId,
+    causeId,
+    email,
+  }: {
+    recipientUserId: string;
+    template:
+      | "musicEventCancelled"
+      | "musicEventPostponed"
+      | "musicEventMoved"
+      | "refundDecided";
+    subjectId: string;
+    causeId?: string;
+    email: string;
+  },
+): Promise<void> {
+  const [added] = await db
+    .insert(notification)
+    .values({ recipientUserId, template, subjectId, causeId: causeId ?? null })
+    .onConflictDoNothing()
+    .returning({ id: notification.id });
+  if (!added) return;
+  const [saved] = await db
+    .insert(message)
+    .values({ notificationId: added.id, channel: "email", toRecipient: email })
+    .returning({ id: message.id });
+  await sendSoon(db, saved!.id);
+}

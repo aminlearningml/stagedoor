@@ -1,0 +1,46 @@
+info:
+  name: Olga sees the request
+  type: graphql
+  seq: 14
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Requests($organizerId: ID!) {
+        organizerRefundRequests(organizerId: $organizerId) {
+          refundRequests {
+            request {
+              id
+              amount
+            }
+            order {
+              validTicketCount
+            }
+          }
+        }
+      }
+    variables: |-
+      { "organizerId": "{{organizerId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("olga"));
+    - type: tests
+      code: |-
+        test("has it, with its amount", () => {
+          const [first] = res.body.data.organizerRefundRequests.refundRequests;
+          expect(first.request.id).to.equal(bru.getVar("requestId"));
+          expect(first.request.amount).to.equal("25.00");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

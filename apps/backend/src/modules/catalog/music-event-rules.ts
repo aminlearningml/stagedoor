@@ -36,9 +36,7 @@ export function checkMusicEvent(
     seatMap?: { area: { id: string; capacity: number }[] } | undefined;
   },
 ): void {
-  const { performerIds, doorTime, startDate, endDate, capacity, offers } =
-    input;
-  const start = startDate.getTime();
+  const { performerIds, startDate, capacity, offers } = input;
 
   if (performerIds.length < 1 || performerIds.length > mostPerformers)
     throw wrongField("performerIds", `Choose 1 to ${mostPerformers} artists`);
@@ -55,31 +53,7 @@ export function checkMusicEvent(
   if (input.seatMapId != null && !seatMap)
     throw wrongField("seatMapId", "This venue has no such seat map");
 
-  if (doorTime) {
-    if (doorTime > startDate)
-      throw wrongField("doorTime", "The doors can't open after the start");
-    if (start - doorTime.getTime() > 12 * hour)
-      throw wrongField(
-        "doorTime",
-        "The doors can open at most 12 hours before the start",
-      );
-  }
-  if (startDate <= known.now)
-    throw wrongField("startDate", "The start must be in the future");
-  if (startDate > inYears(known.now, yearsAhead))
-    throw wrongField(
-      "startDate",
-      `The start can be at most ${yearsAhead} years away`,
-    );
-  if (endDate) {
-    if (endDate <= startDate)
-      throw wrongField("endDate", "The end must be after the start");
-    if (endDate.getTime() - start > 24 * hour)
-      throw wrongField(
-        "endDate",
-        "The end can be at most 24 hours after the start",
-      );
-  }
+  checkTimes(input, known.now);
 
   const most = Math.min(known.place.maximumAttendeeCapacity, mostPlaces);
   if (seatMap) {
@@ -152,4 +126,42 @@ function inYears(from: Date, years: number): Date {
   const moment = new Date(from);
   moment.setUTCFullYear(moment.getUTCFullYear() + years);
   return moment;
+}
+
+/** The rules for the doors, the start and the end, also for a concert that moves. */
+export function checkTimes(
+  input: {
+    doorTime?: Date | null | undefined;
+    startDate: Date;
+    endDate?: Date | null | undefined;
+  },
+  now: Date,
+): void {
+  const { doorTime, startDate, endDate } = input;
+  const start = startDate.getTime();
+  if (doorTime) {
+    if (doorTime > startDate)
+      throw wrongField("doorTime", "The doors can't open after the start");
+    if (start - doorTime.getTime() > 12 * hour)
+      throw wrongField(
+        "doorTime",
+        "The doors can open at most 12 hours before the start",
+      );
+  }
+  if (startDate <= now)
+    throw wrongField("startDate", "The start must be in the future");
+  if (startDate > inYears(now, yearsAhead))
+    throw wrongField(
+      "startDate",
+      `The start can be at most ${yearsAhead} years away`,
+    );
+  if (endDate) {
+    if (endDate <= startDate)
+      throw wrongField("endDate", "The end must be after the start");
+    if (endDate.getTime() - start > 24 * hour)
+      throw wrongField(
+        "endDate",
+        "The end can be at most 24 hours after the start",
+      );
+  }
 }

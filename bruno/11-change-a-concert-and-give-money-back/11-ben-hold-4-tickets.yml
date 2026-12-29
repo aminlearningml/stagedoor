@@ -1,0 +1,46 @@
+info:
+  name: "Ben: hold 4 tickets"
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PlaceOrder($input: PlaceOrderInput!) {
+        placeOrder(input: $input) {
+          id
+          orderStatus
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "idempotencyKey": "{{$randomUUID}}",
+          "musicEventId": "{{concertId}}",
+          "orderedItem": [{ "offerId": "{{offerId}}", "orderQuantity": 4 }]
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: after-response
+      code: |-
+        bru.setVar("benOrderId", res.body.data.placeOrder.id);
+    - type: tests
+      code: |-
+        test("holds them", () => {
+          expect(res.body.data.placeOrder.orderStatus).to.equal("paymentDue");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

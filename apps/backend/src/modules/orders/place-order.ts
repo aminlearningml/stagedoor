@@ -45,6 +45,8 @@ export async function placeOrder(
         customerId,
         organizerId: sale.organizerId,
         musicEventId,
+        musicEventVersion: sale.version,
+        toldMusicEventVersion: sale.version,
         idempotencyKey,
         requestHash,
         ticketCount: sum(chosen.map((offer) => offer.orderQuantity)),
@@ -83,6 +85,8 @@ export async function placeOrder(
     // Undoes everything, also the key, so the guest can try again.
     if (no === "seatTaken")
       throw refusal("seatTaken", "Someone else has one of these seats");
+    if (no === "stopped")
+      throw refusal("notForSale", "These tickets aren't on sale any more");
     if (no) throw refusal("soldOut", "Not enough tickets left");
     return added.id;
   });

@@ -26,20 +26,28 @@ export const notification = pgTable(
     dateCreated: moment("dateCreated").notNull().defaultNow(),
     recipientUserId: uuid("recipientUserId").notNull(),
     template: text("template", {
-      enum: ["orderPaid", "passwordReset"],
+      enum: [
+        "orderPaid",
+        "passwordReset",
+        "musicEventCancelled",
+        "musicEventPostponed",
+        "musicEventMoved",
+        "refundDecided",
+      ],
     }).notNull(),
     /** What it is about. For orderPaid the order, for passwordReset the request. */
     subjectId: uuid("subjectId").notNull(),
+    /** For an email about a change of a concert: that change. */
+    causeId: uuid("causeId"),
   },
   (table) => [
-    unique("Notification_recipient_template_subject").on(
-      table.recipientUserId,
-      table.template,
-      table.subjectId,
-    ),
+    unique("Notification_recipient_template_subject_cause")
+      .on(table.recipientUserId, table.template, table.subjectId, table.causeId)
+      // Two empty causes are the same.
+      .nullsNotDistinct(),
     check(
       "Notification_template",
-      sql`${table.template} in ('orderPaid', 'passwordReset')`,
+      sql`${table.template} in ('orderPaid', 'passwordReset', 'musicEventCancelled', 'musicEventPostponed', 'musicEventMoved', 'refundDecided')`,
     ),
   ],
 );

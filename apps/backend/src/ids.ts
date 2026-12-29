@@ -17,11 +17,13 @@ const prefixes = {
   Organization: "org", // organiser
   OrganizerMusicEvent: "con", // a concert, as its organiser sees it
   OrganizerOffer: "typ", // a ticket type, as the organiser sees it
+  OrganizerOrder: "ord",
   Payment: "pay",
   PlatformOrganizer: "org",
   PlatformUser: "usr",
   Place: "ven", // venue
   Refund: "rfd",
+  RefundRequest: "req",
   Seat: "sea",
   SeatMap: "map",
   SeatMapArea: "are",

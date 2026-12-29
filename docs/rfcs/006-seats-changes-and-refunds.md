@@ -490,6 +490,7 @@ The web app keeps working: it asks for the old `refund` fields, which stay.
 - **`scheduled` to `rescheduled` in one step** is the order of ADR-003 with both steps in one transaction: one change, one email.
 - **A postponed concert always becomes `rescheduled`,** also when the owner chooses the old date again.
 - **A change of only the door time or the end** is `invalidInput` with the field `startDate`.
+- **A new date is at least 48 hours away,** also for a postponed concert. Otherwise a move to a start a few minutes away would end every right to money back. A change of only the venue keeps the date.
 - **For a move we check** the rules of RFC-004, section 7, for the venue and the times. The new venue has the same currency, and room for all places. With a seat map, another venue is `invalidInput` with the field `placeId`.
 - **`version` also goes up** with each of these changes.
 

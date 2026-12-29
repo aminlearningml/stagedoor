@@ -1,0 +1,23 @@
+info:
+  name: Skip past the 14 days after the move
+  type: http
+  seq: 20
+
+http:
+  method: POST
+  url: "{{timeSkipperUrl}}/orders/{{benOrderId}}/end-return-window"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the deadline has passed", () => {
+          expect(res.status).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

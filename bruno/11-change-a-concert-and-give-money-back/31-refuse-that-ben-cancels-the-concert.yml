@@ -1,0 +1,37 @@
+info:
+  name: Refuse that Ben cancels the concert
+  type: graphql
+  seq: 31
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation Cancel($input: CancelMusicEventInput!) {
+        cancelMusicEvent(input: $input) {
+          eventStatus
+          isCancellable
+        }
+      }
+    variables: |-
+      { "input": { "musicEventId": "{{concertId}}", "version": 2 } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("ben"));
+    - type: tests
+      code: |-
+        test("needs a signed-in organiser", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("unauthenticated");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

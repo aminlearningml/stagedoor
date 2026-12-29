@@ -20,6 +20,13 @@ const changes = new Map([
     `update "Reservation" set expires = now() - interval '6 minutes'
      where "orderId" = $1::uuid and "reservationStatus" = 'hold'`,
   ],
+  // After a move the money goes back at once for 14 days.
+  [
+    "end-return-window",
+    `update "MusicEventChange" set "refundDeadlineDate" = now() - interval '1 minute'
+     where "musicEventId" = (select "musicEventId" from "Order" where id = $1::uuid)
+       and "refundDeadlineDate" is not null`,
+  ],
   // The worker asks what happened to a payment after 1 minute.
   [
     "age-payment",
@@ -35,7 +42,9 @@ const skip: RequestHandler<{ id: string; change: string }> = async (
   const uuid = /^ord_([0-9a-f]{32})$/.exec(request.params.id)?.[1];
   const change = changes.get(request.params.change);
   if (!uuid || !change) {
-    response.status(404).json({ message: "Use end-hold or age-payment" });
+    response
+      .status(404)
+      .json({ message: "Use end-hold, age-payment or end-return-window" });
     return;
   }
   const { rowCount } = await database.query(change, [uuid]);

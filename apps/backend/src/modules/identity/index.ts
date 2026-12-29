@@ -25,7 +25,13 @@ export {
   suspendedOrganizers,
 } from "./organizations.ts";
 export { identityChanges, identityQueries } from "./resolvers.ts";
-export { findPermissions, isRegistered, type Permission } from "./roles.ts";
+export {
+  findPermissions,
+  findPlatformRole,
+  isBarredAsShared,
+  isRegistered,
+  type Permission,
+} from "./roles.ts";
 export { checkEmail, checkText } from "./rules.ts";
 export {
   currentCustomer,

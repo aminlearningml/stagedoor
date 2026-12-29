@@ -20,7 +20,12 @@ const queryFiles = [
   process.env["MORE_KNOWN_QUERIES_FILE"],
 ].filter((file) => file !== undefined);
 
-const jobs = await openJobSender(databaseUrl, ["sendMessage"]);
+const jobs = await openJobSender(databaseUrl, [
+  "sendMessage",
+  "finishRefunds",
+  "handleMusicEventChange",
+]);
+const askForRefunds = jobs.sender("finishRefunds");
 
 const app = await createServer({
   appKey: required("WEB_APP_KEY"),
@@ -32,6 +37,8 @@ const app = await createServer({
   emails: connectEmailSimulator(emailUrl),
   emailWebhookSecret: required("EMAIL_WEBHOOK_SECRET"),
   sendSoon: jobs.sender("sendMessage"),
+  refundSoon: (db) => askForRefunds(db, "all"),
+  changeSoon: jobs.sender("handleMusicEventChange"),
   payments: connectPaymentSimulator(paymentUrl),
   checks: {
     database: () => database.ping(),

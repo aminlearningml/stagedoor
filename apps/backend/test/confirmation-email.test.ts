@@ -792,8 +792,8 @@ describe("the link", () => {
     const order = await paidOrder();
     await order.send();
     await office.sql.query(
-      `insert into "Refund" ("paymentId", "amountInCents", "refundStatus", "dateCompleted")
-       select id, "amountInCents", 'complete', now() from "Payment" where "orderId" = $1`,
+      `insert into "Refund" ("paymentId", "amountInCents", "reason", "refundStatus", "dateCompleted")
+       select id, "amountInCents", 'latePayment', 'complete', now() from "Payment" where "orderId" = $1`,
       [order.id.slice(4)],
     );
     expect(await linked(order.id, order.code())).toMatchObject({

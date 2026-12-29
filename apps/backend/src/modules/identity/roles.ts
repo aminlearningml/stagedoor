@@ -21,7 +21,11 @@ export type Permission =
   | "Order.view"
   | "Organization.view"
   | "User.block"
-  | "Organization.block";
+  | "Organization.block"
+  | "MusicEvent.cancel"
+  | "MusicEvent.move"
+  | "RefundRequest.decide"
+  | "RefundRequest.review";
 
 /**
  * The roles that this user has now, at organisers or for the platform. Read at every request, so
@@ -163,4 +167,22 @@ export async function isRegistered(db: Db, email: string): Promise<boolean> {
     .from(user)
     .where(isRegisteredEmail(sql`${email}`));
   return rows.length > 0;
+}
+
+/**
+ * Whether a shared account may not use this permission: with a role at an organiser, one visitor
+ * would cancel or refund what another made (RFC-006). Our platform roles may.
+ */
+export async function isBarredAsShared(
+  db: Db,
+  userId: string,
+  needed: Permission,
+): Promise<boolean> {
+  const [found] = await db
+    .select({ isShared: user.isShared })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!found?.isShared) return false;
+  const platform = await findPlatformRole(db, userId);
+  return !platform?.permissions.includes(needed);
 }

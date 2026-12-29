@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import {
   check,
-  foreignKey,
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -44,6 +44,12 @@ export const order = pgTable(
     priceCurrency: text("priceCurrency").notNull(),
     /** When it expired or was cancelled. */
     dateClosed: moment("dateClosed"),
+    /** The version of the concert that the customer bought (RFC-006, section 8). */
+    musicEventVersion: integer("musicEventVersion").notNull().default(1),
+    /** The version that we last told them about. */
+    toldMusicEventVersion: integer("toldMusicEventVersion")
+      .notNull()
+      .default(1),
   },
   (table) => [
     unique("Order_customerId_idempotencyKey").on(
@@ -51,6 +57,11 @@ export const order = pgTable(
       table.idempotencyKey,
     ),
     index("Order_accountId").on(table.accountId),
+    index("Order_musicEventId").on(table.musicEventId),
+    check(
+      "Order_toldMusicEventVersion",
+      sql`${table.toldMusicEventVersion} >= ${table.musicEventVersion}`,
+    ),
     // One unpaid order per guest per concert (RFC-002).
     uniqueIndex("Order_unpaid")
       .on(table.customerId, table.musicEventId)
@@ -85,6 +96,8 @@ export const payment = pgTable(
       .notNull()
       .default("open"),
     dateEnded: moment("dateEnded"),
+    /** What went back, or is on its way. Never more than was paid. */
+    refundedInCents: integer("refundedInCents").notNull().default(0),
   },
   (table) => [
     index("Payment_orderId").on(table.orderId),
@@ -96,8 +109,10 @@ export const payment = pgTable(
     index("Payment_open")
       .on(table.dateCreated)
       .where(sql`${table.paymentStatus} = 'open'`),
-    // So that a refund can point at the amount too.
-    unique("Payment_id_amountInCents").on(table.id, table.amountInCents),
+    check(
+      "Payment_refundedInCents",
+      sql`${table.refundedInCents} between 0 and ${table.amountInCents}`,
+    ),
     check(
       "Payment_paymentStatus",
       sql`${table.paymentStatus} in ('open', 'complete', 'declined', 'cancelled')`,
@@ -110,14 +125,19 @@ export const payment = pgTable(
   ],
 );
 
-/** Money that goes back. Always the full amount of a payment, and once. */
+/** Money that goes back: all of a payment, or a part of it (RFC-006, section 9). */
 export const refund = pgTable(
   "Refund",
   {
     id: id(),
     dateCreated: moment("dateCreated").notNull().defaultNow(),
-    paymentId: uuid("paymentId").notNull().unique("Refund_paymentId"),
+    paymentId: uuid("paymentId")
+      .notNull()
+      .references(() => payment.id),
     amountInCents: integer("amountInCents").notNull(),
+    reason: text("reason", {
+      enum: ["latePayment", "eventCancelled", "eventMoved", "requested"],
+    }).notNull(),
     refundStatus: text("refundStatus", { enum: ["open", "complete", "failed"] })
       .notNull()
       .default("open"),
@@ -126,15 +146,15 @@ export const refund = pgTable(
     dateCompleted: moment("dateCompleted"),
   },
   (table) => [
-    // Never more, or less, than was paid.
-    foreignKey({
-      name: "Refund_payment",
-      columns: [table.paymentId, table.amountInCents],
-      foreignColumns: [payment.id, payment.amountInCents],
-    }),
+    index("Refund_paymentId").on(table.paymentId),
     index("Refund_unfinished")
       .on(table.id)
       .where(sql`${table.refundStatus} <> 'complete'`),
+    check("Refund_amountInCents", sql`${table.amountInCents} > 0`),
+    check(
+      "Refund_reason",
+      sql`${table.reason} in ('latePayment', 'eventCancelled', 'eventMoved', 'requested')`,
+    ),
     check(
       "Refund_refundStatus",
       sql`${table.refundStatus} in ('open', 'complete', 'failed')`,
@@ -144,6 +164,95 @@ export const refund = pgTable(
       sql`(${table.refundStatus} = 'complete') = (${table.dateCompleted} is not null)`,
     ),
   ],
+);
+
+/** A ticket that a refund is for. A ticket goes back once. */
+export const refundItem = pgTable(
+  "RefundItem",
+  {
+    id: id(),
+    refundId: uuid("refundId")
+      .notNull()
+      .references(() => refund.id),
+    ticketId: uuid("ticketId").notNull().unique("RefundItem_ticketId"),
+    priceInCents: integer("priceInCents").notNull(),
+  },
+  (table) => [
+    index("RefundItem_refundId").on(table.refundId),
+    check("RefundItem_priceInCents", sql`${table.priceInCents} >= 0`),
+  ],
+);
+
+/** A customer asks for money back. The organiser says yes first, and then Stagedoor. */
+export const refundRequest = pgTable(
+  "RefundRequest",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    orderId: uuid("orderId")
+      .notNull()
+      .references(() => order.id),
+    requestedByUserId: uuid("requestedByUserId").notNull(),
+    reason: text("reason", {
+      enum: ["ill", "cannotAttend", "other"],
+    }).notNull(),
+    requestStatus: text("requestStatus", {
+      enum: ["open", "inReview", "approved", "declined", "withdrawn"],
+    })
+      .notNull()
+      .default("open"),
+    /** The organiser's yes. */
+    acceptedByUserId: uuid("acceptedByUserId"),
+    dateAccepted: moment("dateAccepted"),
+    /**
+     * Who ended it. Null when nobody had to: after a move or a cancellation, and for a request
+     * that a new one replaced.
+     */
+    decidedByUserId: uuid("decidedByUserId"),
+    dateDecided: moment("dateDecided"),
+    declineReason: text("declineReason"),
+  },
+  (table) => [
+    index("RefundRequest_orderId").on(table.orderId),
+    // Only what waits for someone, the oldest first.
+    index("RefundRequest_waiting")
+      .on(table.requestStatus, table.id)
+      .where(sql`${table.requestStatus} in ('open', 'inReview')`),
+    uniqueIndex("RefundRequest_onePerOrder")
+      .on(table.orderId)
+      .where(sql`${table.requestStatus} in ('open', 'inReview')`),
+    check(
+      "RefundRequest_reason",
+      sql`${table.reason} in ('ill', 'cannotAttend', 'other')`,
+    ),
+    check(
+      "RefundRequest_requestStatus",
+      sql`${table.requestStatus} in ('open', 'inReview', 'approved', 'declined', 'withdrawn')`,
+    ),
+    check(
+      "RefundRequest_dateAccepted",
+      sql`${table.requestStatus} <> 'inReview' or ${table.dateAccepted} is not null`,
+    ),
+    check(
+      "RefundRequest_dateDecided",
+      sql`(${table.requestStatus} in ('open', 'inReview')) = (${table.dateDecided} is null)`,
+    ),
+    check(
+      "RefundRequest_declineReason",
+      sql`(${table.requestStatus} = 'declined') = (${table.declineReason} is not null)`,
+    ),
+  ],
+);
+
+export const refundRequestItem = pgTable(
+  "RefundRequestItem",
+  {
+    refundRequestId: uuid("refundRequestId")
+      .notNull()
+      .references(() => refundRequest.id),
+    ticketId: uuid("ticketId").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.refundRequestId, table.ticketId] })],
 );
 
 /** A ticket type in an order, with its name and price at that moment. */

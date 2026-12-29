@@ -1,0 +1,41 @@
+info:
+  name: "Cleo: see the ticket type"
+  type: graphql
+  seq: 24
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Offer($id: ID!) {
+        musicEvent(id: $id) {
+          offers {
+            id
+          }
+        }
+      }
+    variables: |-
+      { "id": "{{soonId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("cleo"));
+    - type: after-response
+      code: |-
+        bru.setVar("offerId", res.body.data.musicEvent.offers[0].id);
+    - type: tests
+      code: |-
+        test("has one", () => {
+          expect(bru.getVar("offerId")).to.match(/^typ_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
