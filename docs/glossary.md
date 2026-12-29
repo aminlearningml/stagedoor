@@ -35,6 +35,8 @@
 | **Owner of an organiser, staff** | The people who work for an organiser. Staff can do less. Without "of an organiser", Owner is the person of this project. |
 | **Companion** | Someone who goes to a concert with the customer. A companion doesn't work for an organiser. Later, companions can split a payment. |
 | **Support, admin** | The people who work for Stagedoor itself. |
+| **Fee, payout** | The fee is what Stagedoor earns on a ticket. A payout is the organiser's money, sent after the concert. Both are simulated. |
+| **Promotion** | A lower fee that Stagedoor gives for a period. |
 | **Lab** | One problem or possible feature that visitors can play with, apart from the marketplace. |
 | **Post** | The story of one piece of work, for visitors. |
 
