@@ -5,7 +5,11 @@ import type {
   QueryResolvers,
 } from "../../generated/graphql.ts";
 import { readId, writeId } from "../../ids.ts";
-import { currentDashboardUser, findPermissions } from "../identity/index.ts";
+import {
+  currentDashboardUser,
+  findPermissions,
+  suspendedOrganizers,
+} from "../identity/index.ts";
 import {
   createDraft,
   deleteDraft,
@@ -66,6 +70,7 @@ export function catalogQueries(
         words: text.split(/\s+/).filter(Boolean),
         after: position,
         limit: first + 1,
+        blocked: await suspendedOrganizers(db),
       });
       const page = rows.slice(0, first);
       const last = page.at(-1)?.musicEvent;

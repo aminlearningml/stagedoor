@@ -71,6 +71,13 @@
       "when": 1798546895589,
       "tag": "0009_audit-entries",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798555860841,
+      "tag": "0010_accounts-and-roles",
+      "breakpoints": true
     }
   ]
 }

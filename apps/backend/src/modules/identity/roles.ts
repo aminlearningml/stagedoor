@@ -16,10 +16,22 @@ export type Permission =
   | "MusicEvent.edit"
   | "MusicEvent.publish"
   | "MusicEvent.viewIncome"
-  | "Offer.pause";
+  | "Offer.pause"
+  | "User.view"
+  | "Order.view"
+  | "Organization.view"
+  | "User.block"
+  | "Organization.block";
 
-/** The roles that this user has now. Read at every request, so one that ends stops at once. */
-const findRoles = (db: Db, userId: string) =>
+/**
+ * The roles that this user has now, at organisers or for the platform. Read at every request, so
+ * one that ends stops at once.
+ */
+const findRoles = (
+  db: Db,
+  userId: string,
+  kind: "organizer" | "platform" = "organizer",
+) =>
   db
     .select({
       organizer: { id: organization.id, name: organization.name },
@@ -39,27 +51,51 @@ const findRoles = (db: Db, userId: string) =>
     .where(
       and(
         eq(organizationRole.userId, userId),
-        eq(organizationRole.kind, "organizer"),
+        eq(organizationRole.kind, kind),
         isNull(organizationRole.dateEnded),
       ),
     )
     .groupBy(organization.id, role.id)
     .orderBy(asc(organization.name), asc(organization.id), asc(role.name));
 
+/** What this user may do for every organiser, or undefined when they are no support or admin. */
+export async function findPlatformRole(db: Db, userId: string) {
+  const roles = await findRoles(db, userId, "platform");
+  if (roles.length === 0) return undefined;
+  return {
+    // With both roles, the one that may do more.
+    roleName: roles.some((one) => one.roleName === "admin")
+      ? "admin"
+      : roles[0]!.roleName,
+    permissions: [...new Set(roles.flatMap((one) => one.permissions))],
+  };
+}
+
 /**
- * What this user may do at this organiser, with all their roles there together. Undefined when
- * they don't work there.
+ * What this user may do at this organiser, with all their roles there and for the platform
+ * together. Undefined when they have nothing to do with it, or when it doesn't exist.
  */
 export async function findPermissions(
   db: Db,
   userId: string,
   organizerId: string,
 ): Promise<ReadonlySet<Permission> | undefined> {
-  const roles = (await findRoles(db, userId)).filter(
+  const own = (await findRoles(db, userId)).filter(
     (one) => one.organizer.id === organizerId,
   );
-  if (roles.length === 0) return undefined;
-  return new Set(roles.flatMap((one) => one.permissions as Permission[]));
+  const [exists] = await db
+    .select({ id: organization.id })
+    .from(organization)
+    .where(
+      and(eq(organization.id, organizerId), eq(organization.kind, "organizer")),
+    );
+  if (!exists) return undefined;
+  const platform = await findPlatformRole(db, userId);
+  if (own.length === 0 && !platform) return undefined;
+  return new Set([
+    ...own.flatMap((one) => one.permissions as Permission[]),
+    ...((platform?.permissions ?? []) as Permission[]),
+  ]);
 }
 
 /** A user as they see themselves. */
@@ -71,6 +107,8 @@ export async function findUser(db: Db, userId: string): Promise<User> {
     id: found.id,
     name: found.name,
     email: found.email,
+    isShared: found.isShared,
+    platformRole: (await findPlatformRole(db, userId)) ?? null,
     organizationRole: await findRoles(db, userId),
   };
 }
@@ -93,6 +131,8 @@ export async function findDemoAccounts(
     .where(
       and(
         eq(user.kind, "registered"),
+        // Never an account that someone made with the same address.
+        eq(user.isShared, true),
         inArray(
           user.email,
           logins.map((one) => one.email),
@@ -102,7 +142,12 @@ export async function findDemoAccounts(
   const accounts = await Promise.all(
     logins.map(async (login) => {
       const found = rows.find((row) => row.email === login.email);
-      const [first] = found ? await findRoles(db, found.id) : [];
+      const [first] = found
+        ? [
+            ...(await findRoles(db, found.id)),
+            ...(await findRoles(db, found.id, "platform")),
+          ]
+        : [];
       return first
         ? [{ ...login, roleName: first.roleName, organizer: first.organizer }]
         : [];

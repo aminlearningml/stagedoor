@@ -1,5 +1,6 @@
 import { required } from "./config.ts";
 import { connectDatabase } from "./database.ts";
+import { demoAccounts, platformAccounts } from "./demo/accounts.ts";
 import { connectEmailSimulator } from "./email-simulator.ts";
 import { answersHealth } from "./health.ts";
 import { readKnownQueries } from "./known-queries.ts";
@@ -24,6 +25,10 @@ const jobs = await openJobSender(databaseUrl, ["sendMessage"]);
 const app = await createServer({
   appKey: required("WEB_APP_KEY"),
   db: database.db,
+  demoLogins:
+    process.env["DEMO_PLATFORM_ACCOUNTS"] === "true"
+      ? [...demoAccounts, ...platformAccounts]
+      : demoAccounts,
   emails: connectEmailSimulator(emailUrl),
   emailWebhookSecret: required("EMAIL_WEBHOOK_SECRET"),
   sendSoon: jobs.sender("sendMessage"),

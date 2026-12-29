@@ -1,8 +1,10 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import {
+  boolean,
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -29,8 +31,31 @@ export const organization = pgTable(
     id: id(),
     kind: text("kind", { enum: roleKinds }).notNull().default("organizer"),
     name: text("name").notNull(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    /** Only our demo organisers: their concerts are on the front page and in search. */
+    isListed: boolean("isListed").notNull().default(false),
+    organizationStatus: text("organizationStatus", {
+      enum: ["active", "suspended"],
+    })
+      .notNull()
+      .default("active"),
   },
   (table) => [
+    check(
+      "Organization_organizationStatus",
+      sql`${table.organizationStatus} in ('active', 'suspended')`,
+    ),
+    check(
+      "Organization_isListed",
+      sql`${table.kind} = 'organizer' or not ${table.isListed}`,
+    ),
+    uniqueIndex("Organization_platform")
+      .on(table.kind)
+      .where(sql`${table.kind} = 'platform'`),
+    // Catalog asks for the blocked ones at every list of concerts.
+    index("Organization_suspended")
+      .on(table.id)
+      .where(sql`${table.organizationStatus} = 'suspended'`),
     // Only so that OrganizationRole can refer to both.
     unique("Organization_id_kind").on(table.id, table.kind),
     check("Organization_kind", sql`${table.kind} in ('organizer', 'platform')`),
@@ -38,8 +63,8 @@ export const organization = pgTable(
 );
 
 /**
- * Anyone who uses Stagedoor. A guest is a user without a password, and a registered user works
- * for an organiser (ADR-003, RFC-004).
+ * Anyone who uses Stagedoor. A guest is a user without a password, and a registered user is an
+ * account (ADR-003, RFC-005).
  */
 export const user = pgTable(
   "User",
@@ -51,12 +76,33 @@ export const user = pgTable(
     name: text("name"),
     /** Made up. For a guest only there once they have paid or tried to (RFC-002). */
     email: text("email"),
+    /** A demo account that every visitor may use. */
+    isShared: boolean("isShared").notNull().default(false),
+    userStatus: text("userStatus", { enum: ["active", "disabled"] })
+      .notNull()
+      .default("active"),
+    /** Of a guest: the account that this browser knows (RFC-005). */
+    accountUserId: uuid("accountUserId"),
+    /** Of an account: the guest whose inbox gets the email for a new password. */
+    inboxUserId: uuid("inboxUserId"),
   },
   (table) => [
     // A guest may type any address, also that of a registered user.
     uniqueIndex("User_registered_email")
       .on(sql`lower(${table.email})`)
       .where(sql`${table.kind} = 'registered'`),
+    check(
+      "User_userStatus",
+      sql`${table.userStatus} in ('active', 'disabled')`,
+    ),
+    check(
+      "User_accountUserId",
+      sql`${table.accountUserId} is null or ${table.kind} = 'guest'`,
+    ),
+    check(
+      "User_inboxUserId",
+      sql`${table.inboxUserId} is null or (${table.kind} = 'registered' and not ${table.isShared})`,
+    ),
     check("User_kind", sql`${table.kind} in ('guest', 'registered')`),
     check(
       "User_registered",
@@ -94,12 +140,39 @@ export const credential = pgTable(
     /** With the settings and the salt that made it (passwords.ts). */
     secretHash: text("secretHash").notNull(),
     dateEnded: moment("dateEnded"),
+    /** Wrong passwords since the last right one, or since a quiet period. */
+    failedAttempts: integer("failedAttempts").notNull().default(0),
+    dateLastFailed: moment("dateLastFailed"),
+    blockedUntil: moment("blockedUntil"),
   },
   (table) => [
+    check("Credential_failedAttempts", sql`${table.failedAttempts} >= 0`),
     uniqueIndex("Credential_userId_kind")
       .on(table.userId, table.kind)
       .where(sql`${table.dateEnded} is null`),
     check("Credential_kind", sql`${table.kind} in ('password')`),
+  ],
+);
+
+/** A code that works once, such as the one for a new password. */
+export const oneTimeToken = pgTable(
+  "OneTimeToken",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+    purpose: text("purpose", { enum: ["resetPassword"] }).notNull(),
+    /** Never the code itself. Empty until the email with the code is written. */
+    tokenHash: text("tokenHash").unique("OneTimeToken_tokenHash"),
+    expires: moment("expires"),
+    /** Also set when a newer code, or a new password, ends this one. */
+    dateUsed: moment("dateUsed"),
+  },
+  (table) => [
+    index("OneTimeToken_userId").on(table.userId),
+    check("OneTimeToken_purpose", sql`${table.purpose} in ('resetPassword')`),
   ],
 );
 
@@ -197,13 +270,14 @@ export const auditEntry = pgTable(
     actorUserId: uuid("actorUserId")
       .notNull()
       .references(() => user.id),
-    organizationId: uuid("organizationId")
-      .notNull()
-      .references(() => organization.id),
+    /** Empty for what happens to an account. */
+    organizationId: uuid("organizationId").references(() => organization.id),
+    /** Why an admin blocked or unblocked. */
+    reason: text("reason"),
     /** The table, a dot, and what happened, such as MusicEvent.published. */
     action: text("action").notNull(),
     subjectKind: text("subjectKind", {
-      enum: ["MusicEvent", "Offer"],
+      enum: ["MusicEvent", "Offer", "User", "Organization"],
     }).notNull(),
     /** No foreign key: the entry stays when its subject is deleted. */
     subjectId: uuid("subjectId").notNull(),
@@ -212,7 +286,7 @@ export const auditEntry = pgTable(
     check("AuditEntry_actorKind", sql`${table.actorKind} in ('user')`),
     check(
       "AuditEntry_subjectKind",
-      sql`${table.subjectKind} in ('MusicEvent', 'Offer')`,
+      sql`${table.subjectKind} in ('MusicEvent', 'Offer', 'User', 'Organization')`,
     ),
   ],
 );

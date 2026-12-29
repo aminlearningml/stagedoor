@@ -4,6 +4,7 @@ import type { SendSoon } from "../notifications/index.ts";
 import { expireLateOrders } from "./close-order.ts";
 import { finishOpenPayments, finishRefunds } from "./pay-order.ts";
 
+export { addGuestOrders } from "./accounts.ts";
 export { writeConfirmation } from "./confirmation-email.ts";
 export { orderChanges, orderQueries } from "./resolvers.ts";
 

@@ -7,10 +7,13 @@ import {
   gt,
   inArray,
   isNotNull,
+  isNull,
+  or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import type { Db } from "../../database.ts";
-import { refusal } from "../../errors.ts";
+import { refusal, wrongField } from "../../errors.ts";
 import type {
   CreateMusicEventInput,
   DeleteMusicEventInput,
@@ -22,6 +25,8 @@ import type {
 } from "../../generated/graphql.ts";
 import { readId } from "../../ids.ts";
 import {
+  checkText,
+  findOrganizerStanding,
   findPermissions,
   saveAuditEntry,
   type Permission,
@@ -33,7 +38,7 @@ import {
   completeForOrganizer,
   findOneForOrganizer,
 } from "./organizer-queries.ts";
-import { databaseNow, isNotGone } from "./queries.ts";
+import { databaseNow, isNotGone, isUpcoming } from "./queries.ts";
 import {
   musicEvent,
   musicEventPerformer,
@@ -45,6 +50,8 @@ import {
 /** How many concerts of visitors an organiser keeps. The oldest makes room. */
 const mostOfVisitors = 15;
 const oneDay = 86_400_000;
+/** How many concerts that are not over an own organiser can have. */
+const mostOfOwn = 50;
 
 export const createDraft = (
   db: Db,
@@ -57,9 +64,11 @@ export const createDraft = (
       organizerId && (await findPermissions(transaction, userId, organizerId));
     if (!permissions) throw refusal("notFound", "We can't find this organiser");
     checkMay(permissions, "MusicEvent.edit");
+    const { isListed } = await checkNotBlocked(transaction, organizerId);
 
     const now = await databaseNow(transaction);
-    const draft = await read(transaction, now, input.musicEvent);
+    const draft = await read(transaction, now, input.musicEvent, isListed);
+    if (!isListed) await checkRoom(transaction, now, organizerId);
     const [added] = await transaction
       .insert(musicEvent)
       .values({
@@ -67,12 +76,14 @@ export const createDraft = (
         organizerId,
         eventStatus: "scheduled",
         createdByUserId: userId,
-        expires: new Date(now.getTime() + oneDay),
+        isListed,
+        // Only what visitors make at a demo organiser disappears (RFC-005, section 7).
+        expires: isListed ? new Date(now.getTime() + oneDay) : null,
       })
       .returning({ id: musicEvent.id });
     const { id } = added!;
     await saveDetails(transaction, id, draft);
-    await makeRoom(transaction, now, organizerId, id);
+    if (isListed) await makeRoom(transaction, now, organizerId, id);
     await saveAuditEntry(transaction, {
       userId,
       organizerId,
@@ -93,7 +104,8 @@ export const updateDraft = (
       userId,
       input,
     );
-    const draft = await read(transaction, now, input.musicEvent);
+    const { isListed } = await checkNotBlocked(transaction, found.organizerId);
+    const draft = await read(transaction, now, input.musicEvent, isListed);
     await removeDetails(transaction, found.id);
     await transaction
       .update(musicEvent)
@@ -141,6 +153,7 @@ export const publish = (
       readId("MusicEvent", input.musicEventId),
       "MusicEvent.publish",
     );
+    await checkNotBlocked(transaction, found.organizerId);
     // A retry succeeds, whatever version it carries.
     if (!found.datePublished) {
       checkVersion(found, input.version);
@@ -194,6 +207,7 @@ export const setPaused = (
     );
     if (!found.datePublished)
       throw refusal("notPublished", "This concert isn't published yet");
+    if (!isPaused) await checkNotBlocked(transaction, found.organizerId);
     // Again, now that the concert is locked: a colleague may have changed it just before.
     const chosen = await findOffer();
     if (!chosen) throw notFound;
@@ -269,6 +283,44 @@ function checkMay(
     throw refusal("forbidden", "Your role doesn't allow this");
 }
 
+async function checkNotBlocked(db: Db, organizerId: string) {
+  const standing = await findOrganizerStanding(db, organizerId);
+  if (standing.isBlocked)
+    throw refusal("organizerBlocked", "This organiser is blocked");
+  return standing;
+}
+
+/** An own organiser's concerts stay, so there is a limit on those that are not over. */
+async function checkRoom(
+  db: Db,
+  now: Date,
+  organizerId: string,
+): Promise<void> {
+  // One after the other, so that two at once can't both take the last place.
+  await lockOrganizerConcerts(db, organizerId);
+  const current = await db
+    .select({ id: musicEvent.id })
+    .from(musicEvent)
+    .where(
+      and(
+        eq(musicEvent.organizerId, organizerId),
+        or(isNull(musicEvent.datePublished), isUpcoming(now)),
+      ),
+    )
+    .limit(mostOfOwn);
+  if (current.length >= mostOfOwn)
+    throw refusal(
+      "concertLimit",
+      `An organiser can have ${mostOfOwn} concerts that are not over`,
+    );
+}
+
+/** Held until the transaction ends. */
+const lockOrganizerConcerts = (db: Db, organizerId: string) =>
+  db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${organizerId}, 0))`,
+  );
+
 function checkVersion(found: { version: number }, version: number): void {
   if (found.version !== version)
     throw refusal("changedMeanwhile", "A colleague changed this concert");
@@ -277,7 +329,12 @@ function checkVersion(found: { version: number }, version: number): void {
 type Draft = Awaited<ReturnType<typeof read>>;
 
 /** Checks the input, and turns it into what the tables need. */
-async function read(db: Db, now: Date, input: MusicEventInput) {
+async function read(
+  db: Db,
+  now: Date,
+  input: MusicEventInput,
+  isListed: boolean,
+) {
   const groupIds = input.performerIds.map((id) => readId("MusicGroup", id));
   const groups = await db
     .select()
@@ -298,11 +355,17 @@ async function read(db: Db, now: Date, input: MusicEventInput) {
     performersExist: performers.map(Boolean),
     place: location,
   });
+  // A demo organiser has no free text: everybody can use it (RFC-004, section 4).
+  if (isListed && input.name != null)
+    throw wrongField("name", "A demo organiser takes the name of the main act");
+  const name =
+    input.name == null
+      ? performers[0]!.name
+      : checkText("name", input.name, { min: 1, max: 100 });
   return {
     fields: {
       placeId: location!.id,
-      // The name of the main act: no free text (RFC-004, section 4).
-      name: performers[0]!.name,
+      name,
       doorTime: input.doorTime ?? null,
       startDate: input.startDate,
       endDate: input.endDate ?? null,

@@ -10,12 +10,16 @@ import {
 import {
   addOrganizations,
   addRegisteredUser,
+  endPlatformRoles,
   findOrganizer,
+  findPlatform,
   hasOrganizations,
   isRegistered,
+  restoreDemoRole,
 } from "../modules/identity/index.ts";
 import { addStock, addStockPools } from "../modules/inventory/index.ts";
-import { demoAccounts } from "./accounts.ts";
+import { demoAccounts, platformAccounts, platformName } from "./accounts.ts";
+import { loadExamples } from "./examples.ts";
 import {
   demoConcerts,
   organizers,
@@ -31,7 +35,7 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
 
   const organizerIds = new Map<string, string>();
   for (const name of Object.values(organizers)) {
-    const [id] = await addOrganizations(db, [{ name }]);
+    const [id] = await addOrganizations(db, [{ name, isListed: true }]);
     organizerIds.set(name, id as string);
   }
   const placeIds = new Map<VenueKey, string>();
@@ -55,6 +59,7 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
       {
         ...event,
         organizerId: organizerIds.get(organizer) as string,
+        isListed: true,
         placeId: placeIds.get(venue) as string,
       },
     ])) as [string];
@@ -92,6 +97,7 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
       })),
     );
   }
+  await loadExamples(db, now, { placeIds, groupIds });
   return concerts.length;
 }
 
@@ -111,12 +117,31 @@ function soldOf(
 }
 
 /** Adds the accounts that are missing, also next to concerts that exist. Returns how many. */
-export async function loadDemoAccounts(db: Db): Promise<number> {
+export async function loadDemoAccounts(
+  db: Db,
+  { platform = false }: { platform?: boolean } = {},
+): Promise<number> {
   let added = 0;
-  for (const { organizer, ...account } of demoAccounts) {
-    const organizerId = await findOrganizer(db, organizer);
-    if (!organizerId || (await isRegistered(db, account.email))) continue;
-    await addRegisteredUser(db, { ...account, organizerId });
+  if (!platform)
+    await endPlatformRoles(
+      db,
+      platformAccounts.map((one) => one.email),
+    );
+  for (const { organizer, ...account } of [
+    ...demoAccounts,
+    ...(platform ? platformAccounts : []),
+  ]) {
+    const organizerId =
+      organizer === platformName
+        ? await findPlatform(db, platformName)
+        : await findOrganizer(db, organizer);
+    if (!organizerId) continue;
+    if (await isRegistered(db, account.email)) {
+      if (organizer === platformName)
+        await restoreDemoRole(db, account.email, organizerId, account.roleName);
+      continue;
+    }
+    await addRegisteredUser(db, { ...account, organizerId, isShared: true });
     added += 1;
   }
   return added;

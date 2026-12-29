@@ -115,13 +115,24 @@ type MusicEventPage @cacheControl(maxAge: 10, scope: PUBLIC) {
   nextCursor: String
 }
 
-"Someone who works for an organiser. A guest is never shown as a User."
+"An account. A guest is never shown as a User."
 type User @cacheControl(maxAge: 0, scope: PRIVATE) {
   id: ID!
   name: String!
   email: String!
   "Where this user works now."
   organizationRole: [OrganizationRole!]!
+  "A demo account that every visitor may use. It can't buy tickets, or change its password."
+  isShared: Boolean!
+  "Null for everybody except support and admin."
+  platformRole: PlatformRole
+}
+
+"What someone may do for every organiser."
+type PlatformRole @cacheControl(maxAge: 0, scope: PRIVATE) {
+  "support or admin."
+  roleName: String!
+  permissions: [String!]!
 }
 
 type OrganizationRole @cacheControl(maxAge: 0, scope: PRIVATE) {
@@ -182,11 +193,46 @@ type OrganizerOffer @cacheControl(maxAge: 0, scope: PRIVATE) {
   sales: TicketSales!
 }
 
+"An account, as support and admin see it."
+type PlatformUser @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  name: String!
+  email: String!
+  dateCreated: DateTime!
+  isBlocked: Boolean!
+  organizer: [PlatformOrganizer!]!
+}
+
+"An organiser, as support and admin see it."
+type PlatformOrganizer @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  name: String!
+  dateCreated: DateTime!
+  isBlocked: Boolean!
+}
+
+type PlatformOrganizerPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  organizers: [PlatformOrganizer!]!
+  "Pass it as \"after\" for the next page. Null on the last page."
+  nextCursor: String
+}
+
+"An order, as support and admin see it."
+type PlatformOrder @cacheControl(maxAge: 0, scope: PRIVATE) {
+  order: Order!
+  "Null when a guest has not tried to pay yet."
+  customerEmail: String
+  "The account that this order is in, or null."
+  account: PlatformUser
+}
+
 "A concert, as its organiser sees it. Also a draft."
 type OrganizerMusicEvent @cacheControl(maxAge: 0, scope: PRIVATE) {
   id: ID!
-  "The name of the main act."
+  "The name of the main act, unless an own organiser chose another."
   name: String!
+  "False: only someone with the link finds it. True for our demo organisers."
+  isListed: Boolean!
   "Goes up with every change of the draft. A change must carry the version that the user saw."
   version: Int!
   eventStatus: EventStatus!
@@ -291,7 +337,7 @@ type OrderItem @cacheControl(maxAge: 0, scope: PRIVATE) {
   tickets: [Ticket!]!
 }
 
-"One purchase, for one concert. Only the customer who placed it can see it."
+"One purchase, for one concert. Its customer sees it, and the account that it is also in."
 type Order @cacheControl(maxAge: 0, scope: PRIVATE) {
   id: ID!
   dateCreated: DateTime!
@@ -359,6 +405,12 @@ type OrderPage @cacheControl(maxAge: 0, scope: PRIVATE) {
 }
 
 type Query {
+  "Needs User.view. Null when no account has exactly this address."
+  platformUser(email: String!): PlatformUser
+  "Needs Order.view. Null when there is no such order."
+  platformOrder(id: ID!): PlatformOrder
+  "Needs Organization.view. The newest first."
+  platformOrganizers(first: Int! = 20, after: String): PlatformOrganizerPage!
   "Asks each part now. An answer at all means that the backend itself works."
   systemParts: [SystemPart!]!
   "Upcoming concerts, soonest first. A search finds them by name, artist, venue or city."
@@ -430,15 +482,15 @@ enum PaymentOutcome {
 
 input PayOrderInput {
   orderId: ID!
-  "Made up: only an address that ends in @example.com is accepted."
-  email: String!
+  "A guest must send it, and only an address that ends in @example.com. Leave it out with an account."
+  email: String
   outcome: PaymentOutcome!
 }
 
 input ResendConfirmationInput {
   orderId: ID!
-  "Made up: only an address that ends in @example.com is accepted."
-  email: String!
+  "A guest must send it, and only an address that ends in @example.com. Leave it out with an account."
+  email: String
 }
 
 input OfferInput {
@@ -453,8 +505,59 @@ input OfferInput {
   validThrough: DateTime
 }
 
+input SignUpInput {
+  name: String!
+  "Made up: only an address that ends in @example.com is accepted."
+  email: String!
+  "15 to 128 characters."
+  passphrase: String!
+  "Whether the orders of this guest also go into the account. We ask only here."
+  addsGuestOrders: Boolean!
+}
+
+input ChangePasswordInput {
+  currentPassphrase: String!
+  newPassphrase: String!
+}
+
+input RequestPasswordResetInput {
+  email: String!
+}
+
+input ResetPasswordInput {
+  "From the link in the email."
+  code: String!
+  newPassphrase: String!
+}
+
+input CreateOrganizerInput {
+  name: String!
+}
+
+input BlockUserInput {
+  userId: ID!
+  reason: String!
+}
+
+input UnblockUserInput {
+  userId: ID!
+  reason: String!
+}
+
+input BlockOrganizerInput {
+  organizerId: ID!
+  reason: String!
+}
+
+input UnblockOrganizerInput {
+  organizerId: ID!
+  reason: String!
+}
+
 "Everything about a draft. A change replaces all of it, so also send what stays the same."
 input MusicEventInput {
+  "Only for an own organiser, 1 to 100 characters. Null: the name of the main act."
+  name: String
   "1 to 5 artists, the main act first. Each artist once."
   performerIds: [ID!]!
   placeId: ID!
@@ -497,6 +600,24 @@ input ResumeOfferInput {
 }
 
 type Mutation {
+  "Needs a guest session. Refuses with emailTaken or tooManyAttempts."
+  signUp(input: SignUpInput!): UserSession!
+  "Ends all other sessions of the caller. Refuses with signInFailed, signInBlocked, tooManyAttempts or sharedAccount."
+  changePassword(input: ChangePasswordInput!): Boolean!
+  "Always true, so it doesn't tell whether the account exists."
+  requestPasswordReset(input: RequestPasswordResetInput!): Boolean!
+  "Ends all sessions of the account, and starts none. Refuses with linkExpired or tooManyAttempts."
+  resetPassword(input: ResetPasswordInput!): Boolean!
+  "The caller becomes its owner. Refuses with organizerLimit or sharedAccount."
+  createOrganizer(input: CreateOrganizerInput!): Organization!
+  "Needs User.block. Blocking twice changes nothing."
+  blockUser(input: BlockUserInput!): PlatformUser!
+  "Needs User.block."
+  unblockUser(input: UnblockUserInput!): PlatformUser!
+  "Needs Organization.block. Blocking twice changes nothing."
+  blockOrganizer(input: BlockOrganizerInput!): PlatformOrganizer!
+  "Needs Organization.block."
+  unblockOrganizer(input: UnblockOrganizerInput!): PlatformOrganizer!
   "Starts a session of 7 days. With the token of a session, that one gets 7 days again."
   startGuestSession: GuestSession!
   "Holds the tickets for 10 minutes. Refuses with soldOut, notForSale, alreadyHolding or keyReused."
@@ -511,7 +632,7 @@ type Mutation {
   signIn(input: SignInInput!): UserSession!
   "Ends the session of the caller. True, also when there was none."
   signOut: Boolean!
-  "Saves a draft. The oldest concert that a visitor made disappears when there are more than 15."
+  "Saves a draft. At a demo organiser, the oldest concert of a visitor disappears when there are more than 15. Refuses with concertLimit or organizerBlocked."
   createMusicEvent(input: CreateMusicEventInput!): OrganizerMusicEvent!
   "Changes a draft. Refuses with alreadyPublished, changedMeanwhile or exampleConcert."
   updateMusicEvent(input: UpdateMusicEventInput!): OrganizerMusicEvent!

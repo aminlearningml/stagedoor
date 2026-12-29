@@ -1,31 +1,84 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../../database.ts";
-import { refusal } from "../../errors.ts";
-import { organization, user } from "./tables.ts";
+import { isRegisteredEmail, organization, user } from "./tables.ts";
 
 export { findLinkUser, makeLinkCode, revokeLinks } from "./order-links.ts";
 export { saveAuditEntry } from "./audit.ts";
-export { addRegisteredUser, findOrganizer } from "./add-user.ts";
+export {
+  addAccountWithoutPassword,
+  addOwner,
+  addRegisteredUser,
+  endPlatformRoles,
+  findOrganizer,
+  findPlatform,
+  restoreDemoRole,
+} from "./add-user.ts";
+export {
+  writePasswordReset,
+  type AddGuestOrders,
+  type SaveResetEmail,
+} from "./accounts.ts";
+export {
+  currentPlatformUser,
+  findOrganizerStanding,
+  findPlatformAccount,
+  suspendedOrganizers,
+} from "./organizations.ts";
 export { identityChanges, identityQueries } from "./resolvers.ts";
 export { findPermissions, isRegistered, type Permission } from "./roles.ts";
+export { checkEmail, checkText } from "./rules.ts";
 export {
+  currentCustomer,
   currentDashboardUser,
   currentGuest,
   findSessionUser,
 } from "./sessions.ts";
 
-/** Only made-up addresses, so we never send anything to a real inbox. */
-export function checkEmail(email: string): void {
-  if (!/^[a-z0-9._+-]{1,64}@example\.com$/i.test(email))
-    throw refusal("invalidInput", "Use an address that ends in @example.com");
-}
-
+/** Only of a guest: the address of an account never changes with an order. */
 export async function saveEmail(
   db: Db,
   userId: string,
   email: string,
 ): Promise<void> {
-  await db.update(user).set({ email }).where(eq(user.id, userId));
+  await db
+    .update(user)
+    .set({ email })
+    .where(and(eq(user.id, userId), eq(user.kind, "guest")));
+}
+
+/**
+ * The account that the browser of this guest knows, if it has this address: only then does a new
+ * order also go into the account (RFC-005, section 6).
+ */
+export async function findKnownAccount(
+  db: Db,
+  guestId: string,
+  email: string,
+): Promise<string | undefined> {
+  const [guest] = await db
+    .select({ accountUserId: user.accountUserId })
+    .from(user)
+    .where(eq(user.id, guestId));
+  if (!guest?.accountUserId) return undefined;
+  const [account] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(
+      and(eq(user.id, guest.accountUserId), isRegisteredEmail(sql`${email}`)),
+    );
+  return account?.id;
+}
+
+/** Null for a guest who has not tried to pay yet. */
+export async function findAnyEmail(
+  db: Db,
+  userId: string,
+): Promise<string | null> {
+  const [found] = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(eq(user.id, userId));
+  return found?.email ?? null;
 }
 
 export async function findEmail(db: Db, userId: string): Promise<string> {
@@ -61,6 +114,10 @@ export async function addOrganizations(
 }
 
 export async function hasOrganizations(db: Db): Promise<boolean> {
-  const rows = await db.select().from(organization).limit(1);
+  const rows = await db
+    .select()
+    .from(organization)
+    .where(eq(organization.kind, "organizer"))
+    .limit(1);
   return rows.length > 0;
 }

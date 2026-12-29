@@ -25,8 +25,10 @@ export const notification = pgTable(
     id: id(),
     dateCreated: moment("dateCreated").notNull().defaultNow(),
     recipientUserId: uuid("recipientUserId").notNull(),
-    template: text("template", { enum: ["orderPaid"] }).notNull(),
-    /** What it is about. For orderPaid, the order. */
+    template: text("template", {
+      enum: ["orderPaid", "passwordReset"],
+    }).notNull(),
+    /** What it is about. For orderPaid the order, for passwordReset the request. */
     subjectId: uuid("subjectId").notNull(),
   },
   (table) => [
@@ -35,7 +37,10 @@ export const notification = pgTable(
       table.template,
       table.subjectId,
     ),
-    check("Notification_template", sql`${table.template} in ('orderPaid')`),
+    check(
+      "Notification_template",
+      sql`${table.template} in ('orderPaid', 'passwordReset')`,
+    ),
   ],
 );
 
