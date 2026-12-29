@@ -178,7 +178,7 @@ const knownQueries = {
   shareTicket:
     "mutation($input: ShareTicketInput!) { shareTicket(input: $input) { code invitation { id invitationStatus seats { id } } } }",
   ticketLinks:
-    "query($id: ID!) { order(id: $id) { orderStatus orderedItem { tickets { id ticketStatus seat { id } invitation { id invitationStatus kind } } } } }",
+    "query($id: ID!) { order(id: $id) { orderStatus orderedItem { tickets { id ticketStatus isShareable seat { id } invitation { id invitationStatus kind } } } } }",
   setLanguage:
     "mutation($input: SetLanguageInput!) { setLanguage(input: $input) }",
   language: "{ currentUser { language } }",
