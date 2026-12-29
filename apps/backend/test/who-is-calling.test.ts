@@ -141,7 +141,9 @@ describe("a guest session", () => {
 
   it("is over after its last moment, and then a new guest starts", async () => {
     const { token } = await start();
-    await sql.query(`update "Session" set expires = now()`);
+    await sql.query(
+      `update "Session" set expires = now() - interval '1 second'`,
+    );
     expect(await findSessionUser(db, token)).toBeNull();
     expect((await start(token)).token).not.toBe(token);
   });
@@ -205,7 +207,9 @@ describe("a guest session", () => {
   it("stays over, also after a new guest started in its place", async () => {
     const { token } = await start();
     const oldGuest = await findSessionUser(db, token);
-    await sql.query(`update "Session" set expires = now()`);
+    await sql.query(
+      `update "Session" set expires = now() - interval '1 second'`,
+    );
     const next = await start(token);
     expect(await findSessionUser(db, next.token)).not.toBe(oldGuest);
     expect(await findSessionUser(db, token)).toBeNull();

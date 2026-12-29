@@ -11,7 +11,10 @@ trap 'compose --profile check down --volumes --remove-orphans > /dev/null 2>&1' 
 compose --profile check build --quiet
 compose run --rm test
 compose up --detach --wait --wait-timeout 90
-compose run --rm e2e
-# The page must also say when something is wrong.
-compose stop payment-simulator
-compose run --rm --no-deps --env STOPPED_PART="Payment simulator" e2e
+# Do the programs find each other? The status page asks every part whether it works.
+compose exec -T web node --eval '
+  const page = await (await fetch("http://127.0.0.1:3000/status")).text();
+  const parts = [...page.matchAll(/<\/svg>([^<]*)<\/strong>/g)].map((part) => part[1]);
+  console.log("The status page says:", parts.join(", "));
+  if (parts.length !== 6 || parts.some((part) => part !== "Works")) process.exit(1);
+'

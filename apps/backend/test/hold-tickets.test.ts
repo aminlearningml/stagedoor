@@ -537,6 +537,21 @@ describe("whose order it is", () => {
     expect((await concert.left()).types).toEqual([4]);
   });
 
+  it("finds nothing at an address that is no order, for a guest with an order", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [1]);
+    for (const id of [
+      "nothing-here",
+      "ord_01890000000070008000000000000000",
+      order!.id.replace("ord_", "con_"),
+    ])
+      expect(await office.ask("order", guest, { id })).toMatchObject({
+        order: null,
+        code: undefined,
+      });
+  });
+
   it.each([
     ["without a session", undefined],
     ["with a made-up token", "made-up"],
@@ -558,7 +573,9 @@ describe("whose order it is", () => {
     const concert = await office.concert([5]);
     const guest = await office.guest();
     const { order } = await office.place(guest, concert, [1]);
-    await office.sql.query(`update "Session" set expires = now()`);
+    await office.sql.query(
+      `update "Session" set expires = now() - interval '1 second'`,
+    );
     const answers = await Promise.all([
       office.place(guest, concert, [1]),
       office.cancel(guest, order!.id),

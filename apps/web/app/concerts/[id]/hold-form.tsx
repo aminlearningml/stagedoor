@@ -141,7 +141,12 @@ export function HoldForm({
   );
 }
 
-function Refusal({ answer: { code, orderId } }: { answer: ChangeAnswer }) {
+/** Why these tickets could not be held. Exported for its test. */
+export function Refusal({
+  answer: { code, orderId },
+}: {
+  answer: ChangeAnswer;
+}) {
   return (
     <Message isAlert>
       <p>{words(code)}</p>

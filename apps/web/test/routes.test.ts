@@ -1,0 +1,185 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as letGo } from "../app/api/orders/[id]/cancel/route.ts";
+import { POST as sendAgain } from "../app/api/orders/[id]/confirmation/route.ts";
+import { POST as pay } from "../app/api/orders/[id]/pay/route.ts";
+import { POST as hold } from "../app/api/orders/route.ts";
+import { POST as startSession } from "../app/api/session/route.ts";
+import { GET as openLink } from "../app/orders/[id]/open/route.ts";
+import { backendAnswers } from "./visit.ts";
+
+/** The cookies that came with the request, and those that the answer sets. */
+const cookies = new Map<string, string>();
+const setCookies: { name: string; value: string; options: object }[] = [];
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      cookies.has(name) ? { value: cookies.get(name) } : undefined,
+    set: (name: string, value: string, options: object) =>
+      void setCookies.push({ name, value, options }),
+  }),
+}));
+
+beforeEach(() => {
+  cookies.clear();
+  setCookies.length = 0;
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+const props = { params: Promise.resolve({ id: "ord_1" }) };
+const change = (origin?: string, body: object = {}) =>
+  new Request("http://inside:3000/api", {
+    method: "POST",
+    headers: { host: "stagedoor.example", ...(origin && { origin }) },
+    body: JSON.stringify(body),
+  });
+const ourSite = "https://stagedoor.example";
+
+/** Every change that a browser can ask for, with the name that the backend knows it by. */
+const changes = [
+  ["StartGuestSession", (request: Request) => startSession(request)],
+  ["PlaceOrder", (request: Request) => hold(request)],
+  ["CancelOrder", (request: Request) => letGo(request, props)],
+  ["PayOrder", (request: Request) => pay(request, props)],
+  ["ResendConfirmation", (request: Request) => sendAgain(request, props)],
+] as const;
+
+describe.each(changes)("%s", (name, send) => {
+  it.each([["https://elsewhere.example"], [undefined]])(
+    "is refused from %s, also for a guest, and never reaches the backend",
+    async (origin) => {
+      cookies.set("session", "my-token");
+      const asked = backendAnswers({});
+      expect((await send(change(origin))).status).toBe(403);
+      expect(asked).toEqual([]);
+      expect(setCookies).toEqual([]);
+    },
+  );
+
+  it("is asked for as the guest whose cookie came along, and as nobody else", async () => {
+    // The backend knows whose order it is, and says no.
+    const asked = backendAnswers({ [name]: "notFound" });
+    cookies.set("session", "my-token");
+    const refused = await send(change(ourSite, { token: "of-another" }));
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ code: "notFound" });
+    cookies.clear();
+    await send(change(ourSite));
+    expect(asked.map((one) => [one.name, one.headers.get("authorization")]))
+      // Without a cookie, also not with the link of an email.
+      .toEqual([
+        [name, "Bearer my-token"],
+        [name, null],
+      ]);
+  });
+});
+
+it("doesn't take the link of an email for a guest", async () => {
+  cookies.set("link", "a-code");
+  const asked = backendAnswers({ ResendConfirmation: "unauthenticated" });
+  const answer = await sendAgain(change(ourSite), props);
+  expect(await answer.json()).toEqual({ code: "unauthenticated" });
+  expect(asked[0]!.headers.get("x-link-code")).toBeNull();
+  expect(asked[0]!.headers.get("authorization")).toBeNull();
+});
+
+it.each([
+  ["a new visitor", ourSite, undefined, true],
+  ["a visitor without HTTPS", "http://stagedoor.example", undefined, false],
+  // Whose 7 days start again, or whose session is over and gets a new token.
+  ["a guest who comes back", ourSite, "old", true],
+])("keeps the session of %s in a cookie", async (_who, site, token, secure) => {
+  if (token) cookies.set("session", token);
+  const expires = "2027-07-17T18:00:00.000Z";
+  const asked = backendAnswers({
+    StartGuestSession: { startGuestSession: { token: "new", expires } },
+  });
+  expect((await startSession(change(site))).status).toBe(200);
+  expect(asked[0]!.headers.get("authorization")).toBe(
+    token ? `Bearer ${token}` : null,
+  );
+  expect(setCookies).toEqual([
+    {
+      name: "session",
+      value: "new",
+      options: {
+        expires: new Date(expires),
+        httpOnly: true,
+        sameSite: "lax",
+        secure,
+        path: "/",
+      },
+    },
+  ]);
+});
+
+describe("holding tickets", () => {
+  it.each([
+    ["paymentDue", false],
+    ["paid", false],
+    ["expired", true],
+    ["cancelled", true],
+  ])(
+    "answers with an order that is %s, ended: %s",
+    async (status, hasEnded) => {
+      backendAnswers({
+        PlaceOrder: { placeOrder: { id: "ord_1", orderStatus: status } },
+      });
+      const answer = await hold(change(ourSite));
+      expect(await answer.json()).toEqual({ orderId: "ord_1", hasEnded });
+    },
+  );
+
+  it("names the order of a guest who already holds tickets", async () => {
+    cookies.set("session", "my-token");
+    const asked = backendAnswers({
+      PlaceOrder: "alreadyHolding",
+      OpenOrder: { openOrder: { id: "ord_9" } },
+    });
+    const answer = await hold(change(ourSite, { musicEventId: "con_1" }));
+    expect(await answer.json()).toEqual({
+      code: "alreadyHolding",
+      orderId: "ord_9",
+    });
+    expect(asked[1]!.variables).toEqual({ musicEventId: "con_1" });
+  });
+});
+
+describe("the link in an email", () => {
+  it.each([
+    ["?code=Abc_1-2", "Abc_1-2"],
+    ["", "none"],
+    ["?code=", "none"],
+    ["?code=%0d%0aa=b", "none"],
+    [`?code=${"a".repeat(101)}`, "none"],
+  ])(
+    "with %j goes on without its code, which is kept as %s",
+    async (search, kept) => {
+      const asked = backendAnswers({});
+      const answer = await openLink(
+        new Request(`http://inside:3000/orders/ord_1/open${search}`),
+        props,
+      );
+      expect(answer.status).toBe(303);
+      expect(answer.headers.get("location")).toBe("/orders/ord_1");
+      expect(answer.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(setCookies).toEqual([
+        {
+          name: "link",
+          value: kept,
+          options: {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: false,
+            path: "/orders/ord_1",
+          },
+        },
+      ]);
+      // So a program that checks links in emails changes nothing.
+      expect(asked).toEqual([]);
+    },
+  );
+});
