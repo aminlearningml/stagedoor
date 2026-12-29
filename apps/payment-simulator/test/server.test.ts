@@ -24,6 +24,7 @@ function start(file: string) {
       const { status } = (await response.json()) as { status?: string };
       return [response.status, status];
     },
+    body: async (path: string) => (await fetch(url + path)).json(),
     health: () => fetch(`${url}/health`),
     stop: () => {
       server.close();
@@ -117,6 +118,15 @@ describe("a payment", () => {
     const { send } = simulator;
     expect((await send("PUT", "/payments/pay_1", body))[0]).toBe(400);
     expect((await send("GET", "/payments/pay_1"))[0]).toBe(404);
+  });
+});
+
+it("says how much was paid", async () => {
+  await simulator.send("PUT", "/payments/pay_1", payment("succeed", 1050));
+  expect(await simulator.body("/payments/pay_1")).toEqual({
+    id: "pay_1",
+    status: "paid",
+    amountInCents: 1050,
   });
 });
 

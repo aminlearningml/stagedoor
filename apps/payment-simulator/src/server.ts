@@ -145,7 +145,15 @@ const requestError: ErrorRequestHandler = (
   }
   const status =
     error instanceof Error && "status" in error ? Number(error.status) : 500;
-  if (status >= 500) console.error(error);
+  if (status >= 500)
+    console.log(
+      JSON.stringify({
+        time: new Date().toISOString(),
+        level: "error",
+        message: "request failed",
+        error: error instanceof Error ? error.stack : String(error),
+      }),
+    );
   refuse(
     response,
     status,

@@ -9,6 +9,8 @@ It stands in for an outside payment provider ([ADR-002](../../docs/adr/002-parts
 | `POST /payments/<id>/cancel` | Makes sure that an ID it never received can't pay later. A known ID keeps its answer |
 | `PUT /refunds/<id>` | Refunds: `{"paymentId": "…", "amountInCents": 5000}`. The answer is `complete` or `failed` |
 
+A known ID with another amount, currency or payment gets a 409. That says nothing about the first request: it may have paid.
+
 It keeps what it did in the file that `PAYMENTS_FILE` names, one line per payment or refund.
 
 | To | Run, at the top of the repo |

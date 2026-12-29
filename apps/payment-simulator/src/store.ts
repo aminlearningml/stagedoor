@@ -5,7 +5,7 @@ import {
   ftruncateSync,
   openSync,
   readFileSync,
-  writeSync,
+  writeFileSync,
 } from "node:fs";
 
 export interface Payment {
@@ -61,7 +61,7 @@ export function openStore(file: string) {
     save<Row extends Payment | Refund>(row: Row): Row {
       const line = Buffer.from(`${JSON.stringify(row)}\n`);
       try {
-        writeSync(opened, line);
+        writeFileSync(opened, line); // All of it, or an error.
         fsyncSync(opened);
       } catch (error) {
         // Half a line would spoil the next one.
