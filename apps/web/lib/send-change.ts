@@ -1,0 +1,24 @@
+/** What our own server answered. "noAnswer" means that the change may have been made. */
+export interface ChangeAnswer {
+  code?: string;
+  orderId?: string | null;
+  hasEnded?: boolean;
+}
+
+/** Sends a change from the browser to our own server. Never throws. */
+export async function sendChange(
+  address: string,
+  body: object = {},
+): Promise<ChangeAnswer> {
+  try {
+    const response = await fetch(address, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return (await response.json()) as ChangeAnswer;
+  } catch {
+    return { code: "noAnswer" };
+  }
+}

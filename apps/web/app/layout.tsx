@@ -4,6 +4,7 @@ import "../styles/base.css";
 import { GeistSans } from "geist/font/sans";
 import type { ReactNode } from "react";
 import { DemoBand } from "../components/demo-band.tsx";
+import { Language } from "../components/language.tsx";
 import { productName } from "../lib/product.ts";
 
 // Every title says "demo", and search engines are asked not to list any page (RFC-001).
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <aside aria-label="About this website">
           <DemoBand />
         </aside>
-        {children}
+        <Language>{children}</Language>
       </body>
     </html>
   );

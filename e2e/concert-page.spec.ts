@@ -228,8 +228,9 @@ test("asks search engines not to list a concert", async ({ page }) => {
   );
 });
 
-test("has no Buy button yet", async ({ page }) => {
-  await page.goto(await addressOf("Juniper & the Tides"));
+test("has nothing to press while a concert is postponed", async ({ page }) => {
+  await page.goto(await addressOf("Sunder Lane"));
+  await expect(page.getByText("Sale paused").first()).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
 });
 

@@ -6,9 +6,14 @@ import { RowList } from "../../../components/row-list.tsx";
 import { Status } from "../../../components/status.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { ZoneNote } from "../../../components/zone-note.tsx";
-import { concertNews, offerLabel } from "../../../lib/concert-words.ts";
+import {
+  concertNews,
+  isForSale,
+  offerLabel,
+} from "../../../lib/concert-words.ts";
 import { findConcert, type Concert } from "../../../lib/concert.ts";
-import { formatDay, formatPrice, formatTime } from "../../../lib/format.ts";
+import { formatDay, formatTime } from "../../../lib/format.ts";
+import { HoldForm } from "./hold-form.tsx";
 
 // Asked on every visit. lib/concert.ts decides how long an answer is kept.
 export const dynamic = "force-dynamic";
@@ -47,17 +52,17 @@ export default async function ConcertPage({ params }: Props) {
       )}
       <RowList rows={facts(concert)} />
       <h2>Tickets</h2>
-      <RowList
-        rows={concert.offers.map((offer) => {
+      <HoldForm
+        concertId={concert.id}
+        ticketTypes={concert.offers.map((offer) => {
           const label = offerLabel(offer, location.timeZone);
           return {
-            label: offer.name,
-            value: (
-              <span>
-                {label && <Status tone={label.tone}>{label.words}</Status>}{" "}
-                {formatPrice(offer.priceInCents, offer.priceCurrency)}
-              </span>
-            ),
+            id: offer.id,
+            name: offer.name,
+            priceInCents: offer.priceInCents,
+            priceCurrency: offer.priceCurrency,
+            isForSale: isForSale(offer),
+            label: label && <Status tone={label.tone}>{label.words}</Status>,
           };
         })}
       />

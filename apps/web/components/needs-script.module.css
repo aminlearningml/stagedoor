@@ -1,0 +1,13 @@
+.otherwise {
+  display: none;
+}
+
+@media (scripting: none) {
+  .needsScript {
+    display: none;
+  }
+
+  .otherwise {
+    display: block;
+  }
+}

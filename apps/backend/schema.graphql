@@ -101,7 +101,7 @@ type MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC) {
   offers: [Offer!]!
   "soldOut, limitedAvailability or inStock. Null when no ticket type is open for sale any more."
   availability: OfferAvailability
-  "The lowest price of the types whose sale has not ended."
+  "The lowest price of the types that can be bought now. If there are none, of those whose sale has not ended."
   lowPriceInCents: Int
   lowPrice: String
   priceCurrency: String

@@ -31,6 +31,11 @@ export function offerLabel(
   }
 }
 
+/** Whether someone can hold this ticket type now, as far as we know. The backend decides. */
+export const isForSale = (offer: Concert["offers"][number]): boolean =>
+  offer.availability === "inStock" ||
+  offer.availability === "limitedAvailability";
+
 /** What is different about this concert, if anything. */
 export function concertNews(concert: Concert): Label | null {
   if (concert.eventStatus === "cancelled")

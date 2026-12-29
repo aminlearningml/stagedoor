@@ -173,8 +173,13 @@ export async function complete(
         ),
       }));
     const open = shown.filter((row) => row.availability !== "saleEnded");
-    // Sorted by price, so the first is the lowest.
-    const lowest = open[0];
+    // Sorted by price, so the first is the lowest. What nobody can buy now counts only when
+    // there is nothing else (RFC-002).
+    const lowest =
+      open.find(
+        ({ availability }) =>
+          availability === "inStock" || availability === "limitedAvailability",
+      ) ?? open[0];
     return {
       id: event.id,
       name: event.name,

@@ -508,3 +508,37 @@ describe("a postponed concert", () => {
     ]);
   });
 });
+
+describe("the lowest price", () => {
+  it.each<[string, Ticket[], string | null]>([
+    [
+      "leaves out what is sold out, paused or not on sale yet",
+      [
+        { name: "a", cents: 1000, left: 0 },
+        { name: "b", cents: 1500, status: "paused" },
+        { name: "c", cents: 2000, from: 1 },
+        { name: "d", cents: 2500 },
+        { name: "e", cents: 3000 },
+      ],
+      "25.00",
+    ],
+    [
+      "counts every type whose sale hasn't ended, when none can be bought",
+      [
+        { name: "a", cents: 1000, through: -1, from: -2 },
+        { name: "b", cents: 1500, left: 0 },
+        { name: "c", cents: 2000, status: "paused" },
+      ],
+      "15.00",
+    ],
+    [
+      "is nothing when every sale has ended",
+      [{ name: "a", cents: 1000, through: -1, from: -2 }],
+      null,
+    ],
+  ])("%s", async (name, tickets, expected) => {
+    await concert(name, { tickets });
+    const [found] = (await list({ search: name })).musicEvents;
+    expect(found?.lowPrice).toBe(expected);
+  });
+});

@@ -17,22 +17,49 @@ export function appKeyHeader(): { "x-app-key": string } {
   return { "x-app-key": appKey };
 }
 
-/** Asks the backend one of the known queries. Throws when there is no usable answer. */
+// Answers that belong to normal use. Anything else is worth a line in the log.
+const usual = new Set([
+  "unauthenticated",
+  "notFound",
+  "soldOut",
+  "notForSale",
+  "alreadyHolding",
+  "orderClosed",
+]);
+
+/**
+ * Asks the backend one of the known queries, or sends it a known change. Throws when there is
+ * no usable answer.
+ */
 export async function askBackend<Data, Variables>(
   query: TypedDocumentString<Data, Variables>,
   variables: Variables,
+  { token, isChange = false }: { token?: string; isChange?: boolean } = {},
 ): Promise<Data> {
   const backendUrl = process.env["BACKEND_URL"];
   if (!backendUrl) throw new Error("The setting BACKEND_URL is missing");
   const url = new URL("/graphql", backendUrl);
-  url.searchParams.set("id", query["__meta__"]!["hash"] as string);
-  url.searchParams.set("variables", JSON.stringify(variables));
+  const id = query["__meta__"]!["hash"] as string;
+  if (!isChange) {
+    url.searchParams.set("id", id);
+    url.searchParams.set("variables", JSON.stringify(variables));
+  }
   try {
     const response = await fetch(url, {
       cache: "no-store",
-      headers: appKeyHeader(),
+      headers: {
+        ...appKeyHeader(),
+        ...(token && { authorization: `Bearer ${token}` }),
+        ...(isChange && { "content-type": "application/json" }),
+      },
+      ...(isChange && {
+        method: "POST",
+        body: JSON.stringify({ id, variables }),
+      }),
       signal: AbortSignal.timeout(5000),
     });
+    // Not about the visitor: a visitor without a session gets a code in a normal answer.
+    if (response.status === 401) throw new Error("the app key is refused");
     const body = (await response.json()) as {
       data?: Data | null;
       errors?: { extensions?: { code?: string } }[];
@@ -41,6 +68,8 @@ export async function askBackend<Data, Variables>(
     const code = body.errors?.[0]?.extensions?.code;
     throw new BackendRefused(code);
   } catch (error) {
+    if (error instanceof BackendRefused && usual.has(error.code ?? ""))
+      throw error;
     // A failed fetch says why only in its cause.
     const cause =
       error instanceof Error && error.cause instanceof Error

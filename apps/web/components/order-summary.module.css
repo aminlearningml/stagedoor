@@ -1,0 +1,25 @@
+.summary {
+  padding: var(--space-16);
+  background: var(--surface);
+  border-radius: var(--corner);
+  font-variant-numeric: tabular-nums;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin: 0;
+  padding: var(--space-4) 0;
+  overflow-wrap: anywhere;
+}
+
+.total {
+  font-weight: var(--weight-strong);
+}
