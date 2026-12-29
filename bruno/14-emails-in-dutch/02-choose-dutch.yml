@@ -1,0 +1,30 @@
+info:
+  name: Choose Dutch
+  type: graphql
+  seq: 2
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation SetLanguage($input: SetLanguageInput!) {
+        setLanguage(input: $input)
+      }
+    variables: '{ "input": { "language": "nl" } }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the guest now gets Dutch emails", () => {
+          expect(res.body.data.setLanguage).to.equal("nl");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,39 @@
+info:
+  name: Read the Dutch email
+  type: graphql
+  seq: 9
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Message($id: ID!) {
+        message(id: $id) {
+          id
+          toRecipient
+          subject
+          html
+          text
+          dateReceived
+        }
+      }
+    variables: '{ "id": "{{messageId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the whole email is in Dutch", () => {
+          const { text } = res.body.data.message;
+          expect(text).to.contain("Je hebt ");
+          expect(text).to.contain("Open je bestelling: ");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

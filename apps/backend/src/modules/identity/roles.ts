@@ -120,6 +120,7 @@ export async function findUser(db: Db, userId: string): Promise<User> {
     name: found.name,
     email: found.email,
     isShared: found.isShared,
+    language: found.language,
     platformRole: (await findPlatformRole(db, userId)) ?? null,
     organizationRole: await findRoles(db, userId),
   };

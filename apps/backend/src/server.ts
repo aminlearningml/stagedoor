@@ -16,7 +16,11 @@ import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
-import { billingChanges, billingQueries } from "./modules/billing/index.ts";
+import {
+  billingChanges,
+  billingQueries,
+  currentSettings,
+} from "./modules/billing/index.ts";
 import {
   catalogChanges,
   catalogQueries,
@@ -83,6 +87,8 @@ export async function createServer(options: {
         saveResetEmail: (transaction, request) =>
           savePasswordReset(transaction, options.sendSoon, request),
         demoLogins,
+        siteLanguages: async () =>
+          (await currentSettings(options.db)).languages,
       }),
       ...teamChanges(options.db),
       ...invitationChanges(options.db, options.sendSoon),

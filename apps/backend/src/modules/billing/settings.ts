@@ -5,11 +5,9 @@ import type {
   ChangePlatformSettingsInput,
   PlatformSettings,
 } from "../../generated/graphql.ts";
+import { translated } from "../../texts/index.ts";
 import { checkText, saveAuditEntry } from "../identity/index.ts";
 import { currencyFee, musicEventTerms, platformSettings } from "./tables.ts";
-
-/** Only languages that have all their texts. */
-const translated = ["en"];
 
 export async function currentSettings(db: Db): Promise<PlatformSettings> {
   const [newest] = await db

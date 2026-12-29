@@ -78,6 +78,8 @@ export const user = pgTable(
     email: text("email"),
     /** A demo account that every visitor may use. */
     isShared: boolean("isShared").notNull().default(false),
+    /** For the emails. A guest and an account each choose their own (RFC-007, section 12). */
+    language: text("language").notNull().default("en"),
     userStatus: text("userStatus", { enum: ["active", "disabled"] })
       .notNull()
       .default("active"),

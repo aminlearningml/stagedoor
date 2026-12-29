@@ -164,6 +164,8 @@ type User @cacheControl(maxAge: 0, scope: PRIVATE) {
   organizationRole: [OrganizationRole!]!
   "A demo account that every visitor may use. It can't buy tickets, or change its password."
   isShared: Boolean!
+  "Such as en or nl. Emails come in it."
+  language: String!
   "Null for everybody except support and admin."
   platformRole: PlatformRole
 }
@@ -971,6 +973,8 @@ type Mutation {
   resumeDiscountCode(input: ResumeDiscountCodeInput!): DiscountCode!
   "Needs PayoutAccount.edit. Refuses with sharedAccount."
   setPayoutAccount(input: SetPayoutAccountInput!): PayoutAccount!
+  "For a guest or an own account. Returns the language."
+  setLanguage(input: SetLanguageInput!): String!
 }
 
 "rescheduled: another date, and maybe another venue. placeChanged: only another venue."
@@ -1347,4 +1351,9 @@ input SetPayoutAccountInput {
   holderName: String!
   "Made up: TEST and 8 digits. Anything else is refused, so no real number gets in."
   accountNumber: String!
+}
+
+input SetLanguageInput {
+  "One of siteSettings.languages. Otherwise invalidInput."
+  language: String!
 }

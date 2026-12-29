@@ -27,9 +27,13 @@ export function nextClockChange(timeZone: string, moment: Date): string {
   return change.toPlainDate().toString();
 }
 
-/** Such as "Saturday 10 July 2027", on the calendar of the venue. */
-export const dayInWords = (timeZone: string, moment: Date): string =>
-  new Intl.DateTimeFormat("en-GB", {
+/** Such as "Saturday 10 July 2027", on the calendar of the venue, in the words of the locale. */
+export const dayInWords = (
+  locale: string,
+  timeZone: string,
+  moment: Date,
+): string =>
+  new Intl.DateTimeFormat(locale, {
     timeZone,
     weekday: "long",
     day: "numeric",
@@ -40,8 +44,12 @@ export const dayInWords = (timeZone: string, moment: Date): string =>
     .replace(",", "");
 
 /** Such as "20:00", on the clock of the venue. */
-export const timeInWords = (timeZone: string, moment: Date): string =>
-  new Intl.DateTimeFormat("en-GB", {
+export const timeInWords = (
+  locale: string,
+  timeZone: string,
+  moment: Date,
+): string =>
+  new Intl.DateTimeFormat(locale, {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
