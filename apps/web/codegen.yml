@@ -12,3 +12,5 @@ generates:
       documentMode: string
       useTypeImports: true
       enumsAsTypes: true
+      scalars:
+        DateTime: string

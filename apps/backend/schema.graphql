@@ -88,6 +88,8 @@ type MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC) {
   name: String!
   eventStatus: EventStatus!
   doorTime: DateTime
+  "By the database's clock. The old date of a postponed concert doesn't count."
+  hasStarted: Boolean!
   "For a postponed concert this is the old date, which is no longer the date."
   startDate: DateTime!
   endDate: DateTime

@@ -1,0 +1,19 @@
+.drawing {
+  display: block;
+  width: 100%;
+  height: var(--drawing-height);
+  background: var(--surface);
+  border-radius: var(--corner);
+}
+
+.action {
+  fill: var(--action);
+}
+
+.quiet {
+  fill: var(--text-quiet);
+}
+
+.line {
+  fill: var(--line);
+}
