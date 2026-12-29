@@ -78,6 +78,7 @@ In schema.org a name with "date" can include a time, and ours always does. A dat
 | **ID in the database** | A UUID. We use version 7, which sorts by time, so new rows stay together in an index | `0198c2f0-7b3e-…` |
 | **ID outside the database,** such as in the API, an address or a log | A prefix of three letters, an underscore, and the UUID without hyphens. The prefix comes from the everyday word and isn't the table's name. The list is in `apps/backend/src/ids.ts`. An ID with another prefix, or none, is not found | `con_0198c2f07b3e…` |
 | **Secret code,** such as in a ticket or a link | Fully random, never an ID, because version 7 shows when it was made | `ticketToken` |
+| **Fake key or password,** such as in `compose.yaml` or a test | Must not look like a real one, so no scanner or reader takes it for a leak. It says in plain words that it is fake, and has no company's prefix such as `sk_` or `whsec_` | `only-for-your-own-computer` |
 | **Country and language** | ISO 3166-1 and BCP 47 | `NL`, `nl-NL` |
 | **Unknown or not there** | `null`, never an empty text or 0 | `"dateSent": null` |
 
