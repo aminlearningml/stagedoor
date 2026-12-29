@@ -493,7 +493,7 @@ describe("the database", () => {
 });
 
 describe("a postponed concert", () => {
-  it("stays listed and on sale when its old date has passed", async () => {
+  it("stays listed when its old date has passed, with its sale paused", async () => {
     await concert("Waiting for a date", {
       start: inDays(-3),
       status: "postponed",
@@ -503,5 +503,8 @@ describe("a postponed concert", () => {
       eventStatus: "postponed",
       availability: "inStock",
     });
+    expect(found?.offers.map((offer) => offer.availability)).toEqual([
+      "salePaused",
+    ]);
   });
 });
