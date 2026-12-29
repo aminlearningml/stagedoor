@@ -1,4 +1,5 @@
 // A customer shares a ticket that they bought, to pay or as a gift (RFC-007, section 11).
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeId } from "../src/ids.ts";
 import { saveTerms } from "../src/modules/billing/index.ts";
@@ -383,5 +384,97 @@ describe("after a move", () => {
     expect(await refunds(of)).toEqual([
       { of: 2 * paid, reason: "eventMoved", amount: paid },
     ]);
+  });
+});
+
+describe("the emails and the link of the customer", () => {
+  it("sends those about a shared ticket to the corrected address too", async () => {
+    const of = await bought();
+    const noa = await office.guest();
+    const made = await takenBy(
+      noa,
+      (await link(of, "gift")).code,
+      "noa@example.com",
+    );
+    const [own] = await ticketsOf(noa, made.id);
+    await ask(noa, made.id, own!.id);
+    const waiting = await data<{
+      refundRequests: { request: { id: string } }[];
+    }>("organizerRequests", of.owner, { organizerId: of.organizerId });
+    await code("accept", of.owner, {
+      refundRequestId: waiting.refundRequests[0]!.request.id,
+    });
+    // Ben's confirmation bounced, while the two other emails still wait.
+    await office.sql.query(
+      `update "Message" m set "messageStatus" = 'bounced', "dateSent" = now(), "nextAttemptDate" = null
+       from "Notification" n, "Order" o
+       where n.id = m."notificationId" and n.template = 'orderPaid'
+         and o.id = n."subjectId" and o."musicEventId" = $1 and o."totalInCents" > 0`,
+      [of.at.uuid],
+    );
+    expect(
+      await code("resend", of.ben, {
+        orderId: of.orderId,
+        email: "right@example.com",
+      }),
+    ).toBeUndefined();
+    const { rows } = await office.sql.query(
+      `select n.template, m."toRecipient" from "Message" m
+       join "Notification" n on n.id = m."notificationId"
+       where n.template in ('ticketShared', 'giftRefunded')
+         and n."recipientUserId" = (select "customerId" from "Order"
+           where "musicEventId" = $1 and "totalInCents" > 0)
+       order by n.template`,
+      [of.at.uuid],
+    );
+    expect(rows).toEqual([
+      { template: "giftRefunded", toRecipient: "right@example.com" },
+      { template: "ticketShared", toRecipient: "right@example.com" },
+    ]);
+  });
+
+  it("names no amount while a gift still has to come back", async () => {
+    const of = await bought();
+    const noa = await office.guest();
+    const made = await takenBy(
+      noa,
+      (await link(of, "gift")).code,
+      "noa@example.com",
+    );
+    await mails();
+    // Someone is busy with Noa's order, so the job leaves it for its next run.
+    const busy = new pg.Client({ connectionString: office.url });
+    await busy.connect();
+    await busy.query("begin");
+    await busy.query(
+      `select 1 from "Order" where "musicEventId" = $1 and "totalInCents" = 0 for update`,
+      [of.at.uuid],
+    );
+    const before = office.emails.accepted.size;
+    await cancel(of);
+    const early = (await mails()).slice(before).map((one) => one.text);
+    expect(early).toHaveLength(1);
+    expect(early[0]).toContain("Your money comes back.");
+    expect(early[0]).not.toContain("€");
+    await busy.query("rollback");
+    await busy.end();
+    await office.handleChanges();
+    expect((await orderOf(noa, made.id)).orderStatus).toBe("cancelled");
+  });
+
+  it("is still theirs to see after they sign up", async () => {
+    const of = await bought();
+    await link(of);
+    const { token } = await data<{ token: string }>("signUp", of.ben, {
+      input: {
+        name: "Ben",
+        email: `ben-${crypto.randomUUID()}@example.com`,
+        passphrase: "a long enough passphrase",
+        addsGuestOrders: true,
+      },
+    });
+    expect((await ticketsOf(token, of.orderId))[0]).toMatchObject({
+      invitation: { invitationStatus: "open" },
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import { refusal } from "../../errors.ts";
 import { revokeLinks, saveEmail } from "../identity/index.ts";
@@ -9,8 +9,13 @@ import {
   type SendSoon,
 } from "../notifications/index.ts";
 import { isOf } from "./queries.ts";
-import { order, payment, refund, refundRequest } from "./tables.ts";
-import { findLinks } from "./transfers.ts";
+import {
+  order,
+  payment,
+  refund,
+  refundRequest,
+  ticketInvitation,
+} from "./tables.ts";
 
 /** Sends the confirmation to another address, after it bounced or failed (RFC-003). */
 export async function sendConfirmationAgain(
@@ -34,10 +39,16 @@ export async function sendConfirmationAgain(
       .where(eq(refundRequest.orderId, orderId));
     // And those about shared tickets: their subject is the link or the refund.
     const tickets = await findTickets(transaction, [orderId]);
-    const links = await findLinks(
-      transaction,
-      tickets.map((one) => one.id),
-    );
+    // Every link, also one whose friend has returned the ticket: its email may still wait.
+    const links = await transaction
+      .select({ id: ticketInvitation.id })
+      .from(ticketInvitation)
+      .where(
+        inArray(
+          ticketInvitation.ticketId,
+          tickets.map((one) => one.id),
+        ),
+      );
     const refunds = await transaction
       .select({ id: refund.id })
       .from(refund)
@@ -48,7 +59,7 @@ export async function sendConfirmationAgain(
       [
         orderId,
         ...requests.map((one) => one.id),
-        ...links.map((one) => one.link.id),
+        ...links.map((one) => one.id),
         ...refunds.map((one) => one.id),
       ],
       email,
