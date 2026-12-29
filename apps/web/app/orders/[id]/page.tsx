@@ -3,16 +3,18 @@ import type { ReactNode } from "react";
 import { LocalTime } from "../../../components/local-time.tsx";
 import { Message } from "../../../components/message.tsx";
 import { NeedsScript } from "../../../components/needs-script.tsx";
-import { OrderSummary } from "../../../components/order-summary.tsx";
 import { PageFrame } from "../../../components/page-frame.tsx";
-import { RowList } from "../../../components/row-list.tsx";
 import { Status } from "../../../components/status.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { formatPrice } from "../../../lib/format.ts";
 import { orderLabel } from "../../../lib/order-words.ts";
-import { findOrder, type Order } from "../../../lib/orders.ts";
-import { KeepFresh } from "./keep-fresh.tsx";
+import { linkCode } from "../../../lib/order-link.ts";
+import { findLinkedOrder, findOrder, type Order } from "../../../lib/orders.ts";
+import { Confirmation } from "./confirmation.tsx";
+import { KeepFresh } from "../../keep-fresh.tsx";
 import { LetGo } from "./let-go.tsx";
+import { LinkedOrderPage } from "./linked-order-page.tsx";
+import { RefundRow, Summary, Tickets } from "./order-content.tsx";
 import { Pay } from "./pay.tsx";
 
 // An order is asked on every visit, and never kept.
@@ -35,7 +37,8 @@ export default async function OrderPage({ params }: Props) {
       </PageFrame>
     );
   }
-  const { musicEvent, orderedItem, priceCurrency } = order;
+  if ("linked" in order) return <LinkedOrderPage order={order.linked} />;
+  const { musicEvent, priceCurrency } = order;
   const label = orderLabel(order);
   const refund = order.payment?.refund;
   // Until we know what happened to the payment, there is nothing to press.
@@ -54,35 +57,13 @@ export default async function OrderPage({ params }: Props) {
         <Message>{news(order)}</Message>
       </div>
       {order.orderStatus === "paid" && (
-        <section aria-label="Your tickets">
-          <RowList rows={ticketRows(order)} />
-        </section>
+        <Tickets orderedItem={order.orderedItem} />
       )}
-      {refund && (
-        <RowList
-          rows={[
-            {
-              label: `Refund of ${formatPrice(refund.amountInCents, refund.priceCurrency)}`,
-              value: isRefunding ? (
-                <Status tone="warning">On its way</Status>
-              ) : (
-                <Status tone="good">Sent back</Status>
-              ),
-            },
-          ]}
-        />
+      {order.confirmation && (
+        <Confirmation orderId={order.id} confirmation={order.confirmation} />
       )}
-      <OrderSummary
-        lines={orderedItem.map((item) => ({
-          ticketType: item.name,
-          quantity: item.orderQuantity,
-          price: formatPrice(
-            item.orderQuantity * item.priceInCents,
-            priceCurrency,
-          ),
-        }))}
-        total={total}
-      />
+      {refund && <RefundRow refund={refund} />}
+      <Summary {...order} />
       {(isHeld || isChecking || isRefunding) && (
         <KeepFresh everySeconds={isChecking ? 5 : 20} />
       )}
@@ -164,18 +145,12 @@ function news(order: Order): ReactNode {
   );
 }
 
-const ticketRows = ({ orderedItem }: Order) =>
-  orderedItem.flatMap((item) =>
-    item.tickets.map((ticket) => ({
-      id: ticket.id,
-      label: item.name,
-      value: `${ticket.position} of ${item.orderQuantity}`,
-    })),
-  );
-
+/** Null when there is nothing to show, and "linked" for someone who only has the link. */
 async function load(id: string) {
   try {
-    return await findOrder(id);
+    const order = await findOrder(id);
+    const code = order ? undefined : await linkCode();
+    return code ? { linked: await findLinkedOrder(id, code) } : order;
   } catch {
     return "unavailable" as const;
   }

@@ -6,10 +6,14 @@ import { Choice, type ChoiceOption } from "../../../components/choice.tsx";
 import { Message } from "../../../components/message.tsx";
 import { TextField } from "../../../components/text-field.tsx";
 import type { PaymentOutcome } from "../../../generated/graphql.ts";
+import {
+  addressEnding,
+  isName,
+  nameHint,
+  nameOf,
+} from "../../../lib/email-address.ts";
 import { sendChange } from "../../../lib/send-change.ts";
 import styles from "./pay.module.css";
-
-const ending = "@example.com";
 
 const outcomes: ChoiceOption<PaymentOutcome>[] = [
   { value: "succeed", label: "It succeeds" },
@@ -36,14 +40,14 @@ export function Pay({
 
   const pay = () => {
     if (isPending) return;
-    if (!/^[a-z0-9._+-]{1,64}$/i.test(name)) {
+    if (!isName(nameOf(name))) {
       setCode("invalidInput");
       return;
     }
     startTransition(async () => {
       setCode(undefined);
       const answer = await sendChange(`/api/orders/${orderId}/pay`, {
-        email: name + ending,
+        email: nameOf(name) + addressEnding,
         outcome,
       });
       // orderClosed: it was paid or ended meanwhile, and the page shows which.
@@ -63,15 +67,15 @@ export function Pay({
     >
       <TextField
         label="Made-up email address"
-        ending={ending}
+        ending={addressEnding}
         value={name}
         onChange={setName}
-        error={
-          code === "invalidInput"
-            ? "Use 1 to 64 letters, digits, dots, dashes, plus signs or underscores."
-            : undefined
-        }
+        error={code === "invalidInput" ? nameHint : undefined}
       />
+      <p>
+        Try bounce@example.com for an email that can&apos;t be delivered, or
+        slow@example.com for one that takes a minute.
+      </p>
       <Choice
         label="No real money moves. What should this payment do?"
         options={outcomes}

@@ -20,6 +20,10 @@ export const formatTime = (moment: string, timeZone: string): string =>
     minute: "2-digit",
   }).format(new Date(moment));
 
+/** Such as "Saturday 10 July 2027, 20:30". */
+export const formatMoment = (moment: string, timeZone: string): string =>
+  `${formatDay(moment, timeZone)}, ${formatTime(moment, timeZone)}`;
+
 export const formatPrice = (cents: number, currency: string): string =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(
     cents / 100,

@@ -4,6 +4,7 @@ import { ConcertOrders } from "../../components/concert-orders.tsx";
 import { SearchField } from "../../components/search-field.tsx";
 import { ConcertDrawing } from "../../components/concert-drawing.tsx";
 import { DemoBand } from "../../components/demo-band.tsx";
+import { EmailFrame } from "../../components/email-frame.tsx";
 import { LocalTime } from "../../components/local-time.tsx";
 import { Message } from "../../components/message.tsx";
 import { TextLink } from "../../components/text-link.tsx";
@@ -88,11 +89,24 @@ export default function ComponentsPage() {
           <p>
             Held until <LocalTime moment="2027-07-10T18:14:00Z" />
           </p>
+          <p>
+            Received <LocalTime moment="2027-07-10T18:14:00Z" hasDay />
+          </p>
+          <EmailFrame
+            subject="Your tickets for The Late Trams"
+            html="<p>Enjoy <b>the concert</b>.</p>"
+            text="Enjoy the concert."
+          />
           <NeedsScript otherwise={<p>Turn on JavaScript to see this.</p>}>
             <p>This needs JavaScript.</p>
           </NeedsScript>
           <RowList
             rows={[
+              {
+                id: "link",
+                label: <TextLink href="/inbox">A link</TextLink>,
+                value: "With text",
+              },
               { label: "Good", value: <Status tone="good">Works</Status> },
               {
                 label: "Warning",

@@ -24,3 +24,9 @@
   justify-content: space-between;
   gap: var(--space-8) var(--space-16);
 }
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}

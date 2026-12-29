@@ -1,0 +1,21 @@
+.email {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.frame {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--email-height);
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+}
+
+.text {
+  margin: 0;
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
