@@ -9,6 +9,10 @@ x-health: &health
 
 x-database-url: &database-url postgres://postgres@database/postgres
 
+# Proves to the backend that the web app is calling (ADR-006). No secret: nobody else can
+# reach this backend.
+x-web-app-key: &web-app-key only-for-your-own-computer
+
 # A certificate for a machine behind its own proxy. Without one, it is the empty file
 # no-extra-ca.crt: Docker asks for permission to read a file outside the repo.
 x-build: &build
@@ -32,6 +36,7 @@ services:
     init: true
     environment:
       DATABASE_URL: *database-url
+      WEB_APP_KEY: *web-app-key
       WORKER_URL: http://worker:4001
       PAYMENT_SIMULATOR_URL: http://payment-simulator:4002
       EMAIL_SIMULATOR_URL: http://email-simulator:4003
@@ -57,6 +62,7 @@ services:
         aliases: [stagedoor-web]
     environment:
       BACKEND_URL: http://backend:4000
+      WEB_APP_KEY: *web-app-key
     # The only door to the outside, and only from your own computer.
     ports: ["127.0.0.1:${WEB_PORT-3000}:3000"]
     depends_on:

@@ -4,12 +4,15 @@ import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/dis
 import { expressMiddleware } from "@as-integrations/express5";
 import express from "express";
 import { readFileSync } from "node:fs";
+import { onlyWithAppKey } from "./app-key.ts";
+import { callerOf, type Caller } from "./caller.ts";
 import { dateTime } from "./date-time.ts";
 import type { Db } from "./database.ts";
 import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
 import { catalogQueries } from "./modules/catalog/index.ts";
+import { startGuestSession } from "./modules/identity/index.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
 
 const typeDefs = readFileSync(
@@ -18,6 +21,7 @@ const typeDefs = readFileSync(
 );
 
 export async function createServer(options: {
+  appKey: string;
   checks: PartChecks;
   db: Db;
   knownQueries: KnownQueries;
@@ -28,8 +32,12 @@ export async function createServer(options: {
       systemParts: () => systemParts(options.checks),
       ...catalogQueries(options.db),
     },
+    Mutation: {
+      startGuestSession: (_parent, _input, caller) =>
+        startGuestSession(options.db, caller.sessionToken),
+    },
   };
-  const apollo = new ApolloServer({
+  const apollo = new ApolloServer<Caller>({
     typeDefs,
     resolvers,
     formatError,
@@ -49,9 +57,12 @@ export async function createServer(options: {
   });
   app.use(
     "/graphql",
+    onlyWithAppKey(options.appKey),
     express.json({ limit: "100kb" }),
     onlyKnownQueries(options.knownQueries),
-    expressMiddleware(apollo),
+    expressMiddleware(apollo, {
+      context: async ({ req }) => callerOf(req),
+    }),
   );
   app.use(requestError);
   return app;

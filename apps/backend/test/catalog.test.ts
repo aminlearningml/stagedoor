@@ -27,6 +27,7 @@ beforeAll(async () => {
   const database = connectDatabase(fresh.url);
   await loadDemoData(database.db, await databaseNow(database.db));
   const app = await createServer({
+    appKey: "test-app-key",
     db: database.db,
     checks: {
       database: () => database.ping(),
@@ -50,7 +51,10 @@ afterAll(() => close());
 async function ask<T>(id: keyof typeof knownQueries, variables = {}) {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "x-app-key": "test-app-key",
+    },
     body: JSON.stringify({ id, variables }),
   });
   return ((await response.json()) as { data: T }).data;

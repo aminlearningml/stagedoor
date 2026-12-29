@@ -7,6 +7,7 @@ One program and one image ([ADR-006](../../docs/adr/006-tech-stack.md)). `src/ma
 | Start it, with its database | `docker compose up --build backend worker` |
 | Run all its checks | `./check.sh` |
 
+- **Every request to `/graphql`** needs the app key of the web app, in the header `x-app-key`. A visitor's session token goes in `authorization`.
 - **`schema.graphql`** is the contract. The resolver types are generated from it.
 - **A module** has its own folder in `src/modules/`, and others use only its `index.ts`. There are three: `identity`, `catalog` and `inventory`.
 - **Tables** are in the `tables.ts` of their module. After changing one, run `npm run db:generate --workspace apps/backend`, which writes a migration in `migrations/`.

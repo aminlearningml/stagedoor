@@ -4,6 +4,7 @@ import { connectDatabase } from "../src/database.ts";
 import { createServer } from "../src/server.ts";
 import type { PartChecks } from "../src/system-parts.ts";
 
+const withKey = { "x-app-key": "test-app-key" };
 const knownQueries = { parts: "{ systemParts { name works } }" };
 const database = connectDatabase(process.env["DATABASE_URL"] ?? "");
 const secret = "select * from a_secret_table";
@@ -18,6 +19,7 @@ const checks: PartChecks = {
 async function listen(partChecks: PartChecks) {
   const server = (
     await createServer({
+      appKey: "test-app-key",
       checks: partChecks,
       db: database.db,
       knownQueries,
@@ -41,7 +43,9 @@ afterAll(async () => {
 
 describe("the backend", () => {
   it("says for each part whether it works, and hides why it doesn't", async () => {
-    const response = await fetch(`${running.url}?id=parts`);
+    const response = await fetch(`${running.url}?id=parts`, {
+      headers: withKey,
+    });
     const body = await response.text();
     expect(JSON.parse(body)).toEqual({
       data: {
@@ -60,7 +64,10 @@ describe("the backend", () => {
   it("answers a known query that is sent as a POST", async () => {
     const response = await fetch(running.url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        "x-app-key": "test-app-key",
+      },
       body: JSON.stringify({ id: "parts" }),
     });
     expect(response.status).toBe(200);
@@ -71,7 +78,10 @@ describe("the backend", () => {
     vi.mocked(console.log).mockClear();
     const response = await fetch(running.url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        "x-app-key": "test-app-key",
+      },
       body: '{"id":"parts","variables":{"email":"ana@example.com"',
     });
     expect(response.status).toBe(400);
@@ -94,7 +104,7 @@ describe("the backend", () => {
     ["the name of an object property", "?id=toString"],
     ["nothing", ""],
   ])("refuses %s", async (_what, search) => {
-    const response = await fetch(running.url + search);
+    const response = await fetch(running.url + search, { headers: withKey });
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       errors: [

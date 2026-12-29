@@ -2,6 +2,8 @@ import { inArray } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import { organization } from "./tables.ts";
 
+export { findSessionUser, startGuestSession } from "./sessions.ts";
+
 /** The names of these organisations, by ID. */
 export async function organizationNames(
   db: Db,

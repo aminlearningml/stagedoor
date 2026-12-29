@@ -15,6 +15,13 @@
       "when": 1798505317515,
       "tag": "0001_unaccent",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798511485299,
+      "tag": "0002_guest-sessions",
+      "breakpoints": true
     }
   ]
 }

@@ -113,6 +113,12 @@ type MusicEventPage @cacheControl(maxAge: 10, scope: PUBLIC) {
   nextCursor: String
 }
 
+"A visitor without an account. The token gives access to their orders, so keep it secret."
+type GuestSession @cacheControl(maxAge: 0, scope: PRIVATE) {
+  token: String!
+  expires: DateTime!
+}
+
 type Query {
   "Asks each part now. An answer at all means that the backend itself works."
   systemParts: [SystemPart!]!
@@ -121,4 +127,9 @@ type Query {
     @cacheControl(maxAge: 10, scope: PUBLIC)
   "Null when there is no such concert, or it isn't published."
   musicEvent(id: ID!): MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC)
+}
+
+type Mutation {
+  "Starts a session of 7 days. With the token of a session, that one gets 7 days again."
+  startGuestSession: GuestSession!
 }

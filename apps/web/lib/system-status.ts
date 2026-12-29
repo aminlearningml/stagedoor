@@ -1,5 +1,6 @@
 import { graphql } from "../generated/index.ts";
 import type { SystemPartName, SystemPartsQuery } from "../generated/graphql.ts";
+import { appKeyHeader } from "./backend.ts";
 import { logError } from "./log.ts";
 
 const query = graphql(`
@@ -44,6 +45,7 @@ async function askBackend(backendUrl: string) {
     url.searchParams.set("id", query["__meta__"]!["hash"] as string);
     const response = await fetch(url, {
       cache: "no-store",
+      headers: appKeyHeader(),
       signal: AbortSignal.timeout(5000),
     });
     const body = (await response.json()) as {
