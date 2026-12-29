@@ -44,8 +44,9 @@ Only when the Owner started the work on the screens. Build it from shared compon
 1. **Start from what is approved:** the RFC that is Approved **on `main`** and [ready to build](../design-step/SKILL.md), with its user stories, or the roadmap step and its ADRs if the step needs no RFC. Read those, the conventions, and the module you change.
 2. **Build it** with its basic tests, at the lowest level that can show the behaviour ([ADR-010](../../../docs/adr/010-tests-and-requests.md)). Run the checks and tests of what you changed. Commit.
 3. **Start the `tester`.** Give it the path of the RFC, the user stories this part covers, and the names of the changed files. Don't explain your solution. Fix what its tests show, and commit its tests.
-4. **Start the `reviewer`.** Write the change to a file outside the repo with `git diff <base>...HEAD`, leaving out generated files. The base is the last commit before this part. For the last of several parts, the base is the commit where the step started, so someone also looks at how the parts fit together. Give it that path, the path of the RFC, and which row of the table applies. Don't explain your solution.
-5. **Fix every problem it reports.** Then ask the same reviewer, not a new one, to check the fixes. A note is optional.
+4. **Remove unnecessary code** with the [`deslop`](../deslop/SKILL.md) skill, before every first review of a part. Look only at the changes of this part, not at everything since `main`, and leave generated files alone. Behaviour stays the same: a bug you find is a normal fix with a test. Keep the comments that say why, the tests, and every check on input from outside, permissions, money or tickets. Run the tests of what you changed again, and commit this apart.
+5. **Start the `reviewer`.** Write the change to a file outside the repo with `git diff <base>...HEAD`, leaving out generated files. The base is the last commit before this part. For the last of several parts, the base is the commit where the step started, so someone also looks at how the parts fit together. Give it that path, the path of the RFC, and which row of the table applies. Don't explain your solution.
+6. **Fix every problem it reports.** Then ask the same reviewer, not a new one, to check the fixes. A note is optional.
 
 After the last part, run `./check.sh` and open the pull request.
 
