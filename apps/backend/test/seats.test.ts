@@ -587,8 +587,8 @@ describe("a ticket that a customer shares", () => {
     };
     expect(invitation.seats).toEqual([{ id: a }]);
     const noa = await office.guest();
-    const taken_ = await office.ask("take", noa, { input: { code } });
-    const made = taken_.data!["acceptTicketInvitation"] as { id: string };
+    const answer = await office.ask("take", noa, { input: { code } });
+    const made = answer.data!["acceptTicketInvitation"] as { id: string };
     await office.pay(noa, made.id);
     const hers = await orderSeats(noa, made.id);
     expect(hers.orderedItem[0]!.tickets[0]!.seat).toEqual({ id: a });
