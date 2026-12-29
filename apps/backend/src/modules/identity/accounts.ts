@@ -9,7 +9,9 @@ import type {
   SignUpInput,
   UserSession,
 } from "../../generated/graphql.ts";
+import { textsIn } from "../../texts/index.ts";
 import { saveAuditEntry } from "./audit.ts";
+import { findLanguage } from "./language.ts";
 import {
   countAttempt,
   findPassword,
@@ -78,7 +80,13 @@ export function signUp(
       // A new account, never the guest itself: the guest's token would open it without a password.
       const [added] = await transaction
         .insert(user)
-        .values({ kind: "registered", name, email, inboxUserId: guestId })
+        .values({
+          kind: "registered",
+          name,
+          email,
+          inboxUserId: guestId,
+          language: await findLanguage(transaction, guestId),
+        })
         // Someone else took the address just now.
         .onConflictDoNothing()
         .returning({ id: user.id });
@@ -284,14 +292,14 @@ async function saveCode(
   db: Db,
   requestId: string,
   code: string,
-): Promise<void> {
+): Promise<string> {
   const fields = { tokenHash: hashOf(code), expires: linkWorksFor };
   const first = await db
     .update(oneTimeToken)
     .set(fields)
     .where(and(eq(oneTimeToken.id, requestId), isNull(oneTimeToken.tokenHash)))
-    .returning({ id: oneTimeToken.id });
-  if (first.length > 0) return;
+    .returning({ userId: oneTimeToken.userId });
+  if (first[0]) return first[0].userId;
   const [request] = await db
     .select()
     .from(oneTimeToken)
@@ -301,6 +309,7 @@ async function saveCode(
   await db
     .insert(oneTimeToken)
     .values({ ...fields, userId, purpose, dateCreated, dateUsed });
+  return userId;
 }
 
 /**
@@ -310,22 +319,23 @@ async function saveCode(
 export const writePasswordReset =
   (webUrl: string) => async (transaction: Db, requestId: string) => {
     const code = newSecret();
-    await saveCode(transaction, requestId, code);
+    const userId = await saveCode(transaction, requestId, code);
     const link = new URL(`/reset-password?code=${code}`, webUrl).href;
-    const note =
-      "It works for 30 minutes. If you didn't ask for this, do nothing.";
-    return async () => ({
-      subject: "Set a new password",
-      text: `Set a new password: ${link}\n\n${note}`,
-      // Nothing that a visitor typed is in here.
-      html: `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Set a new password</title></head>
+    return async (db: Db) => {
+      const words = textsIn(await findLanguage(db, userId));
+      return {
+        subject: words.passwordSubject,
+        text: `${words.setPassword(link)}\n\n${words.passwordNote}`,
+        // Nothing that a visitor typed is in here.
+        html: `<!doctype html>
+<html lang="${words.language}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${words.passwordSubject}</title></head>
 <body style="margin:0 auto;padding:24px;max-width:560px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#ffffff;overflow-wrap:anywhere">
-<p><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#1a1a1a;font-weight:bold">Set a new password</a></p>
-<p>${note}</p>
+<p><a href="${link}" target="_blank" rel="noopener noreferrer" style="color:#1a1a1a;font-weight:bold">${words.passwordSubject}</a></p>
+<p>${words.passwordNote}</p>
 </body>
 </html>
 `,
-    });
+      };
+    };
   };

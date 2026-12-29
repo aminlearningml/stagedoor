@@ -11,6 +11,7 @@ import {
   type AddGuestOrders,
   type SaveResetEmail,
 } from "./accounts.ts";
+import { setLanguage } from "./language.ts";
 import {
   createOrganizer,
   currentPlatformUser,
@@ -58,6 +59,8 @@ export function identityChanges(
     addGuestOrders: AddGuestOrders;
     saveResetEmail: SaveResetEmail;
     demoLogins: readonly DemoLogin[];
+    /** Billing has the settings of the site, and Identity can't call it. */
+    siteLanguages: () => Promise<string[]>;
   },
 ): Pick<
   MutationResolvers,
@@ -69,6 +72,7 @@ export function identityChanges(
   | "requestPasswordReset"
   | "resetPassword"
   | "createOrganizer"
+  | "setLanguage"
   | "blockUser"
   | "unblockUser"
   | "blockOrganizer"
@@ -93,6 +97,10 @@ export function identityChanges(
     changePassword: (_parent, { input }, caller) => change(input, caller),
     requestPasswordReset: (_parent, { input }) => request(input.email),
     resetPassword: (_parent, { input }) => reset(input),
+    async setLanguage(_parent, { input }, caller) {
+      const languages = await options.siteLanguages();
+      return setLanguage(db, caller, input.language, languages);
+    },
     createOrganizer: (_parent, { input }, caller) =>
       createOrganizer(db, caller, input),
     blockUser: (_parent, { input }, caller) =>

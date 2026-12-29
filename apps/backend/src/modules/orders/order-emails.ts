@@ -2,9 +2,10 @@
 import { eq } from "drizzle-orm";
 import type { Order } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
+import { textsIn, type Texts } from "../../texts/index.ts";
 import { dayInWords, timeInWords } from "../../time.ts";
 import { findMusicEvents } from "../catalog/index.ts";
-import { makeLinkCode } from "../identity/index.ts";
+import { findLanguage, makeLinkCode } from "../identity/index.ts";
 import type { WriteEmail } from "../notifications/index.ts";
 import { escaped } from "./confirmation-email.ts";
 import { findOrders, hasId } from "./queries.ts";
@@ -25,7 +26,11 @@ export const writeOrderEmail =
       : [];
     const orderId = request?.orderId ?? subjectId;
     const [found] = await transaction
-      .select({ userId: order.customerId, musicEventId: order.musicEventId })
+      .select({
+        userId: order.customerId,
+        accountId: order.accountId,
+        musicEventId: order.musicEventId,
+      })
       .from(order)
       .where(eq(order.id, orderId));
     const [concert] = found
@@ -54,7 +59,10 @@ export const writeOrderEmail =
         where: hasId(orderId),
         limit: 1,
       });
+      // An order that is also in an account: the account says the language.
+      const language = await findLanguage(db, found.accountId ?? userId);
       return orderEmail(current!, link, {
+        words: textsIn(language),
         template,
         requestId: subjectId,
         wasAccepted: request?.dateAccepted != null,
@@ -67,10 +75,12 @@ export function orderEmail(
   current: Order,
   link: string,
   {
+    words,
     template,
     requestId,
     wasAccepted,
   }: {
+    words: Texts;
     template: string;
     requestId?: string;
     /** Whether the organiser said yes before Stagedoor said no. */
@@ -80,12 +90,12 @@ export function orderEmail(
   const { musicEvent: concert } = current;
   const { timeZone } = concert.location;
   const amount = (cents: number) =>
-    new Intl.NumberFormat("en-GB", {
+    new Intl.NumberFormat(words.locale, {
       style: "currency",
       currency: current.priceCurrency,
     }).format(cents / 100);
   const when = (moment: Date) =>
-    `${dayInWords(timeZone, moment)}, ${timeInWords(timeZone, moment)}`;
+    `${dayInWords(words.locale, timeZone, moment)}, ${timeInWords(words.locale, timeZone, moment)}`;
   const change = concert.lastChange;
   // A gift: nothing was paid, so no email speaks of money.
   const isGift = current.totalInCents === 0;
@@ -107,90 +117,82 @@ export function orderEmail(
     const back = (current.payment?.refunds ?? [])
       .filter((one) => one.reason === "eventCancelled")
       .reduce((sum, one) => sum + one.amountInCents, 0);
-    subject = `Cancelled: ${concert.name}`;
+    subject = words.cancelledSubject(concert.name);
     paragraphs = [
-      `${concert.name} is cancelled.`,
+      words.isCancelled(concert.name),
       // Nothing yet, when this was saved for an earlier change.
       ...(isGift
         ? []
-        : [
-            back > 0
-              ? `You get ${amount(back)} back. You don't have to do anything.`
-              : "Your money comes back. You don't have to do anything.",
-          ]),
+        : [back > 0 ? words.moneyBack(amount(back)) : words.moneyComesBack]),
     ];
   } else if (now === "musicEventPostponed") {
-    subject = `Postponed: ${concert.name}`;
+    subject = words.postponedSubject(concert.name);
     paragraphs = [
-      `${concert.name} is postponed. There is no new date yet.`,
-      isGift
-        ? "Your tickets stay valid. You can also return them."
-        : "Your tickets stay valid. You can also return them, and get your money back.",
+      words.isPostponed(concert.name),
+      isGift ? words.stayValidOrReturn : words.stayValidOrMoneyBack,
     ];
   } else if (now === "musicEventMoved") {
     const isNewDate = change?.kind === "rescheduled";
-    subject = `${isNewDate ? "New date" : "New venue"}: ${concert.name}`;
+    subject = isNewDate
+      ? words.newDateSubject(concert.name)
+      : words.newVenueSubject(concert.name);
     const place = `${concert.location.name}, ${concert.location.addressLocality}`;
     paragraphs = [
       isNewDate
-        ? `${concert.name} has a new date: ${when(concert.startDate)}.${change?.previousStartDate ? ` It was ${when(change.previousStartDate)}.` : ""}`
-        : `${concert.name} has a new venue.`,
+        ? `${words.hasNewDate(concert.name, when(concert.startDate))}${change?.previousStartDate ? ` ${words.dateWas(when(change.previousStartDate))}` : ""}`
+        : words.hasNewVenue(concert.name),
       change?.previousLocation
-        ? `It is now at ${place}, and no longer at ${change.previousLocation.name}.`
-        : `The venue: ${place}.`,
-      "Your tickets stay valid.",
+        ? words.noLongerAt(place, change.previousLocation.name)
+        : words.theVenue(place),
+      words.stayValid,
       ...(change?.refundDeadlineDate && !isGift
-        ? [
-            `Can't come? Return them before ${when(change.refundDeadlineDate)}, and get your money back at once.`,
-          ]
+        ? [words.returnBefore(when(change.refundDeadlineDate))]
         : []),
     ];
   } else {
     const request = current.refundRequests.find((one) => one.id === requestId);
     if (!request) throw new Error("This order has no such request");
-    subject = `Your refund: ${concert.name}`;
+    subject = words.refundSubject(concert.name);
     const tickets = request.tickets.map((ticket) => {
       const item = current.orderedItem.find((line) =>
         line.tickets.some((one) => one.id === ticket.id),
       )!;
       return ticket.seat
-        ? `${item.name}, row ${ticket.seat.rowName}, seat ${ticket.seat.seatNumber}`
+        ? words.seat(item.name, ticket.seat.rowName, ticket.seat.seatNumber)
         : item.name;
     });
     paragraphs =
       request.requestStatus === "approved"
         ? [
             isGift
-              ? "You returned:"
-              : `You get ${amount(request.amountInCents)} back for:`,
+              ? words.youReturned
+              : words.moneyBackFor(amount(request.amountInCents)),
             tickets.join("; "),
           ]
         : [
-            `${wasAccepted ? "Stagedoor" : "The organiser"} declined your request for:`,
+            wasAccepted ? words.stagedoorDeclined : words.organizerDeclined,
             tickets.join("; "),
-            `Why: ${request.declineReason}`,
-            "Your tickets stay valid.",
+            words.why(request.declineReason!),
+            words.stayValid,
           ];
   }
 
-  const warning =
-    "Anyone with this link can see your tickets, so share it only with people you trust.";
-  const demo =
-    "This is a demo. The concert is made up, and no ticket was really sold.";
   return {
     // A line break could start another header in a real email.
     subject: subject.replaceAll(/\s+/g, " "),
-    text: [...paragraphs, `Open your order: ${link}\n${warning}`, demo].join(
-      "\n\n",
-    ),
+    text: [
+      ...paragraphs,
+      `${words.openOrder}: ${link}\n${words.linkWarning}`,
+      words.demo,
+    ].join("\n\n"),
     // A mail app knows nothing of our design tokens, so the few styles are written out.
     html: `<!doctype html>
-<html lang="en">
+<html lang="${words.language}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escaped(subject)}</title></head>
 <body style="margin:0 auto;padding:24px;max-width:560px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#ffffff;overflow-wrap:anywhere">
 ${paragraphs.map((one) => `<p>${escaped(one)}</p>`).join("\n")}
-<p><a href="${escaped(link)}" target="_blank" rel="noopener noreferrer" style="color:#1a1a1a;font-weight:bold">Open your order</a><br>${escaped(warning)}</p>
-<p>${escaped(demo)}</p>
+<p><a href="${escaped(link)}" target="_blank" rel="noopener noreferrer" style="color:#1a1a1a;font-weight:bold">${escaped(words.openOrder)}</a><br>${escaped(words.linkWarning)}</p>
+<p>${escaped(words.demo)}</p>
 </body>
 </html>
 `,

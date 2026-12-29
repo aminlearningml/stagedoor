@@ -13,4 +13,4 @@ export {
   billingQueries,
   type ShowConcerts,
 } from "./resolvers.ts";
-export { saveTerms } from "./settings.ts";
+export { currentSettings, saveTerms } from "./settings.ts";

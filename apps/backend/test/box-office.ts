@@ -175,6 +175,9 @@ const knownQueries = {
     "query($code: String!) { linkedTicketInvitation(code: $code) { offerName kind ticketCount totalInCents priceCurrency expires seats { id } musicEvent { id } } }",
   take: "mutation($input: AcceptTicketInvitationInput!) { acceptTicketInvitation(input: $input) { id orderStatus totalInCents ticketCount refundOption expires orderedItem { discountInCents feeInCents priceInCents tickets { id ticketStatus } } } }",
   start: "mutation { startGuestSession { token } }",
+  setLanguage:
+    "mutation($input: SetLanguageInput!) { setLanguage(input: $input) }",
+  language: "{ currentUser { language } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,
   cancel: `mutation($input: CancelOrderInput!) { cancelOrder(input: $input) { ${fields} } }`,
   pay: `mutation($input: PayOrderInput!) { payOrder(input: $input) { ${fields} } }`,
