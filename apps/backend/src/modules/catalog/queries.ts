@@ -1,4 +1,15 @@
-import { and, asc, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import type { MusicEvent } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
@@ -26,7 +37,22 @@ export async function databaseNow(db: Db): Promise<Date> {
   return new Date(Number(result.rows[0]?.now));
 }
 
-const isPublished = (now: Date) => lte(musicEvent.datePublished, now);
+/** A concert that a visitor made disappears by itself. Only its orders still find it (RFC-004). */
+export const isNotGone = (now: Date) =>
+  or(isNull(musicEvent.expires), gt(musicEvent.expires, now));
+
+const isPublished = (now: Date) =>
+  and(lte(musicEvent.datePublished, now), isNotGone(now));
+
+/** A postponed concert hasn't started, whatever its old date says. */
+export const hasStarted = (
+  event: { eventStatus: string; startDate: Date },
+  now: Date,
+): boolean => event.eventStatus !== "postponed" && event.startDate <= now;
+
+/** The same, as a condition for a query. */
+export const isUpcoming = (now: Date) =>
+  or(gt(musicEvent.startDate, now), eq(musicEvent.eventStatus, "postponed"));
 
 /** Upcoming concerts, soonest first. */
 export function findUpcoming(
@@ -42,11 +68,7 @@ export function findUpcoming(
     .where(
       and(
         isPublished(now),
-        // A postponed concert hasn't started, whatever its old date says.
-        or(
-          gt(musicEvent.startDate, now),
-          eq(musicEvent.eventStatus, "postponed"),
-        ),
+        isUpcoming(now),
         after &&
           or(
             gt(musicEvent.startDate, after.startDate),
@@ -115,6 +137,19 @@ function hasWord(word: string) {
   ))`;
 }
 
+/** Who plays at these concerts, the main act first. */
+export const findPerformers = (db: Db, musicEventIds: string[]) =>
+  db
+    .select({
+      musicEventId: musicEventPerformer.musicEventId,
+      id: musicGroup.id,
+      name: musicGroup.name,
+    })
+    .from(musicEventPerformer)
+    .innerJoin(musicGroup, eq(musicEventPerformer.musicGroupId, musicGroup.id))
+    .where(inArray(musicEventPerformer.musicEventId, musicEventIds))
+    .orderBy(asc(musicEventPerformer.position));
+
 /**
  * Adds everything the API shows, with one question per table for all concerts together,
  * however many there are.
@@ -127,19 +162,7 @@ export async function complete(
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.musicEvent.id);
   const [performers, offers, organizers] = await Promise.all([
-    db
-      .select({
-        musicEventId: musicEventPerformer.musicEventId,
-        id: musicGroup.id,
-        name: musicGroup.name,
-      })
-      .from(musicEventPerformer)
-      .innerJoin(
-        musicGroup,
-        eq(musicEventPerformer.musicGroupId, musicGroup.id),
-      )
-      .where(inArray(musicEventPerformer.musicEventId, ids))
-      .orderBy(asc(musicEventPerformer.position)),
+    findPerformers(db, ids),
     db
       .select()
       .from(offer)
@@ -186,7 +209,7 @@ export async function complete(
       eventStatus: event.eventStatus,
       doorTime: event.doorTime,
       startDate: event.startDate,
-      hasStarted: event.eventStatus !== "postponed" && event.startDate <= now,
+      hasStarted: hasStarted(event, now),
       endDate: event.endDate,
       location,
       organizer: organizer(event.organizerId, organizers),
@@ -204,7 +227,7 @@ export async function complete(
 }
 
 // No foreign key crosses a module, so a wrong ID shows here and not as an empty name.
-function organizer(id: string, names: Map<string, string>) {
+export function organizer(id: string, names: Map<string, string>) {
   const name = names.get(id);
   if (name === undefined)
     throw new Error(`${writeId("Organization", id)} is missing`);

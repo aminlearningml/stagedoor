@@ -7,7 +7,7 @@ import type {
 } from "../../generated/graphql.ts";
 import type { PaymentProvider } from "../../payment-simulator.ts";
 import { readId, writeId } from "../../ids.ts";
-import { currentUser, findLinkUser } from "../identity/index.ts";
+import { currentGuest, findLinkUser } from "../identity/index.ts";
 import type { SendSoon } from "../notifications/index.ts";
 import { cancelOrder } from "./close-order.ts";
 import { placeOrder } from "./place-order.ts";
@@ -23,7 +23,7 @@ export function orderQueries(
   return {
     // Null both for a wrong ID and for the order of someone else: they look the same.
     async order(_parent, { id }, caller) {
-      const customerId = await currentUser(db, caller);
+      const customerId = await currentGuest(db, caller);
       const uuid = readId("Order", id);
       if (!uuid) return null;
       const [found] = await findOrders(db, customerId, {
@@ -59,7 +59,7 @@ export function orderQueries(
     },
 
     async openOrder(_parent, { musicEventId }, caller) {
-      const customerId = await currentUser(db, caller);
+      const customerId = await currentGuest(db, caller);
       const uuid = readId("MusicEvent", musicEventId);
       if (!uuid) return null;
       const [found] = await findOrders(db, customerId, {
@@ -70,7 +70,7 @@ export function orderQueries(
     },
 
     async orders(_parent, { first, after }, caller) {
-      const customerId = await currentUser(db, caller);
+      const customerId = await currentGuest(db, caller);
       if (first < 1 || first > mostAtOnce)
         throw refusal("invalidInput", `first must be from 1 to ${mostAtOnce}`);
       const last = after == null ? undefined : readId("Order", after);
@@ -109,12 +109,12 @@ export function orderChanges(
   };
   return {
     async placeOrder(_parent, { input }, caller) {
-      const customerId = await currentUser(db, caller);
+      const customerId = await currentGuest(db, caller);
       return read(customerId, await placeOrder(db, customerId, input));
     },
 
     async cancelOrder(_parent, { input }, caller) {
-      const customerId = await currentUser(db, caller);
+      const customerId = await currentGuest(db, caller);
       const id = readId("Order", input.orderId);
       if (!id) throw refusal("notFound", "We can't find this order");
       await cancelOrder(db, customerId, id);
@@ -122,7 +122,7 @@ export function orderChanges(
     },
 
     async payOrder(_parent, { input }, caller) {
-      const customerId = await currentUser(db, caller);
+      const customerId = await currentGuest(db, caller);
       const orderId = readId("Order", input.orderId);
       if (!orderId) throw refusal("notFound", "We can't find this order");
       await payOrder(db, provider, sendSoon, customerId, { ...input, orderId });
@@ -130,7 +130,7 @@ export function orderChanges(
     },
 
     async resendConfirmation(_parent, { input }, caller) {
-      const customerId = await currentUser(db, caller);
+      const customerId = await currentGuest(db, caller);
       const orderId = readId("Order", input.orderId);
       if (!orderId) throw refusal("notFound", "We can't find this order");
       await sendConfirmationAgain(db, sendSoon, customerId, {

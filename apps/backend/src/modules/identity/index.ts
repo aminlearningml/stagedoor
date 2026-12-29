@@ -4,7 +4,14 @@ import { refusal } from "../../errors.ts";
 import { organization, user } from "./tables.ts";
 
 export { findLinkUser, makeLinkCode, revokeLinks } from "./order-links.ts";
-export { currentUser, findSessionUser, startGuestSession } from "./sessions.ts";
+export { addRegisteredUser, findOrganizer } from "./add-user.ts";
+export { identityChanges, identityQueries } from "./resolvers.ts";
+export { findPermissions, isRegistered, type Permission } from "./roles.ts";
+export {
+  currentDashboardUser,
+  currentGuest,
+  findSessionUser,
+} from "./sessions.ts";
 
 /** Only made-up addresses, so we never send anything to a real inbox. */
 export function checkEmail(email: string): void {

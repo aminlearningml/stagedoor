@@ -10,7 +10,10 @@ import {
   addOffers,
   addPlaces,
 } from "../src/modules/catalog/index.ts";
-import { addOrganizations } from "../src/modules/identity/index.ts";
+import {
+  addOrganizations,
+  addRegisteredUser,
+} from "../src/modules/identity/index.ts";
 import { addStock, addStockPools } from "../src/modules/inventory/index.ts";
 import {
   sendDueMessages,
@@ -30,7 +33,20 @@ import { freshDatabase } from "./fresh-database.ts";
 const fields =
   "id orderStatus ticketCount total totalInCents priceCurrency expires isLate musicEvent { id name } orderedItem { name orderQuantity price tickets { id position ticketStatus } } payment { id paymentStatus refund { id refundStatus amount } } confirmation { toRecipient messageStatus isResendable }";
 const emailFields = "id toRecipient subject html text dateReceived";
+const sales = "sales { capacity sold held left incomeInCents income }";
+const organizerFields = `id name version eventStatus datePublished isExample expires hasStarted startDate location { name } organizer { id name } performer { name } priceCurrency offers { id name priceInCents price offerStatus availability ${sales} } ${sales}`;
 const knownQueries = {
+  signIn:
+    "mutation($input: SignInInput!) { signIn(input: $input) { token expires } }",
+  signOut: "mutation { signOut }",
+  currentUser:
+    "{ currentUser { id name email organizationRole { organizer { id name } roleName permissions } } }",
+  demoAccounts:
+    "{ demoAccounts { email passphrase name roleName organizer { id name } } }",
+  organizerList: `query($organizerId: ID!, $list: OrganizerMusicEventList!, $first: Int, $after: String) { organizerMusicEvents(organizerId: $organizerId, list: $list, first: $first, after: $after) { musicEvents { ${organizerFields} } nextCursor } }`,
+  organizerOne: `query($id: ID!) { organizerMusicEvent(id: $id) { ${organizerFields} } }`,
+  publicOne: "query($id: ID!) { musicEvent(id: $id) { id } }",
+  publicList: "{ musicEvents(first: 50) { musicEvents { id } } }",
   start: "mutation { startGuestSession { token } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,
   cancel: `mutation($input: CancelOrderInput!) { cancelOrder(input: $input) { ${fields} } }`,
@@ -80,6 +96,33 @@ export interface EmailAnswer {
   html: string;
   text: string;
   dateReceived: string;
+}
+
+export interface SalesAnswer {
+  capacity: number;
+  sold: number;
+  held: number;
+  left: number;
+  incomeInCents: number | null;
+  income: string | null;
+}
+
+export interface OrganizerConcertAnswer {
+  id: string;
+  name: string;
+  version: number;
+  datePublished: string | null;
+  isExample: boolean;
+  expires: string | null;
+  hasStarted: boolean;
+  offers: {
+    id: string;
+    name: string;
+    offerStatus: string;
+    availability: string | null;
+    sales: SalesAnswer;
+  }[];
+  sales: SalesAnswer;
 }
 
 interface Answer {
@@ -182,7 +225,38 @@ export async function openBoxOffice() {
     };
   }
 
+  let people = 0;
+
   return {
+    organizerId: organizerId!,
+
+    addOrganizer: async (name: string) =>
+      (await addOrganizations(db, [{ name }]))[0]!,
+
+    /** Someone who works for an organiser, signed in. */
+    async colleague(roleName: string, at: string = organizerId!) {
+      people += 1;
+      const login = {
+        email: `${roleName}-${people}@example.com`,
+        passphrase: `a password for ${people}`,
+      };
+      const id = await addRegisteredUser(db, {
+        ...login,
+        name: `Person ${people}`,
+        roleName,
+        organizerId: at,
+      });
+      const { data } = await ask("signIn", undefined, { input: login });
+      const { token } = data!["signIn"] as { token: string };
+      return { ...login, id, token };
+    },
+
+    /** What the dashboard shows of one concert. */
+    async asOrganizer(token: string, id: string) {
+      const { data } = await ask("organizerOne", token, { id });
+      return data?.["organizerMusicEvent"] as OrganizerConcertAnswer | null;
+    },
+
     url: fresh.url,
     api: url,
     db,

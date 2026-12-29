@@ -113,6 +113,114 @@ type MusicEventPage @cacheControl(maxAge: 10, scope: PUBLIC) {
   nextCursor: String
 }
 
+"Someone who works for an organiser. A guest is never shown as a User."
+type User @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  name: String!
+  email: String!
+  "Where this user works now."
+  organizationRole: [OrganizationRole!]!
+}
+
+type OrganizationRole @cacheControl(maxAge: 0, scope: PRIVATE) {
+  organizer: Organization!
+  "Such as owner or staff."
+  roleName: String!
+  "Such as MusicEvent.publish. A screen shows only what these allow."
+  permissions: [String!]!
+}
+
+"The token gives access to the dashboard, so keep it secret."
+type UserSession @cacheControl(maxAge: 0, scope: PRIVATE) {
+  token: String!
+  expires: DateTime!
+}
+
+"An account that every visitor may use. Its password is public on purpose."
+type DemoAccount @cacheControl(maxAge: 10, scope: PUBLIC) {
+  passphrase: String!
+  name: String!
+  roleName: String!
+  organizer: Organization!
+  email: String!
+}
+
+enum OfferStatus {
+  active
+  paused
+  withdrawn
+}
+
+"Counted when you ask. sold + held + left is the capacity, except for a type that shares its places."
+type TicketSales @cacheControl(maxAge: 0, scope: PRIVATE) {
+  capacity: Int!
+  sold: Int!
+  held: Int!
+  "What someone can still buy. For a ticket type it is never more than the places left in the concert."
+  left: Int!
+  "A whole number, which can be too large for an Int. Null without the permission MusicEvent.viewIncome."
+  incomeInCents: Float
+  "Null without the permission MusicEvent.viewIncome."
+  income: String
+}
+
+"A ticket type, as the organiser sees it."
+type OrganizerOffer @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  name: String!
+  priceInCents: Int!
+  price: String!
+  priceCurrency: String!
+  validFrom: DateTime!
+  "Null: until the concert starts."
+  validThrough: DateTime
+  offerStatus: OfferStatus!
+  "What a customer sees. Null for a draft, and for a withdrawn type."
+  availability: OfferAvailability
+  sales: TicketSales!
+}
+
+"A concert, as its organiser sees it. Also a draft."
+type OrganizerMusicEvent @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  "The name of the main act."
+  name: String!
+  "Goes up with every change of the draft. A change must carry the version that the user saw."
+  version: Int!
+  eventStatus: EventStatus!
+  "Null for a draft."
+  datePublished: DateTime
+  "One of our own examples. Nobody can change it."
+  isExample: Boolean!
+  "When it disappears from the site, or sooner when there are 15 newer ones. Null for an example."
+  expires: DateTime
+  hasStarted: Boolean!
+  doorTime: DateTime
+  startDate: DateTime!
+  endDate: DateTime
+  location: Place!
+  organizer: Organization!
+  "Who plays, the main act first."
+  performer: [MusicGroup!]!
+  priceCurrency: String!
+  "The cheapest first. Also the withdrawn ones."
+  offers: [OrganizerOffer!]!
+  sales: TicketSales!
+}
+
+type OrganizerMusicEventPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  musicEvents: [OrganizerMusicEvent!]!
+  "Pass it as \"after\" for the next page of the same list. Null on the last page."
+  nextCursor: String
+}
+
+"draft: the newest first. upcoming: the soonest first, also postponed ones. past: the latest first."
+enum OrganizerMusicEventList {
+  draft
+  upcoming
+  past
+}
+
 "A visitor without an account. The token gives access to their orders, so keep it secret."
 type GuestSession @cacheControl(maxAge: 0, scope: PRIVATE) {
   token: String!
@@ -268,6 +376,24 @@ type Query {
   messages: [Message!]!
   "Null when the caller got no such email."
   message(id: ID!): Message
+  "Null without a dashboard session that still works."
+  currentUser: User
+  "Empty when there are no demo accounts."
+  demoAccounts: [DemoAccount!]!
+  "Refuses with notFound when the caller doesn't work for this organiser."
+  organizerMusicEvents(
+    organizerId: ID!
+    list: OrganizerMusicEventList!
+    first: Int! = 20
+    after: String
+  ): OrganizerMusicEventPage!
+  "Null when there is no such concert, it is gone, or the caller doesn't work for its organiser."
+  organizerMusicEvent(id: ID!): OrganizerMusicEvent
+}
+
+input SignInInput {
+  passphrase: String!
+  email: String!
 }
 
 input OrderItemInput {
@@ -318,4 +444,8 @@ type Mutation {
   payOrder(input: PayOrderInput!): Order!
   "Sends the confirmation to this address, and ends the old links. Refuses with alreadySent or resendLimit."
   resendConfirmation(input: ResendConfirmationInput!): Order!
+  "Starts a session of 12 hours. Refuses with signInFailed or tooManyAttempts."
+  signIn(input: SignInInput!): UserSession!
+  "Ends the session of the caller. True, also when there was none."
+  signOut: Boolean!
 }

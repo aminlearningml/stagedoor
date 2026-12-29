@@ -5,13 +5,23 @@ import {
   addOffers,
   addPerformers,
   addPlaces,
+  currencyOf,
 } from "../modules/catalog/index.ts";
 import {
   addOrganizations,
+  addRegisteredUser,
+  findOrganizer,
   hasOrganizations,
+  isRegistered,
 } from "../modules/identity/index.ts";
 import { addStock, addStockPools } from "../modules/inventory/index.ts";
-import { demoConcerts, organizers } from "./concerts.ts";
+import { demoAccounts } from "./accounts.ts";
+import {
+  demoConcerts,
+  organizers,
+  type DemoConcert,
+  type DemoOffer,
+} from "./concerts.ts";
 import { venues, type VenueKey } from "./venues.ts";
 
 /** Fills empty tables. Returns how many concerts it added: none if there was data already. */
@@ -62,9 +72,7 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
       const [id] = await addStockPools(db, [{ musicEventId, name, ...pool }]);
       poolIds.set(name, id as string);
     }
-    const currency = { NL: "EUR", GB: "GBP", US: "USD" }[
-      venues[venue].addressCountry
-    ] as string;
+    const currency = currencyOf(venues[venue].addressCountry);
     const offerIds = await addOffers(
       db,
       offers.map(({ pool: _pool, capacity: _capacity, ...offer }) => ({
@@ -80,9 +88,36 @@ export async function loadDemoData(db: Db, now: Date): Promise<number> {
         musicEventId,
         stockPoolId: poolIds.get(offer.pool) as string,
         capacity: offer.capacity,
-        available: Math.min(offer.capacity, pools[offer.pool]?.available ?? 0),
+        available: offer.capacity - soldOf(offer, offers, pools),
       })),
     );
   }
   return concerts.length;
+}
+
+/** What is sold of this type: the types that share places divide what is sold of those. */
+function soldOf(
+  offer: DemoOffer,
+  offers: DemoOffer[],
+  pools: DemoConcert["pools"],
+): number {
+  const pool = pools[offer.pool];
+  if (!pool) throw new Error(`There is no pool ${offer.pool}`);
+  const sold = pool.capacity - pool.available;
+  const sharing = offers.filter((one) => one.pool === offer.pool);
+  const each = Math.floor(sold / sharing.length);
+  // The first also gets what is left after dividing.
+  return offer === sharing[0] ? sold - each * (sharing.length - 1) : each;
+}
+
+/** Adds the accounts that are missing, also next to concerts that exist. Returns how many. */
+export async function loadDemoAccounts(db: Db): Promise<number> {
+  let added = 0;
+  for (const { organizer, ...account } of demoAccounts) {
+    const organizerId = await findOrganizer(db, organizer);
+    if (!organizerId || (await isRegistered(db, account.email))) continue;
+    await addRegisteredUser(db, { ...account, organizerId });
+    added += 1;
+  }
+  return added;
 }

@@ -3,7 +3,7 @@ import type { Db } from "../../database.ts";
 import type { EmailProvider } from "../../email-simulator.ts";
 import type { Message, QueryResolvers } from "../../generated/graphql.ts";
 import { readId } from "../../ids.ts";
-import { currentUser } from "../identity/index.ts";
+import { currentGuest } from "../identity/index.ts";
 import { emailIdOf } from "./send.ts";
 import { message, notification } from "./tables.ts";
 
@@ -56,12 +56,12 @@ export function inboxQueries(
 
   return {
     async messages(_parent, _input, caller) {
-      return (await find(await currentUser(db, caller))).slice(0, mostShown);
+      return (await find(await currentGuest(db, caller))).slice(0, mostShown);
     },
 
     // Null both for a wrong ID and for the email of someone else: they look the same.
     async message(_parent, { id }, caller) {
-      const userId = await currentUser(db, caller);
+      const userId = await currentGuest(db, caller);
       const uuid = readId("Message", id);
       if (!uuid) return null;
       const [found] = await find(userId, eq(message.id, uuid));
