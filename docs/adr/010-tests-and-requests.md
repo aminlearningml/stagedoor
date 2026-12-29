@@ -3,7 +3,7 @@
 **Status:** Accepted
 
 ## The Question
-[ADR-006](006-tech-stack.md) chose Vitest for rules and the database, and Playwright for whole journeys. It did not say how much to test at each level. So the browser tests grew the most, and everybody waits for them. The Owner also has no way to try a backend before its screen exists.
+[ADR-006](006-tech-stack.md) chose Vitest for rules and the database, and Playwright for whole journeys. It did not say how much to test at each level. Browser tests now take most of the time of the tests, and everybody waits for them. The Owner also has no way to try a backend before its screen exists.
 
 One run of `./check.sh` on GitHub, on 29 December 2026, for [pull request 42](https://github.com/aminlearningml/stagedoor/pull/42):
 
@@ -32,7 +32,11 @@ We test each behaviour at the **lowest level that can show it**.
 ### 2. Bruno for requests
 The repo has a collection of requests for each backend feature: the normal flow and the errors. The Owner opens it in the Bruno app. `./check.sh` runs the same files, so they stay correct.
 
-**The way in exists only on your own computer and in the checks.** The backend accepts only queries that it knows, from a program with the app key. Production keeps both rules, and has no setting that turns them off.
+**How Bruno gets in.** The backend accepts only queries that it knows, from a program with the app key. Both rules stay on everywhere.
+
+- `compose.yaml`, which is only for your own computer and the checks, opens the port of the backend on `127.0.0.1`.
+- It also gives the backend a second list of known queries: those of the collection. The image stays the same, and its own list has only the queries of the web app.
+- Production doesn't use `compose.yaml`. Its settings never name the second list or open that port, and a check guards this when those settings arrive in step 2.
 
 ### 3. A target for the check
 `./check.sh` takes at most **2 minutes** on GitHub. This is a target, not a measurement. When it takes longer, we look at the slowest part first.

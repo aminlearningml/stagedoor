@@ -75,7 +75,7 @@ The numbers W1 to W17 match parallex. T is for testing, S for the structure of t
 | # | Rule |
 | :--- | :--- |
 | W9 | Stack, data source and architecture choices need an Accepted ADR first. A trial is allowed before that. |
-| W10 | A feature needs an Approved RFC before its code. A trial, a repair or a change to the docs does not. |
+| W10 | A feature needs an RFC that is Approved on `main` before its code. A trial, a repair or a change to the docs does not. |
 | W12 | An ADR or RFC has a three-digit number, and its file name starts with it: `ADR-001` is `docs/adr/001-short-name.md`. |
 | W13 | A status only moves forward. ADR: Proposed, then Accepted or Rejected. An Accepted ADR can become Superseded by a newer one. RFC: Draft, then Approved, then Implemented. A Draft or Approved RFC can become Stopped, with the reason. |
 | W14 | Every ADR that a document links to exists, and the links never go in a circle. |
@@ -85,7 +85,7 @@ The numbers W1 to W17 match parallex. T is for testing, S for the structure of t
 
 | # | Rule |
 | :--- | :--- |
-| W1 | A change reaches `main` only through a pull request. The one exception is the very first commit, which is empty, because a pull request needs a `main` to compare with. |
+| W1 | A change reaches `main` only through a pull request, and every pull request points at `main`. The one exception is the very first commit, which is empty, because a pull request needs a `main` to compare with. |
 | W2 | Every check has passed, including a scan for passwords and keys. The scan also runs before a push. |
 | W3 | A pull request does one thing and can be undone in one step. |
 | W4 | The Owner can explain what the change does and why. The pull request makes that possible: it shows how to try the change, which decisions Claude made, and what the tester and the reviewer found. |

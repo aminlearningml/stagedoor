@@ -33,10 +33,10 @@ Build it from shared components, so a later change of the look happens in one pl
 
 ## For each part
 
-1. **Start from what is approved:** the Approved RFC, which is [ready to build](../design-step/SKILL.md), with its user stories, or the roadmap step and its ADRs if the step needs no RFC. Read those, the conventions, and the module you change.
+1. **Start from what is approved:** the RFC that is Approved **on `main`** and [ready to build](../design-step/SKILL.md), with its user stories, or the roadmap step and its ADRs if the step needs no RFC. Read those, the conventions, and the module you change.
 2. **Build it** with its basic tests, at the lowest level that can show the behaviour ([ADR-010](../../../docs/adr/010-tests-and-requests.md)). Run the checks and tests of what you changed. Commit.
 3. **Start the `tester`.** Give it the path of the RFC, the user stories this part covers, and the names of the changed files. Don't explain your solution. Fix what its tests show, and commit its tests.
-4. **Start the `reviewer`.** Write the change to a file outside the repo with `git diff <base>...HEAD`, leaving out generated files. Give it that path, the path of the RFC, and which row of the table applies. Don't explain your solution.
+4. **Start the `reviewer`.** Write the change to a file outside the repo with `git diff <base>...HEAD`, leaving out generated files. The base is the last commit before this part. For the last of several parts, the base is the commit where the step started, so someone also looks at how the parts fit together. Give it that path, the path of the RFC, and which row of the table applies. Don't explain your solution.
 5. **Fix every problem it reports.** Then ask the same reviewer, not a new one, to check the fixes. A note is optional.
 
 After the last part, run `./check.sh` and open the pull request.
@@ -49,7 +49,7 @@ The Owner trusts the work because it can be followed, not because Claude says th
 1. **What someone can do now,** in one or two sentences.
 2. **How to try it:** the command, and what you should see.
 3. **Decisions I made** that the RFC left open: the choice, the reason, and what it costs to change it.
-4. **What differs from the RFC.**
+4. **What differs from the RFC,** and where the Owner agreed to that.
 5. **What the tester and the reviewer found,** and what happened with each problem.
 6. **What isn't tested, and what is still open.**
 
@@ -57,7 +57,8 @@ The Owner trusts the work because it can be followed, not because Claude says th
 Everything inside the approved step: write code and tests, choose names and files by the conventions, fix what is found, create branches, open pull requests, and use the libraries that an ADR names or that those libraries need.
 
 ## When you stop and ask the Owner
-- The RFC is unclear, wrong, or needs something it doesn't mention.
+- The RFC is wrong, contradicts itself, or you want to build something other than it says.
+- The RFC leaves something open that [the Owner decides](../design-step/SKILL.md#1-clarify-the-goal). If Claude decides it, choose and list it in the pull request.
 - An Accepted ADR, a rule or a convention would have to change.
 - You need a new library, product or service that does a job of its own.
 - A test would have to be weakened or removed. Moving one to a lower level is fine when the new test covers the same behaviour first, as ADR-010 says.
@@ -72,7 +73,7 @@ Ask once, with the options and your recommendation, and collect questions that b
 ## While a pull request waits for the Owner
 **Every pull request points at `main`,** so it can't end up in the wrong branch. We don't stack them.
 
-- **Go on with the next step** if its RFC is Approved. Make its branch from the waiting branch and push your commits, but don't open a pull request yet.
+- **Go on with the next step** if its RFC is Approved **on `main`**, or if the roadmap says that it needs none. Make its branch from the waiting branch and push your commits, but don't open a pull request yet.
 - **After the merge,** merge `main` into that branch, run `./check.sh` and open its pull request.
 - **Is there a remark on the first one?** Fix that first, then merge the fix into the next branch.
 - **At most one step ahead.** With nothing Approved left, write the next design with the `design-step` skill.
