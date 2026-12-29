@@ -26,6 +26,7 @@ export function createReporter({
   // Lost at a restart, which only means that we try again at once.
   const nextAttempts = new Map<string, number>();
   const busy = new Set<string>();
+  const startedAt = now();
 
   /** Signed as Standard Webhooks describes. The ID stays the same, however often we send it. */
   async function send(email: Email): Promise<void> {
@@ -62,7 +63,8 @@ export function createReporter({
       nextAttempts.delete(id);
     } catch (error) {
       logError("a report was not received", error, { emailId: id });
-      const age = now() - deliveryOf(email).time;
+      // The time that the simulator stood still doesn't count: nobody tried then.
+      const age = now() - Math.max(deliveryOf(email).time, startedAt);
       if (age >= giveUpAfterMs) {
         store.save({ kind: "report", emailId: id, status: "givenUp" });
         nextAttempts.delete(id);

@@ -10,7 +10,14 @@ export function logError(
       level: "error",
       message,
       ...fields,
-      error: error instanceof Error ? error.stack : String(error),
+      error: errorText(error),
     }),
   );
+}
+
+/** Also its causes: a failed fetch says only there why it failed. */
+function errorText(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const own = error.stack ?? error.message;
+  return error.cause ? `${own}\ncaused by: ${errorText(error.cause)}` : own;
 }

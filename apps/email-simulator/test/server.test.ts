@@ -96,3 +96,12 @@ it("remembers its emails after a restart, also when a crash cut off a line", asy
   const kept = await simulator.inbox("msg_1-1", "msg_2-1", "msg_3-1");
   expect(kept.map(({ id }) => id)).toEqual(["msg_1-1", "msg_3-1"]);
 });
+
+it("refuses an ID that isn't valid, and a question for no emails or too many", async () => {
+  expect(await simulator.send("msg%2F..%2F1")).toBe(400);
+  const ids = Array.from({ length: 101 }, (_, index) => `id=msg_${index}`);
+  for (const search of ["", ids.join("&")])
+    expect((await fetch(`${simulator.url()}/emails?${search}`)).status).toBe(
+      400,
+    );
+});

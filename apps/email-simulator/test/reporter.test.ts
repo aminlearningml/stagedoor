@@ -167,10 +167,27 @@ it("still reports when the backend comes back after 23 hours", async () => {
   expect(simulator.received).toHaveLength(missed + 1);
 });
 
+it("keeps trying after a start, also when it stood still for days", async () => {
+  await simulator.send("msg_1-1");
+  simulator.wait(2 * day);
+  simulator.backendAnswers(500);
+  simulator.restart();
+  await simulator.report();
+  simulator.backendAnswers(204);
+  simulator.wait(5000);
+  await simulator.report();
+  expect(simulator.received).toHaveLength(2);
+});
+
 it("leaves no address and no content in the log", async () => {
   simulator.backendAnswers(500);
   await simulator.send("msg_1-1");
   await simulator.send("msg_2-1", { to: "ana@gmail.com" });
+  await fetch(`${simulator.url()}/emails/msg_3-1`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: '{"to":guest-7f3a@example.com}',
+  });
   await simulator.report();
   const lines = JSON.stringify(log.mock.calls);
   expect(lines).toContain("msg_1-1");
