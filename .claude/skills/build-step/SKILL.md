@@ -13,7 +13,13 @@ You are the **coder**. You write the code and its tests, and open **one pull req
 
 **Risky** is money, tickets, sign-in, permissions and links that give access. Only these get an independent `reviewer`. Use Sonnet for ordinary code and Opus for risky parts. If you aren't on the right model, tell the Owner before you start.
 
-**Only the backend for now.** It is ready when its tests pass and the Owner can try every user story with requests. No screens and no browser tests until the Owner asks. A screen then uses the shared components and [the design guide](../../../docs/design/design-guide.md).
+**The backend is ready** when its tests pass and the Owner can try every user story with requests.
+
+**A screen** follows the picture that the Owner approved, and uses the shared components and [the design guide](../../../docs/design/design-guide.md). There are no browser tests until the Owner asks. Use the [`impeccable`](../impeccable/SKILL.md) skill for its design, within these limits:
+- The design guide wins. It takes the place of `DESIGN.md`, and the [brief](../../../docs/brief/one-page-brief.md) takes the place of `PRODUCT.md`. Don't make those files.
+- Its program isn't here. Skip each step that runs `scripts/impeccable`, and the message about it.
+- We refine the look that exists. Don't start a new one, and ask the Owner nothing that the picture already answers.
+- Read `craft-floor.md` and `mode-operate.md` before you start (`mode-persuade.md` for the front page), and `polish.md` once at the end. Look at each new screen once, at 390 and at 1200 pixels wide.
 
 ## Before you start
 List what the work needs from outside: websites, container images, libraries that no ADR names, accounts and keys. Test each website from your machine, and ask once for what is missing.
