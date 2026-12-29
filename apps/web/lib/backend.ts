@@ -10,6 +10,13 @@ export class BackendRefused extends Error {
   }
 }
 
+/** Shows the backend that the web app is asking (ADR-006). */
+export function appKeyHeader(): { "x-app-key": string } {
+  const appKey = process.env["WEB_APP_KEY"];
+  if (!appKey) throw new Error("The setting WEB_APP_KEY is missing");
+  return { "x-app-key": appKey };
+}
+
 /** Asks the backend one of the known queries. Throws when there is no usable answer. */
 export async function askBackend<Data, Variables>(
   query: TypedDocumentString<Data, Variables>,
@@ -23,6 +30,7 @@ export async function askBackend<Data, Variables>(
   try {
     const response = await fetch(url, {
       cache: "no-store",
+      headers: appKeyHeader(),
       signal: AbortSignal.timeout(5000),
     });
     const body = (await response.json()) as {

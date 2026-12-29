@@ -65,6 +65,7 @@ beforeAll(async () => {
     },
   ])) as [string];
   const app = await createServer({
+    appKey: "test-app-key",
     db,
     checks: {
       database: () => database.ping(),
@@ -171,7 +172,10 @@ async function concert(
 async function ask(id: keyof typeof knownQueries, variables = {}) {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "x-app-key": "test-app-key",
+    },
     body: JSON.stringify({ id, variables }),
   });
   return (await response.json()) as Answer;

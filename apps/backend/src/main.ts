@@ -12,6 +12,7 @@ const emailUrl = required("EMAIL_SIMULATOR_URL");
 const queriesFile = process.env["KNOWN_QUERIES_FILE"];
 
 const app = await createServer({
+  appKey: required("WEB_APP_KEY"),
   db: database.db,
   checks: {
     database: () => database.ping(),
