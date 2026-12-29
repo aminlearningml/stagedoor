@@ -1,6 +1,7 @@
 import { graphql } from "../generated/index.ts";
 import type { DiscountKind, MusicEventInput } from "../generated/graphql.ts";
 import { askBackend, BackendRefused } from "./backend.ts";
+import { withdrawTicketLink } from "./links.ts";
 import { accountToken } from "./session.ts";
 import { shiftDay, venueMoment } from "./venue-time.ts";
 import { findChoices } from "./organizer.ts";
@@ -105,6 +106,62 @@ const resumeCode = graphql(`
   mutation ResumeDiscountCode($input: ResumeDiscountCodeInput!) {
     resumeDiscountCode(input: $input) {
       id
+    }
+  }
+`);
+
+const setLimit = graphql(`
+  mutation SetSharedTicketLimit($input: SetSharedTicketLimitInput!) {
+    setSharedTicketLimit(input: $input) {
+      id
+    }
+  }
+`);
+const shareOffer = graphql(`
+  mutation ShareOffer($input: ShareOfferInput!) {
+    shareOffer(input: $input) {
+      code
+      invitation {
+        id
+      }
+    }
+  }
+`);
+const invite = graphql(`
+  mutation CreateTeamInvitation($input: CreateTeamInvitationInput!) {
+    createTeamInvitation(input: $input) {
+      code
+      invitation {
+        id
+      }
+    }
+  }
+`);
+const withdrawInvitation = graphql(`
+  mutation WithdrawTeamInvitation($input: WithdrawTeamInvitationInput!) {
+    withdrawTeamInvitation(input: $input) {
+      id
+    }
+  }
+`);
+const removeMember = graphql(`
+  mutation RemoveMember($input: RemoveMemberInput!) {
+    removeMember(input: $input) {
+      members {
+        id
+      }
+    }
+  }
+`);
+const leave = graphql(`
+  mutation LeaveOrganizer($input: LeaveOrganizerInput!) {
+    leaveOrganizer(input: $input)
+  }
+`);
+const setAccount = graphql(`
+  mutation SetPayoutAccount($input: SetPayoutAccountInput!) {
+    setPayoutAccount(input: $input) {
+      maskedNumber
     }
   }
 `);
@@ -227,7 +284,7 @@ async function concertInput(typed: Body): Promise<MusicEventInput> {
 
 const send = async () => {
   const token = await accountToken();
-  return { isChange: true, ...(token && { token }) };
+  return { isChange: true as const, ...(token && { token }) };
 };
 
 /** Each change by the name in its address. It gives back what the page needs to know. */
@@ -345,6 +402,83 @@ export const organizerChanges: Record<string, (body: Body) => Promise<object>> =
     "resume-code": async (body) => {
       const discountCodeId = text(body["discountCodeId"]);
       await askBackend(resumeCode, { input: { discountCodeId } }, await send());
+      return {};
+    },
+    "set-limit": async (body) => {
+      // An empty field is no 0: that would close the sharing by accident.
+      if (!/^\d{1,3}$/.test(text(body["ticketLimit"])))
+        throw wrong("ticketLimit");
+      const input = {
+        musicEventId: text(body["musicEventId"]),
+        ticketLimit: count(body["ticketLimit"]),
+      };
+      await askBackend(setLimit, { input }, await send());
+      return {};
+    },
+    share: async (body) => {
+      const seatIds = Array.isArray(body["seatIds"])
+        ? body["seatIds"].map(text)
+        : [];
+      const { shareOffer: made } = await askBackend(
+        shareOffer,
+        {
+          input: {
+            offerId: text(body["offerId"]),
+            kind: body["kind"] === "gift" ? "gift" : "paid",
+            label: text(body["label"]),
+            ticketCount: count(body["ticketCount"]),
+            ...(seatIds.length > 0 && { seatIds }),
+          },
+        },
+        await send(),
+      );
+      return { linkCode: made.code, linkId: made.invitation.id };
+    },
+    "withdraw-link": async (body) => {
+      await withdrawTicketLink(text(body["ticketInvitationId"]), await send());
+      return {};
+    },
+    invite: async (body) => {
+      const input = {
+        organizerId: text(body["organizerId"]),
+        label: text(body["label"]),
+      };
+      const { createTeamInvitation: made } = await askBackend(
+        invite,
+        { input },
+        await send(),
+      );
+      return { linkCode: made.code, linkId: made.invitation.id };
+    },
+    "withdraw-invitation": async (body) => {
+      const teamInvitationId = text(body["teamInvitationId"]);
+      await askBackend(
+        withdrawInvitation,
+        { input: { teamInvitationId } },
+        await send(),
+      );
+      return {};
+    },
+    "remove-member": async (body) => {
+      const input = {
+        organizerId: text(body["organizerId"]),
+        memberId: text(body["memberId"]),
+      };
+      await askBackend(removeMember, { input }, await send());
+      return {};
+    },
+    leave: async (body) => {
+      const organizerId = text(body["organizerId"]);
+      await askBackend(leave, { input: { organizerId } }, await send());
+      return {};
+    },
+    "payout-account": async (body) => {
+      const input = {
+        organizerId: text(body["organizerId"]),
+        holderName: text(body["holderName"]),
+        accountNumber: text(body["accountNumber"]).toUpperCase(),
+      };
+      await askBackend(setAccount, { input }, await send());
       return {};
     },
   };

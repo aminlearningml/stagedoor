@@ -98,9 +98,24 @@ export async function isGuestHere(): Promise<boolean> {
   return !account || account.isShared;
 }
 
+/** The address of who is signed in with an own account, or null: then a guest acts here. */
+export async function ownAccountEmail(): Promise<string | null> {
+  const account = await findAccount();
+  return account && !account.isShared ? account.email : null;
+}
+
 /** The session of whoever buys here: an own account, or else the guest of this browser. */
 export const customerToken = async (): Promise<string | undefined> =>
   (await isGuestHere()) ? guestToken() : accountToken();
+
+/** For a change by whoever buys here. */
+export async function asCustomerChange(): Promise<{
+  isChange: true;
+  token?: string;
+}> {
+  const token = await customerToken();
+  return { isChange: true, ...(token && { token }) };
+}
 
 /** Someone without a session, or with an old one, has nothing. */
 async function askWith<Answer>(

@@ -1,10 +1,16 @@
 "use client";
 import { useState } from "react";
-import { Button } from "../../../../components/button.tsx";
-import { useWords } from "../../../../components/visitor.tsx";
+import { Button } from "../components/button.tsx";
+import { useWords } from "../components/visitor.tsx";
 
 /** Copies the whole address of a page of ours. */
-export function CopyLink({ path }: { path: string }) {
+export function CopyLink({
+  path,
+  variant = "secondary",
+}: {
+  path: string;
+  variant?: "primary" | "secondary";
+}) {
   const { organizer } = useWords();
   const [isCopied, setCopied] = useState(false);
   const copy = async () => {
@@ -12,7 +18,7 @@ export function CopyLink({ path }: { path: string }) {
     setCopied(Boolean(navigator.clipboard));
   };
   return (
-    <Button variant="secondary" onPress={copy}>
+    <Button variant={variant} onPress={copy}>
       {isCopied ? organizer.copied : organizer.copyLink}
     </Button>
   );

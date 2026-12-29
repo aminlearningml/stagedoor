@@ -30,11 +30,14 @@ export function Tickets({
   t,
   orderedItem,
   askedIds = new Set(),
+  friends = new Map(),
   renderAction,
 }: Pick<AnyOrder, "orderedItem"> & {
   t: Words;
   /** The tickets in a request that still waits. */
   askedIds?: ReadonlySet<string>;
+  /** For whom the customer made the link of a ticket, by the ID of the ticket. */
+  friends?: ReadonlyMap<string, string>;
   /** What someone can do with a ticket that is still theirs. */
   renderAction?: (ticket: Ticket) => ReactNode;
 }) {
@@ -42,7 +45,11 @@ export function Tickets({
     if (ticket.ticketStatus === "cancelled")
       return <Status tone="quiet">{t.order.ticketReturned}</Status>;
     if (ticket.ticketStatus === "shared")
-      return <Status tone="quiet">{t.order.ticketShared}</Status>;
+      return (
+        <Status tone="quiet">
+          {t.order.ticketShared(friends.get(ticket.id))}
+        </Status>
+      );
     if (askedIds.has(ticket.id))
       return <Status tone="warning">{t.order.ticketAsked}</Status>;
     return renderAction?.(ticket);
@@ -135,19 +142,29 @@ export function Summary({
 /** What changed about the concert since the order. Null when the order's own news says it. */
 export function changeWords(
   t: Words,
-  { lastChange, musicEvent }: Pick<AnyOrder, "lastChange" | "musicEvent">,
+  {
+    lastChange,
+    musicEvent,
+    totalInCents,
+  }: Pick<AnyOrder, "lastChange" | "musicEvent" | "totalInCents">,
 ): string[] {
   if (!lastChange) return [];
   const { kind, previousStartDate, previousLocation, refundDeadlineDate } =
     lastChange;
   const { timeZone, name } = musicEvent.location;
+  // Who got a gift paid nothing, so nothing comes back to them.
+  const isFree = totalInCents === 0;
   // What the organiser changes and what the visitor does are both shown on the venue's clock.
   const until = refundDeadlineDate
-    ? [t.change.returnBefore(t.moment(refundDeadlineDate, timeZone))]
+    ? [
+        (isFree ? t.change.returnBeforeFree : t.change.returnBefore)(
+          t.moment(refundDeadlineDate, timeZone),
+        ),
+      ]
     : [];
   switch (kind) {
     case "postponed":
-      return [t.change.postponed];
+      return [isFree ? t.change.postponedFree : t.change.postponed];
     case "rescheduled":
       return [
         t.change.rescheduled(

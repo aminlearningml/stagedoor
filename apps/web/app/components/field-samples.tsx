@@ -29,6 +29,7 @@ export function FieldSamples() {
         onChange={setWrong}
         error="Use one word."
       />
+      <TextField label="Link" value="https://example.com/" isReadOnly />
       <Choice
         label="Which size?"
         options={[

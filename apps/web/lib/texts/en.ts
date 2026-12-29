@@ -159,6 +159,11 @@ export const en = {
     returned: "You returned all these tickets.",
     concertCancelled:
       "This concert is cancelled. Your money comes back by itself.",
+    concertCancelledFree:
+      "This concert is cancelled. You paid nothing for these tickets, so no money comes back to you.",
+    concertCancelledShared:
+      "This concert is cancelled. What you paid for your own tickets and for gifts comes back by itself.",
+    returnedShared: "You or your friends returned all these tickets.",
     concertGone:
       "This concert is cancelled, and this order has no tickets. You don't have to do anything.",
     tooLate: "Your payment came too late. You get the full amount back.",
@@ -184,7 +189,10 @@ export const en = {
     ticketsLabel: "Your tickets",
     position: (position: number, count: number) => `${position} of ${count}`,
     ticketReturned: "Returned",
-    ticketShared: "Someone else has it",
+    ticketShared: (friend: string | undefined) =>
+      `${friend ?? "Someone else"} has it`,
+    allShared:
+      "You have no tickets left in this order. Your friends have them.",
     ticketAsked: "Asked back",
     payment: "Payment",
     discount: "Discount",
@@ -199,6 +207,8 @@ export const en = {
   change: {
     postponed:
       "This concert is postponed. There is no new date yet. Your tickets stay valid, and you can also return them and get everything back.",
+    postponedFree:
+      "This concert is postponed. There is no new date yet. Your tickets stay valid, and you can also return them.",
     rescheduled: (from: string | undefined, to: string) =>
       from
         ? `This concert moved from ${from} to ${to}. Your tickets stay valid.`
@@ -209,6 +219,8 @@ export const en = {
         : `This concert is now at ${to}. Your tickets stay valid.`,
     returnBefore: (moment: string) =>
       `Can't come? Return them before ${moment}, and get everything back at once.`,
+    returnBeforeFree: (moment: string) =>
+      `Can't come? You can return them before ${moment}.`,
   },
 
   pay: {
@@ -255,6 +267,92 @@ export const en = {
     older: "Older orders",
     paid: (count: number) => `${tickets(count)} paid`,
     held: (count: number) => `${tickets(count)} held`,
+  },
+
+  /** A customer sends a ticket to a friend (RFC-007, section 11). */
+  share: {
+    title: "Send a ticket to a friend",
+    send: "Send to a friend",
+    linkFor: (friend: string) => `Link for ${friend}`,
+    isPaying: (friend: string) => `${friend} is paying`,
+    back: "Back to my tickets",
+    who: "Who is it for?",
+    whoHint: "Only you see this.",
+    how: "Who pays?",
+    paid: (price: string) =>
+      `Your friend pays ${price}, and you get your money back`,
+    gift: "It's a gift",
+    make: "Make the link",
+    newLink: (friend: string) => `The link for ${friend}`,
+    once: "Copy it now. We show it only once.",
+    link: "Link",
+    worksUntil: "The link works until",
+    lost: "Lost the link? Take it back, and make a new one.",
+    keeps: "The ticket stays yours until your friend has it.",
+    payingNote: (friend: string) =>
+      `${friend} opened the link and is paying now. If they don't pay, the ticket stays yours.`,
+    takeBack: "Take back the link",
+    nothing: "You can't send this ticket to a friend now.",
+    label: "Use 1 to 40 characters.",
+    refused: {
+      notShareable: "You can't send this ticket to a friend now.",
+      organizerBlocked: `${productName} blocked this organiser, so you can't share its tickets.`,
+      linkUsed: "Your friend has used this link already.",
+      notFound: "We can't find this ticket any more.",
+    } as Record<string, string>,
+  },
+
+  /** What someone sees who opens a link to tickets. */
+  forYou: {
+    title: "Tickets for you",
+    canHave: (count: number, concert: string) =>
+      `You can have ${count === 1 ? "a ticket" : `${count} tickets`} for ${concert}`,
+    until: "For you until",
+    ticket: "Ticket",
+    youPay: "You pay",
+    free: "Nothing, it's a gift",
+    take: (count: number) =>
+      count === 1 ? "Take this ticket" : "Take these tickets",
+    payNote: "You have at least 10 minutes to pay after this.",
+    giftNote: "There is nothing to pay.",
+    goesTo: "The confirmation goes to",
+    dead: "This link doesn't work any more. If you took the tickets already, they are in My tickets. Otherwise ask for a new link.",
+    unavailable: "We can't show this link right now. Try again in a minute.",
+    refused: {
+      linkExpired: "This link doesn't work any more. Ask for a new one.",
+      notShareable: "This is your own ticket. Send the link to your friend.",
+      alreadyHolding:
+        "You already hold tickets for this concert. Pay for them or let them go first.",
+      otherSession:
+        "You signed in or out after this page opened. Reload the page to go on.",
+      otherLink:
+        "You opened another link after this page. Reload the page to see that one.",
+    } as Record<string, string>,
+  },
+
+  /** What someone sees who opens a link to work for an organiser. */
+  join: {
+    title: "Join a team",
+    workFor: (organizer: string) => `Work for ${organizer}`,
+    asks: (organizer: string, role: string) =>
+      `${organizer} asks you to join their team as ${role}. You can make concerts and put them on sale.`,
+    until: "The link works until",
+    ownAccount: "You need your own account for this.",
+    shared: "You use a demo account now, and that can't join a team.",
+    as: (name: string) => `You join as ${name}.`,
+    leave: "You can leave the team at any time.",
+    join: "Join the team",
+    dead: "This link doesn't work any more. If you joined already, open the organiser pages. Otherwise ask for a new link.",
+    refused: {
+      linkExpired: "This link doesn't work any more. Ask for a new one.",
+      alreadyMember: "You work for this organiser already.",
+      sharedAccount: "A demo account can't join a team.",
+      unauthenticated: "You aren't signed in any more. Sign in again.",
+      otherSession:
+        "You signed in or out after this page opened. Reload the page to go on.",
+      otherLink:
+        "You opened another link after this page. Reload the page to see that one.",
+    } as Record<string, string>,
   },
 
   refund: {
@@ -392,6 +490,8 @@ export const en = {
     menu: "Organiser",
     concerts: "Concerts",
     requestsMenu: "Refund requests",
+    teamMenu: "Team",
+    moneyMenu: "Money",
     switchTo: (name: string) => `Switch to ${name}`,
     who: (name: string, role: string) => `${name}, ${role}`,
     unavailable: "We can't show this right now. Try again in a minute.",
@@ -422,7 +522,12 @@ export const en = {
       count === 1 ? "1 type paused" : `${count} types paused`,
 
     tabsLabel: "About this concert",
-    tabs: { sales: "Sales", orders: "Orders", codes: "Codes" },
+    tabs: {
+      sales: "Sales",
+      orders: "Orders",
+      codes: "Codes",
+      share: "Share tickets",
+    },
     notFound: "We can't find this concert.",
     summary: (held: string, left: string) =>
       `${held} are held now, and ${left} are left.`,
@@ -620,6 +725,99 @@ export const en = {
       forbidden: "Only the owner answers refund requests.",
     },
 
+    share: {
+      limit: "Tickets that you share yourself",
+      limitHint: "You can choose 0 to 10.",
+      save: "Save",
+      shared: (count: number, most: number) => `${count} of ${most} shared.`,
+      chooseFirst: "Choose first how many tickets you want to share yourself.",
+      full: "You have shared all of them. Choose a higher number, or take a link back.",
+      closed:
+        "This concert has started or is cancelled, so you can't share tickets.",
+      newTitle: "New link",
+      type: "Ticket type",
+      count: "Tickets",
+      forWhom: "For whom?",
+      forWhomHint: "Only your team sees this.",
+      kind: "Who pays?",
+      paid: (price: string) => `They pay ${price}`,
+      theyPay: "They pay",
+      gift: "It's a gift",
+      seats: (most: number) => `Choose up to ${most} seats on the plan.`,
+      make: "Make link",
+      links: "Links",
+      none: "No links yet.",
+      columns: {
+        for: "For",
+        tickets: "Tickets",
+        pays: "Pays",
+        status: "Status",
+      },
+      openUntil: "Open until",
+      used: "Used",
+      withdrawn: "Taken back",
+      expired: "Too late",
+      takeBack: "Take back",
+      takeBackOf: (name: string) => `Take back the link for ${name}`,
+      demo: "A demo account can't share tickets. Create an account and start your own organiser to try it.",
+      forbidden: "You may not share tickets of this concert.",
+    },
+
+    team: {
+      title: "Team",
+      intro:
+        "An event manager makes and publishes concerts. Only you see the income, and only you cancel, move and decide about refunds.",
+      columns: { name: "Name", role: "Role", since: "Since", change: "" },
+      remove: "Remove",
+      removeOf: (name: string) => `Remove ${name}`,
+      removeSure: (name: string) =>
+        `Remove ${name} from your team? They lose access at once, and their open links stop working.`,
+      addTitle: "Add an event manager",
+      forWhom: "For whom?",
+      forWhomHint: "Only you see this. They join with their own account.",
+      make: "Make a link",
+      links: "Open links",
+      linkColumns: { for: "Link for", status: "Status" },
+      onlyOwner: "Only the owner sees who works here.",
+      leave: "Leave this team",
+      leaveSure: (name: string) =>
+        `Leave ${name}? You need a new link to come back.`,
+      leaveYes: "Leave now",
+      demo: "A demo account can't see or change the team. Create an account and start your own organiser to try it.",
+    },
+
+    money: {
+      title: "Money",
+      notPaid: (total: string) => `${total} isn't paid out yet.`,
+      ready: (ready: string) => `${ready} goes with the next payout.`,
+      nothing: "There is no money yet. It comes with your first sale.",
+      when: "We pay out 7 days after a concert, when no refund request waits.",
+      account: "Goes to",
+      noAccount: "You have no account yet, so we can't pay out.",
+      endsIn: (holder: string, number: string) => `${holder}, ${number}`,
+      usableFrom: "This account is new. We use it from",
+      change: "Change account",
+      add: "Add an account",
+      holder: "Name on the account",
+      number: "Made-up account number",
+      numberHint: "TEST and 8 digits. Never use a real number.",
+      waits: "To keep your money safe, we use a changed account after 3 days.",
+      save: "Save account",
+      cancel: "Keep it as it is",
+      demo: "A demo account can't choose where the money goes.",
+      payouts: "Payouts",
+      payoutColumns: { date: "Date", amount: "Amount", status: "Status" },
+      noPayouts: "No payouts yet.",
+      open: "On its way",
+      complete: "Paid",
+      failed: "Failed, we try again",
+      entries: "What came in and went out",
+      noEntries: "Nothing yet.",
+      entryColumns: { what: "What", concert: "Concert", amount: "Amount" },
+      kinds: { sale: "Sale", refund: "Refund", paymentCost: "Payment costs" },
+      forbidden: "Only the owner sees the money.",
+    },
+
     createAccount: "Create an account",
 
     /** What the backend refused, by its code. */
@@ -646,6 +844,11 @@ export const en = {
       codeLimit: "This concert has the most codes that it can have.",
       tooManyAttempts: "Too much is happening. Try again in a moment.",
       invalidInput: "Check what you filled in.",
+      shareLimit: "This is more than you chose to share.",
+      soldOut: "Not enough tickets left.",
+      seatTaken: "Someone else has one of these seats. Choose again.",
+      linkUsed: "Someone has used this link already.",
+      teamLimit: "Your team is full. Remove someone or take a link back.",
     } as Record<string, string>,
 
     /** What a field must be, by its name in a refusal. */
@@ -670,6 +873,12 @@ export const en = {
       value: "Use a percentage from 1 to 90, or an amount.",
       validThrough: "Choose a day in the future.",
       maximumUses: "Use a number of 1 or more.",
+      label: "Use 1 to 40 characters.",
+      ticketLimit: "Use 0 to 10, and not less than you have shared already.",
+      ticketCount: "Use 1 to 4 tickets.",
+      seatIds: "Choose 1 to 4 seats that are free.",
+      holderName: "Use 2 to 100 characters.",
+      accountNumber: "Use TEST and 8 digits, such as TEST12345678.",
     } as Record<string, string>,
   },
 

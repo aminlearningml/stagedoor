@@ -1,7 +1,7 @@
 // A customer shares a ticket that they bought, to pay or as a gift (RFC-007, section 11).
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { writeId } from "../src/ids.ts";
+import { readId, writeId } from "../src/ids.ts";
 import { saveTerms } from "../src/modules/billing/index.ts";
 import { openBoxOffice } from "./box-office.ts";
 
@@ -31,6 +31,7 @@ const code = async (query: Query, token: string | undefined, input: object) =>
 interface Ticket {
   id: string;
   ticketStatus: string;
+  isShareable: boolean;
   invitation: { invitationStatus: string } | null;
 }
 interface Order {
@@ -141,6 +142,70 @@ const mails = async () => {
 };
 const counts = async (of: Bought) =>
   (await office.asOrganizer(of.owner, of.at.id))!.sales;
+
+/** What the tickets say about sharing. It must be what shareTicket does. */
+const shareable = async (token: string, id: string) =>
+  (await ticketsOf(token, id)).map((one) => one.isShareable);
+
+describe("whether a ticket can be shared", () => {
+  it("is no with an open link, for the friend, and after it moved", async () => {
+    const of = await bought();
+    expect(await shareable(of.ben, of.orderId)).toEqual([true, true]);
+    const { code: linkCode, invitation } = await link(of, "gift");
+    expect(await shareable(of.ben, of.orderId)).toEqual([false, true]);
+    await data("withdrawLink", of.ben, {
+      input: { ticketInvitationId: invitation.id },
+    });
+    expect(await shareable(of.ben, of.orderId)).toEqual([true, true]);
+    expect((await take(await office.guest(), linkCode)).code).toBe(
+      "linkExpired",
+    );
+    const noa = await office.guest();
+    const next = await link(of, "gift");
+    const made = await takenBy(noa, next.code, "noa@example.com");
+    expect(await shareable(noa, made.id)).toEqual([false]);
+    expect(await shareable(of.ben, of.orderId)).toEqual([false, true]);
+  });
+
+  it("is no while a friend pays or money is asked back", async () => {
+    const of = await bought();
+    const { code: linkCode } = await link(of);
+    await takenBy(await office.guest(), linkCode);
+    expect(await shareable(of.ben, of.orderId)).toEqual([false, true]);
+    expect(
+      (await ask(of.ben, of.orderId, of.tickets[1]!.id)).code,
+    ).toBeUndefined();
+    expect(await shareable(of.ben, of.orderId)).toEqual([false, false]);
+  });
+
+  it("is yes again when a link is past its time, and no after a cancellation", async () => {
+    const of = await bought();
+    const { invitation } = await link(of);
+    await office.sql.query(
+      `update "TicketInvitation" set expires = now() - interval '1 minute'
+       where id = $1`,
+      [readId("TicketInvitation", invitation.id)],
+    );
+    expect(await shareable(of.ben, of.orderId)).toEqual([true, true]);
+    // The job hasn't closed the old one yet.
+    await link(of);
+    await cancel(of);
+    expect(await shareable(of.ben, of.orderId)).toEqual([false, false]);
+  });
+
+  it("is no while the organiser is blocked, as shareTicket says", async () => {
+    const of = await bought();
+    await office.sql.query(
+      `update "Organization" set "organizationStatus" = 'suspended'
+       where id = $1`,
+      [readId("Organization", of.organizerId)],
+    );
+    expect(await shareable(of.ben, of.orderId)).toEqual([false, false]);
+    expect((await share(of.ben, of.tickets[0]!.id)).code).toBe(
+      "organizerBlocked",
+    );
+  });
+});
 
 describe("a gift", () => {
   it("moves the ticket to the friend, and no money or place changes", async () => {

@@ -211,6 +211,8 @@ async function findWhere(
   /** A ticket as the API shows it, with its seat. */
   const show = (ticket: (typeof tickets)[number]) => ({
     ...ticket,
+    // It depends on who asks, so ticketFields says it.
+    isShareable: false,
     seat:
       seatsOf(ticket.orderItemId).find(
         (one) => one.position === ticket.position,

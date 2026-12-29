@@ -60,6 +60,72 @@ async function lockOwnTicket(db: Db, customerId: string, ticketId: string) {
   return { place: now!, own };
 }
 
+type Own = NonNullable<Awaited<ReturnType<typeof lockOwnTicket>>>;
+
+/** What shareTicket asks about a ticket and its concert, besides whose it is. */
+async function canGoToFriend(
+  db: Db,
+  { place, own }: Own,
+  concert: NonNullable<Awaited<ReturnType<typeof findConcertState>>>,
+  now: Date,
+): Promise<boolean> {
+  if (
+    own.orderStatus !== "paid" ||
+    place.ticketStatus !== "valid" ||
+    concert.eventStatus === "cancelled" ||
+    hasStarted(concert, now)
+  )
+    return false;
+  const [cameByLink] = await db
+    .select({ id: ticketInvitation.id })
+    .from(ticketInvitation)
+    .where(eq(ticketInvitation.orderId, own.id));
+  if (cameByLink) return false;
+  const links = await findLinks(db, [place.ticketId]);
+  if (
+    links.some(
+      ({ link, friendStatus }) =>
+        friendStatus === "paymentDue" || isOpen(link, now),
+    )
+  )
+    return false;
+  const [waiting] = await db
+    .select({ id: refundRequest.id })
+    .from(refundRequest)
+    .innerJoin(
+      refundRequestItem,
+      eq(refundRequestItem.refundRequestId, refundRequest.id),
+    )
+    .where(
+      and(
+        eq(refundRequestItem.ticketId, place.ticketId),
+        inArray(refundRequest.requestStatus, ["open", "inReview"]),
+      ),
+    );
+  return !waiting;
+}
+
+/** Whether shareTicket would say yes now. No for everyone but the customer. */
+export async function isShareable(
+  db: Db,
+  customerId: string,
+  ticketId: string,
+): Promise<boolean> {
+  const [place] = await findTicketPlaces(db, [ticketId]);
+  if (!place) return false;
+  const [own] = await db
+    .select()
+    .from(order)
+    .where(and(eq(order.id, place.orderId), isOf(customerId)));
+  if (!own || (await findOrganizerStanding(db, own.organizerId)).isBlocked)
+    return false;
+  const concert = await findConcertState(db, own.musicEventId);
+  return (
+    !!concert &&
+    canGoToFriend(db, { place, own }, concert, await databaseNow(db))
+  );
+}
+
 export async function shareTicket(
   db: Db,
   caller: Caller,
@@ -76,44 +142,14 @@ export async function shareTicket(
     if (!found) throw notFound;
     const { place, own } = found;
     await checkNotBlocked(transaction, own.organizerId);
-    const [cameByLink] = await transaction
-      .select({ id: ticketInvitation.id })
-      .from(ticketInvitation)
-      .where(eq(ticketInvitation.orderId, own.id));
     const concert = await findConcertState(transaction, own.musicEventId);
     const now = await databaseNow(transaction);
-    if (
-      own.orderStatus !== "paid" ||
-      place.ticketStatus !== "valid" ||
-      cameByLink ||
-      !concert ||
-      concert.eventStatus === "cancelled" ||
-      hasStarted(concert, now)
-    )
+    if (!concert || !(await canGoToFriend(transaction, found, concert, now)))
       throw notShareable();
-    for (const { link, friendStatus } of await findLinks(transaction, [
-      ticketId,
-    ])) {
-      if (friendStatus === "paymentDue" || isOpen(link, now))
-        throw notShareable();
-      // Past its time, and the job hasn't been there yet.
+    // Past its time, and the job hasn't been there yet.
+    for (const { link } of await findLinks(transaction, [ticketId]))
       if (link.invitationStatus === "open")
         await closeInvitation(transaction, link.id, "expired");
-    }
-    const [waiting] = await transaction
-      .select({ id: refundRequest.id })
-      .from(refundRequest)
-      .innerJoin(
-        refundRequestItem,
-        eq(refundRequestItem.refundRequestId, refundRequest.id),
-      )
-      .where(
-        and(
-          eq(refundRequestItem.ticketId, ticketId),
-          inArray(refundRequest.requestStatus, ["open", "inReview"]),
-        ),
-      );
-    if (waiting) throw notShareable();
     const week = now.getTime() + linkDays * day;
     const [added] = await transaction
       .insert(ticketInvitation)

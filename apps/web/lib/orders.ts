@@ -9,7 +9,7 @@ import type {
   ResendConfirmationInput,
 } from "../generated/graphql.ts";
 import { askBackend } from "./backend.ts";
-import { asCustomer, asGuest, customerToken } from "./session.ts";
+import { asCustomer, asCustomerChange, asGuest } from "./session.ts";
 
 // Never kept, not even for a moment: an order belongs to one customer.
 
@@ -50,6 +50,13 @@ const one = graphql(`
           id
           position
           ticketStatus
+          isShareable
+          invitation {
+            id
+            label
+            invitationStatus
+            expires
+          }
           seat {
             rowName
             seatNumber
@@ -278,37 +285,36 @@ const withdraw = graphql(`
   }
 `);
 
-const asChange = async () => {
-  const token = await customerToken();
-  return { isChange: true, ...(token && { token }) };
-};
-
 export const placeOrder = async (input: PlaceOrderInput) =>
-  (await askBackend(place, { input }, await asChange())).placeOrder;
+  (await askBackend(place, { input }, await asCustomerChange())).placeOrder;
 
 export const cancelOrder = async (orderId: string): Promise<void> => {
-  await askBackend(cancel, { input: { orderId } }, await asChange());
+  await askBackend(cancel, { input: { orderId } }, await asCustomerChange());
 };
 
 /** The order says afterwards what happened to the payment. */
 export const payOrder = async (input: PayOrderInput): Promise<void> => {
-  await askBackend(pay, { input }, await asChange());
+  await askBackend(pay, { input }, await asCustomerChange());
 };
 
 export const resendConfirmation = async (
   input: ResendConfirmationInput,
 ): Promise<void> => {
-  await askBackend(resend, { input }, await asChange());
+  await askBackend(resend, { input }, await asCustomerChange());
 };
 
 export const requestRefund = async (
   input: RequestRefundInput,
 ): Promise<void> => {
-  await askBackend(requestReturn, { input }, await asChange());
+  await askBackend(requestReturn, { input }, await asCustomerChange());
 };
 
 export const withdrawRefundRequest = async (
   refundRequestId: string,
 ): Promise<void> => {
-  await askBackend(withdraw, { input: { refundRequestId } }, await asChange());
+  await askBackend(
+    withdraw,
+    { input: { refundRequestId } },
+    await asCustomerChange(),
+  );
 };

@@ -52,6 +52,7 @@ import { chooseEmail } from "./accounts.ts";
 import {
   acceptOwnLink,
   findWorkingTicket,
+  isShareable,
   shareTicket,
   withdrawOwnLink,
 } from "./customer-links.ts";
@@ -623,8 +624,14 @@ export const invitationFields = (
   },
 });
 
-/** Only for the customer who shares the ticket: everyone else gets null. */
-export const ticketFields = (db: Db): Pick<TicketResolvers, "invitation"> => ({
+/** Only for the customer who shares the ticket: everyone else gets null, or no. */
+export const ticketFields = (
+  db: Db,
+): Pick<TicketResolvers, "invitation" | "isShareable"> => ({
+  async isShareable(ticket, _input, caller) {
+    const customer = await findCustomer(db, caller);
+    return !!customer && isShareable(db, customer, ticket.id);
+  },
   async invitation(ticket, _input, caller) {
     const customer = await findCustomer(db, caller);
     if (!customer) return null;

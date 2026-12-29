@@ -5,9 +5,13 @@ import EmailPage from "../app/inbox/[id]/page.tsx";
 import InboxPage from "../app/inbox/page.tsx";
 import OrderNotFound from "../app/orders/[id]/not-found.tsx";
 import ReturnPage from "../app/orders/[id]/return/page.tsx";
+import { refusedWords } from "../app/orders/[id]/return/return-form.tsx";
 import OrderPage from "../app/orders/[id]/page.tsx";
+import SharePage from "../app/orders/[id]/share/page.tsx";
+import { stillOpen } from "../app/orders/[id]/share/share-ticket.tsx";
 import OrdersPage from "../app/orders/page.tsx";
 import { isName, nameOf } from "../lib/email-address.ts";
+import { wordsIn } from "../lib/texts/index.ts";
 import type { Order, OrderPage as List } from "../lib/orders.ts";
 import { backendAnswers, shown } from "./visit.ts";
 
@@ -67,6 +71,8 @@ const ticket = (
   id: `tic_${number}`,
   position: number,
   ticketStatus: "valid",
+  isShareable: false,
+  invitation: null,
   seat: null,
   ...more,
 });
@@ -702,4 +708,150 @@ it.each([
   ["a".repeat(65), false],
 ])("takes only made-up addresses, such as %j: %s", (typed, isFine) => {
   expect(isName(nameOf(typed))).toBe(isFine);
+});
+
+const visitTickets = (...tickets: Line["tickets"]) =>
+  visitOrder({
+    orderStatus: "paid",
+    orderedItem: [line("Standing", tickets.length, 6000, { tickets })],
+  });
+
+const visitShare = async (one: Line["tickets"][number]) => {
+  const item = line("Standing", 1, 6000, {
+    discountInCents: 600,
+    feeInCents: 315,
+    tickets: [one],
+  });
+  backendAnswers({
+    Order: { order: order({ orderStatus: "paid", orderedItem: [item] }) },
+  });
+  const searchParams = Promise.resolve({ ticket: "tic_1" });
+  return shown(await SharePage({ ...props, searchParams }));
+};
+
+describe("sharing a ticket", () => {
+  const link = {
+    id: "til_1",
+    label: "Noa",
+    invitationStatus: "open",
+    expires: "2027-07-10T18:00:00Z",
+  } as const;
+  it("is offered only for a ticket that can be shared", async () => {
+    const some = await visitTickets(ticket(1, { isShareable: true }));
+    expect(some.link("Send to a friend")).toBe(
+      `/orders/${id}/share?ticket=tic_1`,
+    );
+    const none = await visitTickets(ticket(1));
+    expect(none.link("Send to a friend")).toBeUndefined();
+  });
+
+  it("shows who has the link, who is paying and who has the ticket", async () => {
+    const open = await visitTickets(ticket(1, { invitation: link }));
+    expect(open.link("Link for Noa")).toBe(`/orders/${id}/share?ticket=tic_1`);
+    // The friend can take it at any moment.
+    expect(freshEvery(open.html)).toBe("20");
+    const used = { ...link, invitationStatus: "accepted" } as const;
+    const paying = await visitTickets(ticket(1, { invitation: used }));
+    expect(paying.words).toContain("Noa is paying");
+    const gone = await visitTickets(
+      ticket(1, { ticketStatus: "shared", invitation: used }),
+    );
+    expect(gone.words).toContain("Noa has it");
+    expect(gone.words).toContain("Your friends have them.");
+    expect(gone.words).not.toContain("Enjoy the concert");
+  });
+
+  it("says what the friend pays: what was paid for it", async () => {
+    const { words, buttons } = await visitShare(
+      ticket(1, { isShareable: true }),
+    );
+    expect(words).toContain("Your friend pays €57.15");
+    expect(buttons).toEqual(["Make the link"]);
+  });
+
+  it("takes back an open link, and offers nothing while a friend pays", async () => {
+    const open = await visitShare(ticket(1, { invitation: link }));
+    expect(open.buttons).toEqual(["Take back the link"]);
+    const used = { ...link, invitationStatus: "accepted" } as const;
+    const paying = await visitShare(ticket(1, { invitation: used }));
+    expect(paying.buttons).toEqual([]);
+    expect(paying.words).toContain("Noa opened the link and is paying now.");
+    expect((await visitShare(ticket(1))).buttons).toEqual([]);
+  });
+});
+
+/** An order without a ticket of its own any more. */
+const endedOrder = (ticketStatus: "shared" | "cancelled") => ({
+  orderStatus: "cancelled" as const,
+  orderedItem: [
+    line("Standing", 1, 6000, { tickets: [ticket(1, { ticketStatus })] }),
+  ],
+});
+
+describe("the money of a ticket that went to a friend", () => {
+  const musicEvent = {
+    ...order().musicEvent,
+    eventStatus: "cancelled",
+  } as const;
+
+  it("promises none to who got a gift, and says to the giver what comes back", async () => {
+    const friend = await visitOrder({
+      ...endedOrder("cancelled"),
+      musicEvent,
+      totalInCents: 0,
+    });
+    expect(friend.words).toContain("no money comes back to you");
+    expect(friend.words).not.toContain("comes back by itself");
+    const giver = await visitOrder({ ...endedOrder("shared"), musicEvent });
+    expect(giver.words).toContain("for gifts comes back by itself");
+    const returned = await visitOrder(endedOrder("shared"));
+    expect(returned.words).toContain("You or your friends returned");
+  });
+
+  it("promises none to who got a gift after a change either", async () => {
+    const postponed = {
+      orderStatus: "paid",
+      musicEvent: { ...musicEvent, eventStatus: "postponed" },
+      lastChange: {
+        kind: "postponed",
+        previousStartDate: null,
+        previousLocation: null,
+        refundDeadlineDate: null,
+      },
+    } as const;
+    expect((await visitOrder(postponed)).words).toContain(
+      "get everything back",
+    );
+    expect(
+      (await visitOrder({ ...postponed, totalInCents: 0 })).words,
+    ).not.toContain("get everything back");
+  });
+
+  it("promises none when the concert is cancelled while they return a gift", () => {
+    const words = wordsIn("en");
+    expect(refusedWords(words, false)["concertCancelled"]).toContain(
+      "comes back by itself",
+    );
+    expect(refusedWords(words, true)["concertCancelled"]).toContain(
+      "no money comes back to you",
+    );
+  });
+});
+
+describe("a link that was just made", () => {
+  const made = { id: "til_1", code: "New_1" };
+  const invitation = { id: "til_1", invitationStatus: "open", label: "Noa" };
+  const sharedTicket = (more: object, ticketStatus = "valid") =>
+    ({ ticketStatus, invitation: { ...invitation, ...more } }) as Parameters<
+      typeof stillOpen
+    >[1];
+
+  it("shows only while a friend can use it", () => {
+    expect(stillOpen(made, sharedTicket({}))).toBe(made);
+    expect(stillOpen(made, sharedTicket({ id: "til_2" }))).toBeUndefined();
+    expect(stillOpen(made, sharedTicket({}, "shared"))).toBeUndefined();
+    expect(
+      stillOpen(made, sharedTicket({ invitationStatus: "withdrawn" })),
+    ).toBeUndefined();
+  });
 });
