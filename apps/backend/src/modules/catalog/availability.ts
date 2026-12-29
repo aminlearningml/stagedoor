@@ -21,8 +21,23 @@ export function offerAvailability(
     return "saleEnded";
   if (offer.validFrom > now) return "onSaleLater";
   if (offer.left === 0) return "soldOut";
-  if (offer.offerStatus === "paused") return "salePaused";
+  // Without a date, nobody knows what they would buy (RFC-002).
+  if (offer.offerStatus === "paused" || musicEvent.eventStatus === "postponed")
+    return "salePaused";
   return offer.left <= few ? "limitedAvailability" : "inStock";
+}
+
+/** Whether its sale is open now, however many places are left. */
+export function isForSale(
+  offer: Omit<Parameters<typeof offerAvailability>[0], "left">,
+  musicEvent: Parameters<typeof offerAvailability>[1],
+  now: Date,
+): boolean {
+  if (offer.offerStatus === "withdrawn") return false;
+  return (
+    offerAvailability({ ...offer, left: few + 1 }, musicEvent, now) ===
+    "inStock"
+  );
 }
 
 /**

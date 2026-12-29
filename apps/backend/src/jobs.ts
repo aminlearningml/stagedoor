@@ -9,7 +9,16 @@ const queue = "heartbeat";
  */
 export async function startJobs(
   databaseUrl: string,
-  { beatEveryMs = 5000, now = Date.now } = {},
+  {
+    beatEveryMs = 5000,
+    now = Date.now,
+    everyMinute = {},
+  }: {
+    beatEveryMs?: number;
+    now?: () => number;
+    /** Work to do at the start and every minute, by name. It must be safe to run twice. */
+    everyMinute?: Record<string, () => Promise<unknown>>;
+  } = {},
 ) {
   const boss = new PgBoss(databaseUrl);
   boss.on("error", (error) =>
@@ -31,6 +40,24 @@ export async function startJobs(
     });
   await beat();
   const timer = setInterval(() => void beat(), beatEveryMs);
+
+  for (const [name, work] of Object.entries(everyMinute)) {
+    await boss.createQueue(name, {
+      retentionSeconds: 60,
+      deleteAfterSeconds: 60,
+    });
+    await boss.work(name, async () => {
+      try {
+        await work();
+      } catch (error) {
+        log("error", "a job failed", { job: name, error: errorText(error) });
+        throw error;
+      }
+    });
+    // Also at once, to catch up after a stop.
+    await boss.send(name, {});
+    await boss.schedule(name, "* * * * *");
+  }
 
   return {
     works: () => now() - lastDone < beatEveryMs * 3,

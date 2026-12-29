@@ -119,6 +119,46 @@ type GuestSession @cacheControl(maxAge: 0, scope: PRIVATE) {
   expires: DateTime!
 }
 
+enum OrderStatus {
+  paymentDue
+  paid
+  expired
+  cancelled
+}
+
+"Tickets of one type in an order, with the name and price of that moment."
+type OrderItem @cacheControl(maxAge: 0, scope: PRIVATE) {
+  name: String!
+  orderQuantity: Int!
+  "Of one ticket."
+  priceInCents: Int!
+  price: String!
+  priceCurrency: String!
+}
+
+"One purchase, for one concert. Only the customer who placed it can see it."
+type Order @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  dateCreated: DateTime!
+  orderStatus: OrderStatus!
+  musicEvent: MusicEvent!
+  orderedItem: [OrderItem!]!
+  ticketCount: Int!
+  totalInCents: Int!
+  total: String!
+  priceCurrency: String!
+  "Until when its tickets are held."
+  expires: DateTime!
+  "By the database's clock. While the status is paymentDue, a late order still has its tickets."
+  isLate: Boolean!
+}
+
+type OrderPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  orders: [Order!]!
+  "Pass it as \"after\" for the next page. Null on the last page."
+  nextCursor: String
+}
+
 type Query {
   "Asks each part now. An answer at all means that the backend itself works."
   systemParts: [SystemPart!]!
@@ -127,9 +167,36 @@ type Query {
     @cacheControl(maxAge: 10, scope: PUBLIC)
   "Null when there is no such concert, or it isn't published."
   musicEvent(id: ID!): MusicEvent @cacheControl(maxAge: 10, scope: PUBLIC)
+  "Null when the caller has no such order. All questions about orders need a session."
+  order(id: ID!): Order
+  "The unpaid order that the caller has for this concert, if any."
+  openOrder(musicEventId: ID!): Order
+  "The caller's own orders, newest first."
+  orders(first: Int! = 20, after: String): OrderPage!
+}
+
+input OrderItemInput {
+  offerId: ID!
+  orderQuantity: Int!
+}
+
+input PlaceOrderInput {
+  "Made once per checkout. The same key gives the same order, however often it is sent."
+  idempotencyKey: String!
+  musicEventId: ID!
+  "Each ticket type once, and 1 to 10 tickets together."
+  orderedItem: [OrderItemInput!]!
+}
+
+input CancelOrderInput {
+  orderId: ID!
 }
 
 type Mutation {
   "Starts a session of 7 days. With the token of a session, that one gets 7 days again."
   startGuestSession: GuestSession!
+  "Holds the tickets for 10 minutes. Refuses with soldOut, notForSale, alreadyHolding or keyReused."
+  placeOrder(input: PlaceOrderInput!): Order!
+  "Lets go of a hold. Refuses with orderClosed when the order isn't waiting for payment."
+  cancelOrder(input: CancelOrderInput!): Order!
 }

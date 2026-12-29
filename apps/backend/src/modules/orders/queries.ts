@@ -1,0 +1,76 @@
+import { and, asc, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
+import type { Db } from "../../database.ts";
+import type { Order } from "../../generated/graphql.ts";
+import { writeId } from "../../ids.ts";
+import { findMusicEvents, price } from "../catalog/index.ts";
+import { findHoldEnds } from "../inventory/index.ts";
+import { order, orderItem } from "./tables.ts";
+
+export const hasId = (id: string) => eq(order.id, id);
+
+export const isUnpaidFor = (musicEventId: string) =>
+  and(
+    eq(order.musicEventId, musicEventId),
+    eq(order.orderStatus, "paymentDue"),
+  );
+
+// An ID starts with the time it was made (conventions, values), so it sorts by age.
+export const isOlderThan = (id: string) => lt(order.id, id);
+
+/**
+ * The orders of this customer, the newest first. Every reading of orders goes through here, so
+ * nobody can see the order of someone else.
+ */
+export async function findOrders(
+  db: Db,
+  customerId: string,
+  options: { where?: SQL | undefined; limit: number },
+): Promise<Order[]> {
+  const rows = await db
+    .select()
+    .from(order)
+    .where(and(eq(order.customerId, customerId), options.where))
+    .orderBy(desc(order.id))
+    .limit(options.limit);
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const [items, holdEnds, musicEvents] = await Promise.all([
+    db
+      .select()
+      .from(orderItem)
+      .where(inArray(orderItem.orderId, ids))
+      .orderBy(asc(orderItem.id)),
+    findHoldEnds(db, ids),
+    findMusicEvents(db, [...new Set(rows.map((row) => row.musicEventId))]),
+  ]);
+  return rows.map((row) => {
+    const musicEvent = musicEvents.find((one) => one.id === row.musicEventId);
+    const hold = holdEnds.get(row.id);
+    // No foreign key crosses a module, so a wrong ID shows here.
+    if (!musicEvent || !hold)
+      throw new Error(
+        `${writeId("Order", row.id)} misses its concert or its hold`,
+      );
+    return {
+      id: row.id,
+      dateCreated: row.dateCreated,
+      orderStatus: row.orderStatus,
+      musicEvent,
+      orderedItem: items
+        .filter((item) => item.orderId === row.id)
+        .map((item) => ({
+          name: item.name,
+          orderQuantity: item.orderQuantity,
+          priceInCents: item.priceInCents,
+          price: price(item.priceInCents),
+          priceCurrency: row.priceCurrency,
+        })),
+      ticketCount: row.ticketCount,
+      totalInCents: row.totalInCents,
+      total: price(row.totalInCents),
+      priceCurrency: row.priceCurrency,
+      expires: hold.expires,
+      isLate: hold.isLate,
+    };
+  });
+}
