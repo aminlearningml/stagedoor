@@ -204,6 +204,14 @@ services:
     depends_on:
       database: { condition: service_healthy }
 
+  # Runs the Bruno collection. Only checks/apps.sh starts it.
+  bruno:
+    profiles: [check]
+    build: { <<: *build, target: bruno }
+    depends_on:
+      backend: { condition: service_healthy }
+      time-skipper: { condition: service_healthy }
+
 volumes:
   database-data:
   bruno-queries:

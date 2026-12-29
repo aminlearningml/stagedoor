@@ -6,3 +6,5 @@ package-lock.json
 **/generated/
 **/.next/
 next-env.d.ts
+# The Bruno app writes these files in its own layout.
+bruno/**/*.yml

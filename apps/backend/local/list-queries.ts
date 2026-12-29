@@ -11,7 +11,6 @@ export function queryIn(file: string): string | null {
   // Bruno writes a text of more lines as a block, which ends where the indent ends.
   const start = lines.findIndex((line) => /^ +query: \|-?$/.test(line));
   if (start < 0) throw new Error("the query is not a block of lines");
-  const indentOf = (line: string) => line.length - line.trimStart().length;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex(
     (line) => line.trim() !== "" && indentOf(line) <= indentOf(lines[start]!),
@@ -23,6 +22,8 @@ export function queryIn(file: string): string | null {
     .join("\n")
     .trim();
 }
+
+const indentOf = (line: string) => line.length - line.trimStart().length;
 
 export function listQueries(folder: string): Record<string, string> {
   const known: Record<string, string> = {};

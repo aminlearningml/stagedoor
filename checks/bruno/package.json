@@ -1,0 +1,8 @@
+{
+  "name": "stagedoor-bruno",
+  "private": true,
+  "description": "The command of Bruno, which runs the requests in ./check.sh. It is apart, so its many libraries stay out of our programs.",
+  "dependencies": {
+    "@usebruno/cli": "4.4.0"
+  }
+}

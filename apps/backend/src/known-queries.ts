@@ -8,7 +8,9 @@ export type KnownQueries = Record<string, string>;
 export function readKnownQueries(files: string[]): KnownQueries {
   return Object.assign(
     {},
-    ...files.map((file) => JSON.parse(readFileSync(file, "utf8")) as KnownQueries),
+    ...files.map(
+      (file) => JSON.parse(readFileSync(file, "utf8")) as KnownQueries,
+    ),
   ) as KnownQueries;
 }
 

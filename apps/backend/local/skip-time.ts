@@ -1,6 +1,9 @@
 // Lets you see in seconds what normally takes minutes. It changes the times of one order in the
 // database, and asks the worker to do the work of every minute now. Only compose.yaml starts it.
-import express, { type ErrorRequestHandler } from "express";
+import express, {
+  type ErrorRequestHandler,
+  type RequestHandler,
+} from "express";
 import pg from "pg";
 import { onlyWithAppKey } from "../src/app-key.ts";
 import { required } from "../src/config.ts";
@@ -25,14 +28,10 @@ const changes = new Map([
   ],
 ]);
 
-const app = express();
-app.disable("x-powered-by");
-app.get("/health", (_request, response) => {
-  response.send("ok");
-});
-// The key keeps out other websites that you have open: a browser doesn't let them send it.
-app.use(onlyWithAppKey(required("WEB_APP_KEY")));
-app.post("/orders/:id/:change", async (request, response) => {
+const skip: RequestHandler<{ id: string; change: string }> = async (
+  request,
+  response,
+) => {
   const uuid = /^ord_([0-9a-f]{32})$/.exec(request.params.id)?.[1];
   const change = changes.get(request.params.change);
   if (!uuid || !change) {
@@ -46,8 +45,24 @@ app.post("/orders/:id/:change", async (request, response) => {
   }
   await database.query(`insert into pgboss.job (name) values ('finishOrders')`);
   response.json({ message: "Done. The worker looks at it now" });
+};
+
+const app = express();
+app.disable("x-powered-by");
+app.get("/health", (_request, response) => {
+  response.send("ok");
 });
-const requestError: ErrorRequestHandler = (error, _request, response, _next) => {
+// The key keeps out other websites that you have open: a browser doesn't let them send it.
+app.use(onlyWithAppKey(required("WEB_APP_KEY")));
+// Express 5 passes on an error of an async handler by itself, and this rule doesn't know that.
+// oxlint-disable-next-line oxc/no-async-endpoint-handlers
+app.post("/orders/:id/:change", skip);
+const requestError: ErrorRequestHandler = (
+  error,
+  _request,
+  response,
+  _next,
+) => {
   console.error(error);
   response.status(500).json({ message: "Something went wrong" });
 };
