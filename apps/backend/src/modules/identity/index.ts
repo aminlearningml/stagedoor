@@ -1,8 +1,25 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { Db } from "../../database.ts";
-import { organization } from "./tables.ts";
+import { organization, user } from "./tables.ts";
 
 export { findSessionUser, startGuestSession } from "./sessions.ts";
+
+export async function saveEmail(
+  db: Db,
+  userId: string,
+  email: string,
+): Promise<void> {
+  await db.update(user).set({ email }).where(eq(user.id, userId));
+}
+
+export async function findEmail(db: Db, userId: string): Promise<string> {
+  const [found] = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!found?.email) throw new Error("This user has no email address");
+  return found.email;
+}
 
 /** The names of these organisations, by ID. */
 export async function organizationNames(

@@ -4,6 +4,7 @@ import { connectDatabase } from "../src/database.ts";
 import { loadDemoData } from "../src/demo/load.ts";
 import { databaseNow } from "../src/modules/catalog/index.ts";
 import { createServer } from "../src/server.ts";
+import { fakePayments } from "./fake-payments.ts";
 import { freshDatabase } from "./fresh-database.ts";
 
 const knownQueries = {
@@ -27,6 +28,7 @@ beforeAll(async () => {
   const database = connectDatabase(fresh.url);
   await loadDemoData(database.db, await databaseNow(database.db));
   const app = await createServer({
+    payments: fakePayments(),
     appKey: "test-app-key",
     db: database.db,
     checks: {

@@ -11,15 +11,18 @@ import {
 } from "../src/modules/catalog/index.ts";
 import { addOrganizations } from "../src/modules/identity/index.ts";
 import { addStock, addStockPools } from "../src/modules/inventory/index.ts";
+import { finishOrders } from "../src/modules/orders/index.ts";
 import { createServer } from "../src/server.ts";
+import { fakePayments } from "./fake-payments.ts";
 import { freshDatabase } from "./fresh-database.ts";
 
 const fields =
-  "id orderStatus ticketCount total totalInCents priceCurrency expires isLate musicEvent { id name } orderedItem { name orderQuantity price }";
+  "id orderStatus ticketCount total totalInCents priceCurrency expires isLate musicEvent { id name } orderedItem { name orderQuantity price tickets { id position ticketStatus } } payment { id paymentStatus refund { id refundStatus amount } }";
 const knownQueries = {
   start: "mutation { startGuestSession { token } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,
   cancel: `mutation($input: CancelOrderInput!) { cancelOrder(input: $input) { ${fields} } }`,
+  pay: `mutation($input: PayOrderInput!) { payOrder(input: $input) { ${fields} } }`,
   order: `query($id: ID!) { order(id: $id) { ${fields} } }`,
   open: `query($musicEventId: ID!) { openOrder(musicEventId: $musicEventId) { ${fields} } }`,
   orders: `query($first: Int, $after: String) { orders(first: $first, after: $after) { orders { ${fields} } nextCursor } }`,
@@ -35,7 +38,17 @@ export interface OrderAnswer {
   expires: string;
   isLate: boolean;
   musicEvent: { id: string; name: string };
-  orderedItem: { name: string; orderQuantity: number; price: string }[];
+  orderedItem: {
+    name: string;
+    orderQuantity: number;
+    price: string;
+    tickets: { id: string; position: number; ticketStatus: string }[];
+  }[];
+  payment: {
+    id: string;
+    paymentStatus: string;
+    refund: { id: string; refundStatus: string; amount: string } | null;
+  } | null;
 }
 
 interface Answer {
@@ -57,7 +70,9 @@ export async function openBoxOffice() {
   const { db } = database;
   const sql = new pg.Client({ connectionString: fresh.url });
   await sql.connect();
+  const payments = fakePayments();
   const app = await createServer({
+    payments,
     appKey: "test-app-key",
     db,
     checks: {
@@ -112,6 +127,7 @@ export async function openBoxOffice() {
     return {
       order: (data?.["placeOrder"] ??
         data?.["cancelOrder"] ??
+        data?.["payOrder"] ??
         data?.["order"] ??
         data?.["openOrder"] ??
         null) as OrderAnswer | null,
@@ -126,6 +142,16 @@ export async function openBoxOffice() {
     db,
     sql,
     ask,
+    payments,
+
+    /** The work of every minute. */
+    runJob: () => finishOrders(db, payments),
+
+    /** Lets every open payment be older than a minute, so the job asks about it. */
+    waitAMinute: () =>
+      sql.query(
+        `update "Payment" set "dateCreated" = "dateCreated" - interval '1 minute'`,
+      ),
 
     async guest(): Promise<string> {
       const response = await fetch(url, {
@@ -250,12 +276,19 @@ export async function openBoxOffice() {
     cancel: (token: string | undefined, orderId: string) =>
       ask("cancel", token, { input: { orderId } }),
 
-    /** Moves the end of every hold of this concert into the past. */
-    timeIsUp: (concert: { uuid: string }) =>
+    pay: (
+      token: string | undefined,
+      orderId: string,
+      outcome = "succeed",
+      email = "guest-7f3a@example.com",
+    ) => ask("pay", token, { input: { orderId, outcome, email } }),
+
+    /** Moves the end of every hold of this concert into the past, by so many minutes. */
+    timeIsUp: (concert: { uuid: string }, minutesAgo = 0) =>
       sql.query(
-        `update "Reservation" r set expires = now() from "Order" o
+        `update "Reservation" r set expires = now() - make_interval(mins => $2) from "Order" o
          where o.id = r."orderId" and o."musicEventId" = $1`,
-        [concert.uuid],
+        [concert.uuid, minutesAgo],
       ),
 
     async close() {

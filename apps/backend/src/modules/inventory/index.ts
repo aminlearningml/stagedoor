@@ -3,8 +3,10 @@ import type { Db } from "../../database.ts";
 import { stock, stockPool } from "./tables.ts";
 
 export {
+  confirmHold,
   findHoldEnds,
   findLateHolds,
+  findTickets,
   holdTickets,
   releaseHold,
 } from "./holds.ts";

@@ -21,6 +21,8 @@ export const user = pgTable(
     id: id(),
     dateCreated: moment("dateCreated").notNull().defaultNow(),
     kind: text("kind", { enum: ["guest"] }).notNull(),
+    /** Made up, and only there once a guest has paid or tried to (RFC-002). */
+    email: text("email"),
   },
   (table) => [check("User_kind", sql`${table.kind} in ('guest')`)],
 );

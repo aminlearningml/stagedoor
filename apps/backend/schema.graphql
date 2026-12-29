@@ -126,6 +126,49 @@ enum OrderStatus {
   cancelled
 }
 
+enum TicketStatus {
+  valid
+  cancelled
+}
+
+"Lets one person in. It exists only after the payment."
+type Ticket @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  "The first, second and so on of its type in this order."
+  position: Int!
+  ticketStatus: TicketStatus!
+}
+
+enum PaymentStatus {
+  open
+  complete
+  declined
+  cancelled
+}
+
+"One attempt to pay. Open means that we don't know yet what happened, and that we are asking."
+type Payment @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  paymentStatus: PaymentStatus!
+  "Only when the payment came after the tickets went back on sale."
+  refund: Refund
+}
+
+enum RefundStatus {
+  open
+  complete
+  failed
+}
+
+"Always the full amount. A failed one is tried again."
+type Refund @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  refundStatus: RefundStatus!
+  amountInCents: Int!
+  amount: String!
+  priceCurrency: String!
+}
+
 "Tickets of one type in an order, with the name and price of that moment."
 type OrderItem @cacheControl(maxAge: 0, scope: PRIVATE) {
   name: String!
@@ -134,6 +177,8 @@ type OrderItem @cacheControl(maxAge: 0, scope: PRIVATE) {
   priceInCents: Int!
   price: String!
   priceCurrency: String!
+  "Empty until the order is paid."
+  tickets: [Ticket!]!
 }
 
 "One purchase, for one concert. Only the customer who placed it can see it."
@@ -151,6 +196,8 @@ type Order @cacheControl(maxAge: 0, scope: PRIVATE) {
   expires: DateTime!
   "By the database's clock. While the status is paymentDue, a late order still has its tickets."
   isLate: Boolean!
+  "The last attempt to pay, if there is one."
+  payment: Payment
 }
 
 type OrderPage @cacheControl(maxAge: 0, scope: PRIVATE) {
@@ -192,11 +239,27 @@ input CancelOrderInput {
   orderId: ID!
 }
 
+"What the simulated payment does. loseAnswer: it pays, but we never hear it and must ask."
+enum PaymentOutcome {
+  succeed
+  decline
+  loseAnswer
+}
+
+input PayOrderInput {
+  orderId: ID!
+  "Made up: only an address that ends in @example.com is accepted."
+  email: String!
+  outcome: PaymentOutcome!
+}
+
 type Mutation {
   "Starts a session of 7 days. With the token of a session, that one gets 7 days again."
   startGuestSession: GuestSession!
   "Holds the tickets for 10 minutes. Refuses with soldOut, notForSale, alreadyHolding or keyReused."
   placeOrder(input: PlaceOrderInput!): Order!
-  "Lets go of a hold. Refuses with orderClosed when the order isn't waiting for payment."
+  "Lets go of a hold. Refuses with orderClosed when the order isn't waiting for payment, or paymentOpen."
   cancelOrder(input: CancelOrderInput!): Order!
+  "Pays, and gives the tickets. The payment in the answer says what happened. Refuses with orderClosed."
+  payOrder(input: PayOrderInput!): Order!
 }

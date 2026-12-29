@@ -41,6 +41,9 @@ export async function startJobs(
   await beat();
   const timer = setInterval(() => void beat(), beatEveryMs);
 
+  // A job that this version no longer has.
+  for (const { name } of await boss.getSchedules())
+    if (!Object.hasOwn(everyMinute, name)) await boss.unschedule(name);
   for (const [name, work] of Object.entries(everyMinute)) {
     await boss.createQueue(name, {
       retentionSeconds: 60,

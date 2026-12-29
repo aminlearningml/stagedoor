@@ -15,6 +15,7 @@ import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
 import { catalogQueries } from "./modules/catalog/index.ts";
 import { startGuestSession } from "./modules/identity/index.ts";
 import { orderChanges, orderQueries } from "./modules/orders/index.ts";
+import type { PaymentProvider } from "./payment-simulator.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
 
 const typeDefs = readFileSync(
@@ -27,13 +28,14 @@ export async function createServer(options: {
   checks: PartChecks;
   db: Db;
   knownQueries: KnownQueries;
+  payments: PaymentProvider;
 }) {
   const resolvers: Resolvers = withReadableIds(typeDefs, {
     DateTime: dateTime,
     Mutation: {
       startGuestSession: (_parent, _input, caller) =>
         startGuestSession(options.db, caller.sessionToken),
-      ...orderChanges(options.db),
+      ...orderChanges(options.db, options.payments),
     },
     Query: {
       systemParts: () => systemParts(options.checks),

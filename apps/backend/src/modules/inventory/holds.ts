@@ -1,7 +1,13 @@
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import { writeId } from "../../ids.ts";
-import { reservation, reservationItem, stock, stockPool } from "./tables.ts";
+import {
+  reservation,
+  reservationItem,
+  stock,
+  stockPool,
+  ticket,
+} from "./tables.ts";
 
 interface Change {
   stockId: string;
@@ -49,11 +55,58 @@ export async function holdTickets(
   return changeCounters(db, changes, -1);
 }
 
+/** Turns a hold into tickets, once. False when the tickets aren't held any more. */
+export async function confirmHold(db: Db, orderId: string): Promise<boolean> {
+  const [confirmed] = await db
+    .update(reservation)
+    .set({ reservationStatus: "confirmed", dateEnded: sql`now()` })
+    .where(
+      and(
+        eq(reservation.orderId, orderId),
+        // The status decides, not the clock (ADR-004).
+        eq(reservation.reservationStatus, "hold"),
+      ),
+    )
+    .returning({ id: reservation.id });
+  if (!confirmed) return false;
+  const items = await db
+    .select({ id: reservationItem.id, quantity: reservationItem.quantity })
+    .from(reservationItem)
+    .where(eq(reservationItem.reservationId, confirmed.id));
+  await db.insert(ticket).values(
+    items.flatMap((item) =>
+      Array.from({ length: item.quantity }, (_, index) => ({
+        reservationItemId: item.id,
+        position: index + 1,
+      })),
+    ),
+  );
+  return true;
+}
+
+/** The tickets of these orders, each with the line of the order that it belongs to. */
+export const findTickets = (db: Db, orderIds: string[]) =>
+  db
+    .select({
+      id: ticket.id,
+      orderItemId: reservationItem.orderItemId,
+      position: ticket.position,
+      ticketStatus: ticket.ticketStatus,
+    })
+    .from(ticket)
+    .innerJoin(
+      reservationItem,
+      eq(ticket.reservationItemId, reservationItem.id),
+    )
+    .innerJoin(reservation, eq(reservationItem.reservationId, reservation.id))
+    .where(inArray(reservation.orderId, orderIds))
+    .orderBy(asc(ticket.position));
+
 /** Gives the tickets back, once. False when they aren't held any more. */
 export async function releaseHold(
   db: Db,
   orderId: string,
-  { onlyIfLate = false } = {},
+  { ifLateForMinutes }: { ifLateForMinutes?: number } = {},
 ): Promise<boolean> {
   const [released] = await db
     .update(reservation)
@@ -62,7 +115,7 @@ export async function releaseHold(
       and(
         eq(reservation.orderId, orderId),
         eq(reservation.reservationStatus, "hold"),
-        onlyIfLate ? isLate : undefined,
+        ifLateForMinutes === undefined ? undefined : isLate(ifLateForMinutes),
       ),
     )
     .returning({ id: reservation.id });
@@ -81,14 +134,15 @@ export async function releaseHold(
   return true;
 }
 
-const isLate = lte(reservation.expires, sql`now()`);
+const isLate = (forMinutes = 0) =>
+  lte(reservation.expires, sql`now() - make_interval(mins => ${forMinutes})`);
 
 /** The orders whose tickets are still held after their time, the oldest first. */
 export async function findLateHolds(db: Db): Promise<string[]> {
   const rows = await db
     .select({ orderId: reservation.orderId })
     .from(reservation)
-    .where(and(eq(reservation.reservationStatus, "hold"), isLate))
+    .where(and(eq(reservation.reservationStatus, "hold"), isLate()))
     .orderBy(asc(reservation.expires));
   return rows.map((row) => row.orderId);
 }
@@ -99,7 +153,7 @@ export async function findHoldEnds(db: Db, orderIds: string[]) {
     .select({
       orderId: reservation.orderId,
       expires: reservation.expires,
-      isLate: sql<boolean>`${isLate}`,
+      isLate: sql<boolean>`${isLate()}`,
     })
     .from(reservation)
     .where(inArray(reservation.orderId, orderIds));
