@@ -4,21 +4,21 @@
 
 This is the design of steps 17 and 18 in the [roadmap](../00-roadmap.md). It relies on [ADR-002](../adr/002-parts-of-the-system.md), [ADR-003](../adr/003-data-model.md), [ADR-004](../adr/004-idempotent-purchases.md) and [ADR-005](../adr/005-later-modules-and-waiting-room.md), and continues where [RFC-006](006-seats-changes-and-refunds.md) stops.
 
-**In short:** Stagedoor earns a fee and pays organisers. An admin changes the fee and other settings without a new release. An owner makes discount codes, and shares tickets and the staff role with a link. All money is simulated. We build only the backend.
+**In short:** Stagedoor earns a fee and pays organisers. An admin changes the language, the currency and the fee of the site without a new release, and starts promotions for all concerts. An owner makes discount codes, and shares tickets and the staff role with a link. All money is simulated. We build only the backend.
 
 # Part 1: For the Owner
 
 ## 1. An Example
-Stagedoor asks 4% and €0.99 per ticket. An admin starts a promotion: new organisers get 2% and €0.49 for their first three concerts. Ana publishes her first concert, with tickets of €40. Customers see €41.29, the price with the fee.
+Stagedoor asks 4% and €0.99 per ticket. For her concert, Ana asks €40, so customers see €42.59. Then an admin starts a promotion for a week: €1.00 off our fee, for every ticket of every concert. Customers now see €41.59.
 
 | What happens | Money |
 | :--- | :--- |
-| Ben buys two tickets with Ana's code SPRING10 (10% off) | He pays 2 × (€36.00 + €1.21) = **€74.42** |
+| Ben buys two tickets with Ana's code SPRING10 (10% off) | He pays 2 × (€36.00 + €1.43) = **€74.86** |
 | Ben is ill and returns one. Ana accepts | He gets **€36.00**. The fee stays |
-| Ana sends Mila a link for one ticket to pay | Mila pays **€41.29** |
+| Ana sends Mila a link for one ticket to pay | Mila pays **€41.59** |
 | Ana sends Joris a link for one ticket as a gift | Joris pays **nothing** |
 | The concert takes place. 7 days later, Ana is paid | €36.00 + €40.00 = **€76.00** |
-| Stagedoor keeps the fees | 2 × €1.21 + €1.29 = **€3.71** |
+| Stagedoor keeps the fees | 2 × €1.43 + €1.59 = **€4.45** |
 
 Later, Ana sends Joris another link, and he becomes staff.
 
@@ -26,8 +26,8 @@ Later, Ana sends Joris another link, and he becomes staff.
 
 | # | As | I can | It works when |
 | :--- | :--- | :--- | :--- |
-| **F1** | an admin | change the settings of Stagedoor, with a reason | The next concert that is published uses them. Concerts on sale don't change |
-| **F2** | an admin | start and end a promotion: a lower fee for a period, for everyone or for new organisers | A concert that is published in that period gets the lower fee |
+| **F1** | an admin | change the language, the currency and the fee of the site, with a reason | New concerts use them. Concerts on sale keep their currency and fee |
+| **F2** | an admin | start and end a promotion for all concerts in a period: an amount or a percentage off our fee | Every ticket that someone starts to buy in that period is cheaper, also for concerts already on sale |
 | **F3** | a customer | see the full price from the start | The price in the list is the price I pay |
 | **F4** | an owner | make, pause and resume a discount code | It works only for my concert, in its period, and not more often than I said |
 | **F5** | a customer | use a code | I see the new price before I hold tickets |
@@ -53,8 +53,8 @@ flowchart LR
 
 | | We chose | Because | Weak spot |
 | :--- | :--- | :--- | :--- |
-| **1** | **A concert keeps the settings that it was published with** | Nobody gets another fee or refund rule after the sale starts | A mistake in a setting stays in the concerts that are on sale |
-| **2** | **A promotion is a lower fee by Stagedoor.** The old starter fee is now the first promotion | One rule for all campaigns, and an admin can end it | Someone can open a new account to be "new" again |
+| **1** | **The site has one language, one currency and one fee.** A concert on sale keeps the currency and the fee it was published with | Nobody gets a higher price after the sale starts | A concert in London is sold in euros too. We never convert prices |
+| **2** | **A promotion lowers our fee,** by an amount or a percentage, for every concert at once. 100% means no fee | The organiser always gets the same, and we can never lose more than our fee | On a ticket of €40, a customer saves €2.59 at most |
 | **3** | **The customer always pays the fee, and always sees it in the price** | One rule. An organiser who wants a round price lowers their own price | An organiser can't show "no fee" |
 | **4** | **The money waits until 7 days after the concert,** and longer while a request for a refund is open | We rarely have to ask money back from an organiser | Organisers wait. A cancelled concert can still leave a small debt for payment costs |
 | **5** | **A shared ticket is held at once,** and until the link ends | "This is for you" must be true | An owner can keep tickets off the sale. They come back after 7 days at most |
@@ -67,48 +67,47 @@ flowchart LR
 
 ## 5. The Contract
 
-These are additions to `apps/backend/schema.graphql`. `extend` is only for this page. Every new type is `@cacheControl(maxAge: 0, scope: PRIVATE)`, except `TicketFee`, which has the cache of the type that shows it.
+These are additions to `apps/backend/schema.graphql`. `extend` is only for this page. Every new type is `@cacheControl(maxAge: 0, scope: PRIVATE)`, unless it says something else.
 
 ### Settings and promotions
 
 ```graphql
+"What every visitor may know about the site."
+type SiteSettings @cacheControl(maxAge: 10, scope: PUBLIC) {
+  "Such as en."
+  language: String!
+  "Of new concerts, such as EUR."
+  priceCurrency: String!
+}
+
 "What an admin can change without a release. The newest version counts."
 type PlatformSettings {
   version: Int!
   dateCreated: DateTime!
+  language: String!
+  priceCurrency: String!
   "Hundredths of a percent: 400 is 4%."
   feeBasisPoints: Int!
-  "Per ticket, in cents of the currency of the concert."
+  "Per ticket, in cents of priceCurrency."
   feeInCents: Int!
-  "Days after the concert until the organiser is paid."
-  payoutDelayInDays: Int!
-  "What one payment costs. The organiser pays it after a cancellation or a move."
-  paymentCostInCents: Int!
-  "Stagedoor accepts a refund at once when asked so many days before the start."
-  refundNoticeInDays: Int!
-  "So many days after a move, the money goes back at once."
-  refundAfterMoveInDays: Int!
-  "How long a link for tickets or staff works."
-  invitationDays: Int!
-  "Per concert."
-  maximumGiftTickets: Int!
 }
 
-enum FeePromotionAudience {
-  everyone
-  newOrganizers
+enum DiscountKind {
+  percentage
+  amount
 }
 
+"Lowers our fee for every ticket of every concert, during a period."
 type FeePromotion {
   id: ID!
   name: String!
-  audience: FeePromotionAudience!
-  "Only for newOrganizers: for how many first concerts."
-  maximumConcerts: Int
-  feeBasisPoints: Int!
-  feeInCents: Int!
+  kind: DiscountKind!
+  "A percentage of the fee from 1 to 100, or cents per ticket."
+  value: Int!
+  "Only for an amount: it counts for concerts in this currency."
+  priceCurrency: String
   validFrom: DateTime!
-  validThrough: DateTime
+  validThrough: DateTime!
   "When an admin ended it early."
   dateEnded: DateTime
 }
@@ -117,7 +116,7 @@ type FeePromotion {
 type TicketFee {
   feeBasisPoints: Int!
   feeInCents: Int!
-  "The name of the promotion, or null for the normal fee."
+  "The name of the promotion that lowers it now, or null."
   promotionName: String
 }
 
@@ -129,6 +128,7 @@ type PlatformIncome {
 }
 
 extend type Query {
+  siteSettings: SiteSettings!
   "Needs PlatformSettings.view."
   platformSettings: PlatformSettings!
   "Needs PlatformSettings.view. The newest first, at most 100."
@@ -141,24 +141,18 @@ input ChangePlatformSettingsInput {
   "The version that you saw."
   version: Int!
   reason: String!
+  language: String!
+  priceCurrency: String!
   feeBasisPoints: Int!
   feeInCents: Int!
-  payoutDelayInDays: Int!
-  paymentCostInCents: Int!
-  refundNoticeInDays: Int!
-  refundAfterMoveInDays: Int!
-  invitationDays: Int!
-  maximumGiftTickets: Int!
 }
 
 input StartFeePromotionInput {
   name: String!
-  audience: FeePromotionAudience!
-  maximumConcerts: Int
-  feeBasisPoints: Int!
-  feeInCents: Int!
+  kind: DiscountKind!
+  value: Int!
   validFrom: DateTime!
-  validThrough: DateTime
+  validThrough: DateTime!
 }
 
 input EndFeePromotionInput {
@@ -205,11 +199,6 @@ extend type OrderItem {
 extend type Order {
   "The code that was used, or null."
   discountCode: String
-}
-
-enum DiscountKind {
-  percentage
-  amount
 }
 
 enum DiscountStatus {
@@ -555,23 +544,24 @@ extend type Mutation {
 - **A blocked organiser** can't make a code or a link: `organizerBlocked`. Pausing, withdrawing and removing still work. Its links and payouts stop until the block ends.
 
 ## 7. Settings, Promotions and the Terms of a Concert
-- **Each change of the settings adds a row.** Nothing is overwritten, so the history shows who changed what. The first row comes from the migration: 400, 99, 7, 32, 7, 14, 7 and 50, in the order of the type. The constants `daysInTime` and `returnDays` in the code go away.
-- **Limits:** a fee of 0 to 2,000 basis points and 0 to 500 cents, payment costs of 0 to 500 cents, 1 to 60 days for each period, but at most 30 for a link, and 0 to 1,000 gift tickets.
-- **Publishing saves `MusicEventTerms`** in the same transaction: the fee, the promotion, the payout delay, the payment costs and both refund periods. Everything about that concert reads its terms from then on. Only `invitationDays` and `maximumGiftTickets` are read when a link is made.
-- **Which fee?** The normal one, and each promotion that is valid at that moment and fits the organiser. The lowest percentage wins, and then the lowest amount per ticket.
-- **`newOrganizers`** fits while the organiser has published fewer than `maximumConcerts` concerts, cancelled ones included. Publishing locks the row of the organiser first, so two at once can't both be the last one.
-- **A promotion** can't be above the normal fee in either part when it starts.
-- **Demo data:** the promotion "Welcome, new organisers" with 2%, €0.49 and three concerts.
+- **Each change of the settings adds a row.** Nothing is overwritten, so the history shows who changed what. The first row comes from the migration: `en`, `EUR`, 400 and 99.
+- **Limits:** a fee of 0 to 2,000 basis points and 0 to 500 cents.
+- **The language** is `en` only, until we translate our texts. Emails, dates and amounts read this setting now, so another language later needs only its texts. Any other value is `invalidInput`.
+- **The currency** is `EUR`, `GBP` or `USD`. It replaces `currencyOf`, which chose the currency by the country of the venue. A draft gets it when it is saved. When it has changed since, publishing is `notReady`: the owner looks at the prices and saves again. Concerts on sale keep theirs, and `Place.priceCurrency` gives the currency of the site. Moving to a venue in another country is now allowed.
+- **Publishing saves `MusicEventTerms`** in the same transaction: the fee of that moment. Every order of that concert starts from this fee, and a promotion can only lower it.
+- **A promotion** counts for all concerts, also those already on sale, at the moment that the order is placed. When several count, the one that lowers the fee of that ticket most wins. They are never added up.
+- **Other numbers stay in the code,** next to each other: the payout 7 days after the concert, the costs of 32 cents per payment, and the periods for refunds of RFC-006.
+- **Demo data:** one promotion that has ended, so a new environment starts with the normal fee.
 
 ## 8. The Price of a Ticket
 All amounts are per ticket, in whole cents, and calculated in one function:
 
 1. `discount`: the percentage of the price, or the amount. It never brings the price below 100 cents. Without a code it is 0.
 2. `net = price - discount`. This is for the organiser.
-3. `fee`: `net × basis points / 10,000`, rounded half up, plus the fixed part. For a gift, the discount is the whole price and the fee is 0.
+3. `fee`: `net × basis points / 10,000`, rounded half up, plus the fixed part. Then the promotion: minus its amount but never below 0, or times `(100 - percentage) / 100`, rounded half up. For a gift, the discount is the whole price and the fee is 0.
 4. The customer pays `net + fee`.
 
-`OrderItem` saves the price, the discount and the fee at that moment. Every line has one discount per ticket, so any ticket can go back without dividing cents.
+`OrderItem` saves the price, the discount and the fee at that moment, so the end of a promotion never changes an order that exists. Every line has one discount per ticket, so any ticket can go back without dividing cents.
 
 ### Using a code
 - **A code belongs to one concert, and counts for all its ticket types.** An order has one code. It can't be used with a link.
@@ -603,12 +593,12 @@ All amounts are per ticket, in whole cents, and calculated in one function:
 | :--- | :--- | :--- |
 | `sale` | In the transaction that makes an order `paid`. Not for a gift | The sum of the net prices |
 | `refund` | In the transaction that saves the `Refund` | Minus the net prices |
-| `paymentCost` | With a refund for a cancellation or a move, once per payment | Minus the costs in the terms |
+| `paymentCost` | With a refund for a cancellation or a move, once per payment | Minus 32 cents |
 
 **The job `makePayouts`** runs every minute, one transaction per organiser and currency:
 
 1. Lock the `PayoutAccount`. Stop when there is none, it isn't usable yet, or the organiser is blocked.
-2. Take the entries without a payout, of concerts that are **ready**: cancelled, or over for the number of days in the terms. A concert that is postponed isn't ready. A concert with a request that is `open` or `inReview` isn't ready either.
+2. Take the entries without a payout, of concerts that are **ready**: cancelled, or over for 7 days. A concert that is postponed isn't ready. A concert with a request that is `open` or `inReview` isn't ready either.
 3. When the sum is above zero, save a `Payout` and set its ID on exactly these entries. Otherwise leave them for the next time, so a debt is taken from the next payout.
 
 **A concert is over** at its `endDate`, or 6 hours after its start when it has none.
@@ -621,7 +611,7 @@ All amounts are per ticket, in whole cents, and calculated in one function:
 **Both kinds of code** are random, 32 bytes, and shown once. We save only the hash, and never log the code. The dashboard makes the link, `/tickets-for-you?code=…` or `/join?code=…`. The page takes the code out of the address at once, as in RFC-003.
 
 ### Tickets
-- **Making a link** holds the tickets as `placeOrder` does, with the same checks of seats and counters. The `Reservation` has `ticketInvitationId` and no order yet. It ends after `invitationDays`, or at the start of the concert when that is earlier.
+- **Making a link** holds the tickets as `placeOrder` does, with the same checks of seats and counters. The `Reservation` has `ticketInvitationId` and no order yet. It ends after 7 days, or at the start of the concert when that is earlier.
 - **The offer** may be paused, or its sale may be over: this is how an owner gives away what is left. The concert must be published, not cancelled and not started.
 - **`giftLimit`** counts the gift tickets of open links and those that are still valid. It locks the terms of the concert, so two links at once can't pass it.
 - **Accepting,** in one transaction: lock the invitation, check the concert, save the Order and its item, and set `orderId` on the same reservation. No counter or seat changes, so nobody can come in between.
@@ -645,7 +635,7 @@ All amounts are per ticket, in whole cents, and calculated in one function:
 | :--- | :--- | :--- |
 | **Billing** | PlatformSettings | New: the fields of section 5, `changedByUserId`, `reason` |
 | | FeePromotion | New: the fields of section 5 |
-| | MusicEventTerms | New: `musicEventId`, `organizerId`, `feePromotionId`, and the values of section 7 |
+| | MusicEventTerms | New: `musicEventId`, `organizerId`, `feeBasisPoints`, `feeInCents` |
 | | BalanceEntry | New: `organizerId`, `musicEventId`, `kind`, `amountInCents`, `priceCurrency`, `sourceId`, `payoutId` |
 | | PayoutAccount | New: `organizerId`, `holderName`, `maskedNumber`, `usableFrom`, `dateEnded` |
 | | Payout | New: `organizerId`, `payoutAccountId`, `amountInCents`, `priceCurrency`, `payoutStatus`, `attemptNumber`, `dateCompleted` |
@@ -671,7 +661,7 @@ All amounts are per ticket, in whole cents, and calculated in one function:
 - a reservation without an order and without an invitation
 - an `accepted` ticket link without an order, or the other way round
 
-**Rows that exist:** a published concert gets terms with a fee of 0 and the settings of today, so its prices don't change. Order items and refunds get a discount and a fee of 0. Every completed payment with an order that was `paid` gets its `sale`, and every refund of tickets its `refund`. A late payment gets neither.
+**Rows that exist:** a published concert gets terms with a fee of 0, so its prices don't change. Order items and refunds get a discount and a fee of 0. Every completed payment with an order that was `paid` gets its `sale`, and every refund of tickets its `refund`. A late payment gets neither.
 
 **AuditEntry:** `PlatformSettings.changed`, `FeePromotion.started` and `.ended`, `PayoutAccount.changed`, `DiscountCode.created`, `.paused` and `.resumed`, `TicketInvitation.created` and `.withdrawn`, `OrganizationRole.invited`, `.joined`, `.removed` and `.left`. It never has a code of a link or an account number.
 
@@ -681,6 +671,7 @@ All amounts are per ticket, in whole cents, and calculated in one function:
 
 | Screen | From the API |
 | :--- | :--- |
+| Every page: the language and the currency | `siteSettings` |
 | Platform: settings, promotions, what we earned | `platformSettings`, `feePromotions`, `platformIncome`, and their changes |
 | A concert: a field for a code | `discountedOffers`, `placeOrder` |
 | The dashboard: what the customer pays, codes | `fee`, `customerPrice`, `discountCodes` |
@@ -695,8 +686,8 @@ We need no new type of test. The coder writes the tests.
 | Risk | Test | Level |
 | :--- | :--- | :--- |
 | **A cent gets lost or appears** | Many prices, codes and fees: the customer's payment is always the organiser's part plus our fee. After any mix of refunds, payments minus refunds equals the balance plus the fees kept, plus the payment costs charged | Code and API |
-| A price changes after the sale starts | Change the settings, and start and end a promotion, with a concert on sale | API |
-| The wrong promotion | Two at once, just before and after a period, and the third and fourth concert published at the same moment | API |
+| A price changes after the sale starts | Change the fee and the currency with a concert on sale and with a draft. A promotion lowers the price, and its end brings the old price back | API |
+| The wrong promotion | Two at once, an amount in another currency, and an order just before and after the period and after an early end | API |
 | **A code is used too often** | 50 guests use the last 5 uses at once. A use that comes back from an expired order | API |
 | Purchases wait for each other forever | 50 guests buy and let go at once, with one code and shared places | API |
 | **The wrong amount goes back** | Each reason of section 9, with and without a code, for one ticket and then the rest | API |
@@ -726,9 +717,10 @@ We need no new type of test. The coder writes the tests.
 | Not now | When, and how it fits |
 | :--- | :--- |
 | **An organiser who pays the fee for the customer** | Later, when someone asks. The terms then say who pays |
-| **Codes from Stagedoor for all concerts** | Later. Then we must decide who pays for the discount |
+| **A promotion that is larger than our fee,** such as 10% off every ticket | Later. The Owner then decides who pays: Stagedoor or the organisers. `FeePromotion` gets a field for it |
+| **A lower fee for new organisers only** | Later, when someone asks |
+| **Texts in another language, and several currencies at once** | Later |
 | **A paid place in the search results** | Later. The complete design calls this Promotion. Ours is `FeePromotion` |
 | **A code for one ticket type, or one use per customer** | Later |
 | **A second owner, or giving an organiser to someone else** | Later. `StaffInvitation` has a role already |
-| **Another fixed fee per currency** | Later. Now €0.99 is also £0.99 and $0.99 |
 | **Taxes and invoices** | Not planned |
