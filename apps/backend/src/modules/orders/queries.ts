@@ -2,8 +2,12 @@ import { and, asc, desc, eq, inArray, lt, or, type SQL } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import type { Order } from "../../generated/graphql.ts";
 import { writeId } from "../../ids.ts";
-import { findMusicEvents, price } from "../catalog/index.ts";
-import { findHoldEnds, findTickets } from "../inventory/index.ts";
+import { findMusicEvents, findSeats, price } from "../catalog/index.ts";
+import {
+  findHoldEnds,
+  findSeatAllocations,
+  findTickets,
+} from "../inventory/index.ts";
 import { findConfirmations } from "../notifications/index.ts";
 import { order, orderItem, payment, refund } from "./tables.ts";
 
@@ -44,7 +48,7 @@ async function findWhere(
 ): Promise<Order[]> {
   // All of it at one moment. Otherwise an order that is being paid right now could come back
   // unpaid, but with its tickets.
-  const { rows, items, holdEnds, tickets, payments, confirmations } =
+  const { rows, items, holdEnds, tickets, places, payments, confirmations } =
     await db.transaction(
       async (transaction) => {
         const found = await transaction
@@ -63,6 +67,7 @@ async function findWhere(
             .orderBy(asc(orderItem.id)),
           holdEnds: await findHoldEnds(transaction, ids),
           tickets: await findTickets(transaction, ids),
+          places: await findSeatAllocations(transaction, ids),
           confirmations: await findConfirmations(transaction, ids),
           payments: await transaction
             .select()
@@ -78,6 +83,21 @@ async function findWhere(
   const musicEvents = await findMusicEvents(db, [
     ...new Set(rows.map((row) => row.musicEventId)),
   ]);
+  const seats = await findSeats(
+    db,
+    places.map((place) => place.seatId),
+  );
+  /** The chosen seats of a line, each with its position. */
+  const seatsOf = (orderItemId: string) =>
+    places
+      .filter((place) => place.orderItemId === orderItemId)
+      .map((place) => {
+        const seat = seats.find((one) => one.id === place.seatId);
+        // No foreign key crosses a module, so a wrong ID shows here.
+        if (!seat)
+          throw new Error(`${writeId("Seat", place.seatId)} is missing`);
+        return { position: place.position, seat };
+      });
   return rows.map((row) => {
     const musicEvent = musicEvents.find((one) => one.id === row.musicEventId);
     const hold = holdEnds.get(row.id);
@@ -95,12 +115,20 @@ async function findWhere(
       orderedItem: items
         .filter((item) => item.orderId === row.id)
         .map((item) => ({
+          seats: seatsOf(item.id).map((one) => one.seat),
           name: item.name,
           orderQuantity: item.orderQuantity,
           priceInCents: item.priceInCents,
           price: price(item.priceInCents),
           priceCurrency: row.priceCurrency,
-          tickets: tickets.filter((one) => one.orderItemId === item.id),
+          tickets: tickets
+            .filter((one) => one.orderItemId === item.id)
+            .map((ticket) => ({
+              ...ticket,
+              seat:
+                seatsOf(item.id).find((one) => one.position === ticket.position)
+                  ?.seat ?? null,
+            })),
         })),
       ticketCount: row.ticketCount,
       totalInCents: row.totalInCents,

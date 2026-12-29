@@ -42,6 +42,64 @@ export const musicGroup = pgTable("MusicGroup", {
   name: text("name").notNull(),
 });
 
+/** The plan of a venue. It never changes: another plan is another seat map (RFC-006). */
+export const seatMap = pgTable(
+  "SeatMap",
+  {
+    id: id(),
+    placeId: uuid("placeId")
+      .notNull()
+      .references(() => place.id),
+    name: text("name").notNull(),
+  },
+  (table) => [index("SeatMap_placeId").on(table.placeId)],
+);
+
+/** A block of seats, or a standing area. */
+export const seatMapArea = pgTable(
+  "SeatMapArea",
+  {
+    id: id(),
+    seatMapId: uuid("seatMapId")
+      .notNull()
+      .references(() => seatMap.id),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: ["standing", "seated"] }).notNull(),
+    /** For a seated area, the number of its seats. */
+    capacity: integer("capacity").notNull(),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    unique("SeatMapArea_position").on(table.seatMapId, table.position),
+    unique("SeatMapArea_name").on(table.seatMapId, table.name),
+    check("SeatMapArea_kind", sql`${table.kind} in ('standing', 'seated')`),
+    check("SeatMapArea_capacity", sql`${table.capacity} > 0`),
+  ],
+);
+
+export const seat = pgTable(
+  "Seat",
+  {
+    id: id(),
+    seatMapAreaId: uuid("seatMapAreaId")
+      .notNull()
+      .references(() => seatMapArea.id),
+    rowName: text("rowName").notNull(),
+    seatNumber: integer("seatNumber").notNull(),
+    /** The position on the plan of its area, in steps of one seat. */
+    x: integer("x").notNull(),
+    y: integer("y").notNull(),
+    isAccessible: boolean("isAccessible").notNull().default(false),
+  },
+  (table) => [
+    unique("Seat_row_number").on(
+      table.seatMapAreaId,
+      table.rowName,
+      table.seatNumber,
+    ),
+  ],
+);
+
 export const musicEvent = pgTable(
   "MusicEvent",
   {
@@ -51,6 +109,8 @@ export const musicEvent = pgTable(
       .notNull()
       .references(() => place.id),
     name: text("name").notNull(),
+    /** Null when the concert has no numbered seats. */
+    seatMapId: uuid("seatMapId").references(() => seatMap.id),
     doorTime: moment("doorTime"),
     startDate: moment("startDate").notNull(),
     endDate: moment("endDate"),
@@ -115,6 +175,8 @@ export const offer = pgTable(
     priceCurrency: text("priceCurrency").notNull(),
     validFrom: moment("validFrom").notNull(),
     validThrough: moment("validThrough"),
+    /** Null when the concert has no seat map. */
+    seatMapAreaId: uuid("seatMapAreaId").references(() => seatMapArea.id),
     offerStatus: text("offerStatus", {
       enum: ["active", "paused", "withdrawn"],
     }).notNull(),

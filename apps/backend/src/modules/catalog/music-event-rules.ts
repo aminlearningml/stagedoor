@@ -1,6 +1,7 @@
 // What we check before we save or publish a concert (RFC-004, section 7).
 import { wrongField } from "../../errors.ts";
 import type { MusicEventInput } from "../../generated/graphql.ts";
+import { readId } from "../../ids.ts";
 
 /** An organiser chooses from these: with free text, a visitor could put anything on our site. */
 export const offerNames = [
@@ -15,6 +16,7 @@ export const offerNames = [
 
 const mostPerformers = 5;
 const mostOffers = 5;
+const mostOffersWithMap = 10;
 const mostPlaces = 100_000;
 const lowestPrice = 100;
 const highestPrice = 100_000;
@@ -30,6 +32,8 @@ export function checkMusicEvent(
     performersExist: boolean[];
     /** Undefined when there is no such venue. */
     place: { maximumAttendeeCapacity: number } | undefined;
+    /** The chosen map of that venue. Undefined when none is chosen, or it isn't one. */
+    seatMap?: { area: { id: string; capacity: number }[] } | undefined;
   },
 ): void {
   const { performerIds, doorTime, startDate, endDate, capacity, offers } =
@@ -47,6 +51,9 @@ export function checkMusicEvent(
   }
 
   if (!known.place) throw wrongField("placeId", "We can't find this venue");
+  const { seatMap } = known;
+  if (input.seatMapId != null && !seatMap)
+    throw wrongField("seatMapId", "This venue has no such seat map");
 
   if (doorTime) {
     if (doorTime > startDate)
@@ -75,27 +82,48 @@ export function checkMusicEvent(
   }
 
   const most = Math.min(known.place.maximumAttendeeCapacity, mostPlaces);
-  if (capacity < 1 || capacity > most)
+  if (seatMap) {
+    if (capacity != null)
+      throw wrongField(
+        "capacity",
+        "With a seat map, its areas decide the places: leave this out",
+      );
+  } else if (capacity == null || capacity < 1 || capacity > most)
     throw wrongField("capacity", `This venue has 1 to ${most} places`);
 
-  if (offers.length > mostOffers)
-    throw wrongField("offers", `Use at most ${mostOffers} ticket types`);
+  const mostTypes = seatMap ? mostOffersWithMap : mostOffers;
+  if (offers.length > mostTypes)
+    throw wrongField("offers", `Use at most ${mostTypes} ticket types`);
   for (const [index, offer] of offers.entries()) {
     const wrong = (field: keyof typeof offer, message: string) =>
       wrongField(`offers.${index}.${field}`, message);
     if (!offerNames.includes(offer.name))
       throw wrong("name", "Choose a name from the list");
-    if (offers.findIndex((one) => one.name === offer.name) < index)
-      throw wrong("name", "Use each name once");
+    const area = seatMap?.area.find(
+      (one) => one.id === readId("SeatMapArea", offer.seatMapAreaId ?? ""),
+    );
+    if (seatMap && !area)
+      throw wrong("seatMapAreaId", "Choose an area of the seat map");
+    if (!seatMap && offer.seatMapAreaId != null)
+      throw wrong("seatMapAreaId", "This concert has no seat map");
+    const sameName = offers.findIndex(
+      (one) =>
+        one.name === offer.name && one.seatMapAreaId === offer.seatMapAreaId,
+    );
+    if (sameName < index)
+      throw wrong(
+        "name",
+        seatMap ? "Use each name once in an area" : "Use each name once",
+      );
     if (offer.priceInCents < lowestPrice || offer.priceInCents > highestPrice)
       throw wrong(
         "priceInCents",
         `A price is from ${lowestPrice} to ${highestPrice} cents`,
       );
-    if (offer.capacity < 1 || offer.capacity > capacity)
+    if (offer.capacity < 1 || offer.capacity > (area?.capacity ?? capacity!))
       throw wrong(
         "capacity",
-        "A ticket type has at least 1 ticket, and at most the places of the concert",
+        `A ticket type has at least 1 ticket, and at most the places of ${seatMap ? "its area" : "the concert"}`,
       );
     if (offer.validFrom >= startDate)
       throw wrong("validFrom", "The sale must start before the concert");

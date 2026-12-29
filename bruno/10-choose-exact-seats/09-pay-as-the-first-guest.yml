@@ -1,0 +1,55 @@
+info:
+  name: Pay as the first guest, and get tickets with seats
+  type: graphql
+  seq: 9
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PayOrder($input: PayOrderInput!) {
+        payOrder(input: $input) {
+          orderStatus
+          orderedItem {
+            name
+            tickets {
+              id
+              seat {
+                areaName
+                rowName
+                seatNumber
+              }
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "orderId": "{{seatOrderId}}",
+          "email": "bruno@example.com",
+          "outcome": "succeed"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("token", bru.getVar("firstGuest"));
+    - type: tests
+      code: |-
+        test("gives each ticket its seat", () => {
+          const { orderStatus, orderedItem } = res.body.data.payOrder;
+          expect(orderStatus).to.equal("paid");
+          expect(orderedItem[0].tickets.map((ticket) => ticket.seat.rowName)).to.have.length(2);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,5 +1,6 @@
 // The made-up concerts. Artists and organisers don't exist (RFC-001, section 4).
 import { dayAt, momentAt, nextClockChange } from "../time.ts";
+import { demoSeatMap, type SeatedVenue } from "./seat-maps.ts";
 import { venues, type VenueKey } from "./venues.ts";
 
 export const organizers = {
@@ -30,6 +31,8 @@ export interface DemoConcert {
   eventStatus: "scheduled" | "postponed" | "rescheduled" | "cancelled";
   offers: DemoOffer[];
   pools: Record<string, { capacity: number; available: number }>;
+  /** With numbered seats: then each pool is the area of that name in its seat map. */
+  seats?: SeatedVenue;
 }
 
 /** What is special about a concert. Everything left out is ordinary. */
@@ -47,6 +50,8 @@ interface Plan {
   /** Places left in a pool. Ordinarily most are left. */
   left?: Record<string, number>;
   tickets?: "family" | "earlyBird" | "notYetOnSale" | "paused";
+  /** With numbered seats, at a venue with a seat map. */
+  seats?: SeatedVenue;
 }
 
 type Ticket = [name: string, cents: number, pool: string, share: number];
@@ -200,6 +205,19 @@ const specialPlans = (now: Date): Plan[] => [
   },
   // Over already, so only its organiser sees it.
   { performers: ["Copper Harbour"], venue: "paradiso", day: -6 },
+  // Numbered seats. Far away, so that the first concerts in the list need no seats.
+  {
+    performers: ["The Velvet Ushers"],
+    venue: "paradiso",
+    day: 95,
+    seats: "paradiso",
+  },
+  {
+    performers: ["Northern Atrium"],
+    venue: "ziggoDome",
+    day: 130,
+    seats: "ziggoDome",
+  },
   // A stadium in each city that has one.
   { performers: ["Atlas Monroe"], venue: "arenaStadium", day: 203 },
 ];
@@ -245,6 +263,22 @@ const rooms: VenueKey[] = [
 ];
 const howMany = 61;
 
+const seatedTickets: Record<
+  SeatedVenue,
+  [name: string, cents: number, area: string][]
+> = {
+  paradiso: [
+    ["Standing", 3200, "Floor"],
+    ["Balcony", 4500, "Balcony"],
+  ],
+  ziggoDome: [
+    ["Standing", 5500, "Floor"],
+    ["VIP", 11_000, "Block 101"],
+    ["Balcony", 7500, "Block 102"],
+    ["Student", 4000, "Block 103"],
+  ],
+};
+
 export function demoConcerts(now: Date): DemoConcert[] {
   const special = specialPlans(now);
   const ordinary = Array.from(
@@ -276,7 +310,9 @@ function concert(plan: Plan, now: Date): DemoConcert {
 
   const offers: DemoOffer[] = [];
   const pools: DemoConcert["pools"] = {};
-  for (const [name, priceInCents, pool, share] of tickets[plan.venue]) {
+  for (const [name, priceInCents, pool, share] of plan.seats
+    ? []
+    : tickets[plan.venue]) {
     const capacity = Math.floor(maximumAttendeeCapacity * share);
     pools[pool] = {
       capacity,
@@ -295,6 +331,30 @@ function concert(plan: Plan, now: Date): DemoConcert {
       offerStatus: "active",
     });
   }
+
+  if (plan.seats)
+    for (const [name, priceInCents, areaName] of seatedTickets[plan.seats]) {
+      const area = demoSeatMap(plan.seats).areas.find(
+        (one) => one.name === areaName,
+      )!;
+      // No seat is taken: a sold seat would need an order.
+      pools[areaName] = {
+        capacity: area.capacity,
+        available:
+          area.kind === "seated"
+            ? area.capacity
+            : Math.floor(area.capacity * 0.6),
+      };
+      offers.push({
+        name,
+        priceInCents,
+        pool: areaName,
+        capacity: area.capacity,
+        validFrom: daysFromNow(-30),
+        validThrough: null,
+        offerStatus: "active",
+      });
+    }
 
   const [main] = offers as [DemoOffer, ...DemoOffer[]];
   if (plan.tickets === "earlyBird")
@@ -322,5 +382,6 @@ function concert(plan: Plan, now: Date): DemoConcert {
     eventStatus: plan.eventStatus ?? "scheduled",
     offers,
     pools,
+    ...(plan.seats && { seats: plan.seats }),
   };
 }

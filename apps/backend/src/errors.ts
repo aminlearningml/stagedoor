@@ -10,6 +10,7 @@ const codes = [
   "invalidInput",
   "queryTooExpensive",
   "soldOut",
+  "seatTaken",
   "notForSale",
   "alreadyHolding",
   "keyReused",

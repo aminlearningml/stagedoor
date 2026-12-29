@@ -10,6 +10,7 @@ import {
   findPermissions,
   suspendedOrganizers,
 } from "../identity/index.ts";
+import { findTakenSeats } from "../inventory/index.ts";
 import {
   createDraft,
   deleteDraft,
@@ -33,6 +34,7 @@ import {
   findPublished,
   findUpcoming,
 } from "./queries.ts";
+import { findSeatMaps, findSeatsOfArea } from "./seat-maps.ts";
 
 const mostAtOnce = 50;
 const longestSearch = 100;
@@ -48,11 +50,38 @@ export function catalogQueries(
   | "organizerMusicEvent"
   | "organizerMusicEvents"
   | "places"
+  | "seats"
+  | "takenSeatIds"
 > {
   return {
     places: () => findPlaces(db),
     musicGroups: () => findMusicGroups(db),
     offerNames: () => [...offerNames],
+
+    async seats(_parent, { seatMapAreaId }) {
+      const uuid = readId("SeatMapArea", seatMapAreaId);
+      return uuid ? findSeatsOfArea(db, uuid) : null;
+    },
+
+    // Null like musicEvent, and for an area that isn't one of this concert.
+    async takenSeatIds(_parent, ids) {
+      const musicEventId = readId("MusicEvent", ids.musicEventId);
+      const areaId = readId("SeatMapArea", ids.seatMapAreaId);
+      if (!musicEventId || !areaId) return null;
+      const now = await databaseNow(db);
+      const [found] = await findPublished(db, now, musicEventId);
+      const seats = found && (await findSeatsOfArea(db, areaId));
+      if (!found || !seats) return null;
+      const maps = await findSeatMaps(db, [found.place.id]);
+      const map = maps.map(found.musicEvent.seatMapId);
+      if (!map?.area.some((area) => area.id === areaId)) return null;
+      const taken = await findTakenSeats(
+        db,
+        musicEventId,
+        seats.map((seat) => seat.id),
+      );
+      return taken.map((id) => writeId("Seat", id));
+    },
 
     async musicEvents(_parent, { search, first, after }) {
       checkFirst(first);

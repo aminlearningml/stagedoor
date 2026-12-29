@@ -1,9 +1,10 @@
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import { writeId } from "../../ids.ts";
 import {
   reservation,
   reservationItem,
+  seatAllocation,
   stock,
   stockPool,
   ticket,
@@ -16,14 +17,21 @@ interface Change {
 }
 
 /**
- * Holds tickets for an order for 10 minutes. False when there aren't enough: then the caller
- * must roll back its transaction. The order must be saved or locked before this (ADR-003).
+ * Holds tickets for an order for 10 minutes, and the chosen seats. When it says why it can't,
+ * the caller must roll back its transaction. The order must be saved or locked before this
+ * (ADR-003).
  */
 export async function holdTickets(
   db: Db,
   orderId: string,
-  items: { orderItemId: string; offerId: string; quantity: number }[],
-): Promise<boolean> {
+  musicEventId: string,
+  items: {
+    orderItemId: string;
+    offerId: string;
+    quantity: number;
+    seatIds: string[];
+  }[],
+): Promise<"soldOut" | "seatTaken" | undefined> {
   const rows = await db
     .select()
     .from(stock)
@@ -44,15 +52,43 @@ export async function holdTickets(
     // By the database's clock (conventions, time).
     .values({ orderId, expires: sql`now() + interval '10 minutes'` })
     .returning({ id: reservation.id });
-  await db.insert(reservationItem).values(
-    changes.map(({ stockId, orderItemId, quantity }) => ({
-      reservationId: held!.id,
-      stockId,
-      orderItemId,
-      quantity,
-    })),
-  );
-  return changeCounters(db, changes, -1);
+  const lines = await db
+    .insert(reservationItem)
+    .values(
+      changes.map(({ stockId, orderItemId, quantity }) => ({
+        reservationId: held!.id,
+        stockId,
+        orderItemId,
+        quantity,
+      })),
+    )
+    .returning({
+      id: reservationItem.id,
+      orderItemId: reservationItem.orderItemId,
+    });
+  // Before the counters, and all in the order of the seat IDs: so two purchases can't wait
+  // for each other forever (RFC-006, section 7).
+  const seats = changes
+    .flatMap(({ orderItemId, seatIds }) => {
+      const line = lines.find((one) => one.orderItemId === orderItemId)!;
+      return seatIds.toSorted().map((seatId, index) => ({
+        musicEventId,
+        seatId,
+        reservationItemId: line.id,
+        position: index + 1,
+      }));
+    })
+    .toSorted((a, b) => (a.seatId < b.seatId ? -1 : 1));
+  if (seats.length > 0) {
+    const taken = await db
+      .insert(seatAllocation)
+      .values(seats)
+      // Someone else's seat: the database waits for their purchase, and then skips ours.
+      .onConflictDoNothing()
+      .returning({ id: seatAllocation.id });
+    if (taken.length < seats.length) return "seatTaken";
+  }
+  return (await changeCounters(db, changes, -1)) ? undefined : "soldOut";
 }
 
 /** Turns a hold into tickets, once. False when the tickets aren't held any more. */
@@ -122,6 +158,7 @@ export async function releaseHold(
   if (!released) return false;
   const items = await db
     .select({
+      id: reservationItem.id,
       stockId: reservationItem.stockId,
       stockPoolId: stock.stockPoolId,
       quantity: reservationItem.quantity,
@@ -129,9 +166,55 @@ export async function releaseHold(
     .from(reservationItem)
     .innerJoin(stock, eq(reservationItem.stockId, stock.id))
     .where(eq(reservationItem.reservationId, released.id));
+  await db
+    .update(seatAllocation)
+    .set({ dateReleased: sql`now()` })
+    .where(
+      inArray(
+        seatAllocation.reservationItemId,
+        items.map((item) => item.id),
+      ),
+    );
   if (!(await changeCounters(db, items, 1)))
     throw new Error(`The counters of ${writeId("Order", orderId)} are wrong`);
   return true;
+}
+
+/** The seats of each line of these orders, also of orders that are closed. */
+export const findSeatAllocations = (db: Db, orderIds: string[]) =>
+  db
+    .select({
+      orderItemId: reservationItem.orderItemId,
+      position: seatAllocation.position,
+      seatId: seatAllocation.seatId,
+    })
+    .from(seatAllocation)
+    .innerJoin(
+      reservationItem,
+      eq(seatAllocation.reservationItemId, reservationItem.id),
+    )
+    .innerJoin(reservation, eq(reservationItem.reservationId, reservation.id))
+    .where(inArray(reservation.orderId, orderIds))
+    .orderBy(asc(seatAllocation.position));
+
+/** Which of these seats of a concert someone holds or has. */
+export async function findTakenSeats(
+  db: Db,
+  musicEventId: string,
+  seatIds: string[],
+): Promise<string[]> {
+  const rows = await db
+    .select({ seatId: seatAllocation.seatId })
+    .from(seatAllocation)
+    .where(
+      and(
+        eq(seatAllocation.musicEventId, musicEventId),
+        inArray(seatAllocation.seatId, seatIds),
+        isNull(seatAllocation.dateReleased),
+      ),
+    )
+    .orderBy(asc(seatAllocation.seatId));
+  return rows.map((row) => row.seatId);
 }
 
 const isLate = (forMinutes = 0) =>
