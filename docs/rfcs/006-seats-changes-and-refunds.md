@@ -9,7 +9,7 @@ This is the design of steps 15 and 16 in the [roadmap](../00-roadmap.md). It rel
 # Part 1: For the Owner
 
 ## 1. An Example
-Ana sells seats and standing places. Ben buys four tickets: row F, seats 12 to 15. Nobody else can get those seats. One friend is ill, so Ben asks for his money back for seat 15. Ana accepts. Ben gets the price of one ticket, and seat 15 is on sale again. Then Ana moves the concert to another day. Ben gets an email. He can't come, so he returns the other three tickets, and gets that money back at once.
+Ana sells seats and standing places. Ben buys four tickets: row F, seats 12 to 15. Nobody else can get those seats. One friend is ill, so Ben asks for his money back for seat 15. Ana accepts. The concert is still a month away, so Stagedoor accepts at once too. Ben gets the price of one ticket, and seat 15 is on sale again. Then Ana moves the concert to another day. Ben gets an email. He can't come, so he returns the other three tickets, and gets that money back at once.
 
 ## 2. User Stories
 
@@ -18,12 +18,13 @@ Ana sells seats and standing places. Ben buys four tickets: row F, seats 12 to 1
 | **R1** | a customer | choose the exact seats | Two people never get the same seat. The second one hears it at once |
 | **R2** | an owner | sell seats and standing places for one concert | Each ticket type belongs to one area of the seat map |
 | **R3** | a customer | ask for money back for one ticket or more | The owner sees my request. I see the decision, and get an email |
-| **R4** | an owner | accept or decline a request | After a yes, the money goes back and the place is on sale again |
+| **R4** | an owner | accept or decline a request | After a yes, Stagedoor accepts at once when the customer asked in time. Then the money goes back, and the place is on sale again |
 | **R5** | an owner | postpone or move a concert | Tickets stay valid, and everybody with a ticket gets an email |
 | **R6** | a customer | return tickets after a move | The money goes back at once. Nobody has to accept it |
 | **R7** | an owner | cancel a concert | The sale stops at once. Everybody gets all their money back, without asking |
 | **R8** | an owner | see the orders and the refunds of a concert | I never see a name or an address |
-| **R9** | an admin of Stagedoor | do R4, R5, R7 and R8 for every organiser | The audit log has it |
+| **R9** | support or an admin of Stagedoor | accept or decline a late request, after the owner's yes | I see the requests that wait for us, the oldest first |
+| **R10** | an admin of Stagedoor | do R4, R5, R7 and R8 for every organiser | The audit log has it |
 
 ## 3. How Money Goes Back
 
@@ -31,8 +32,12 @@ Ana sells seats and standing places. Ben buys four tickets: row F, seats 12 to 1
 flowchart TD
     A[Ben asks for money back] --> B{Did the concert move, and is he in time?}
     B -->|yes| D[His tickets end, and the places are on sale again]
-    B -->|no| C{Does the owner or an admin accept?}
-    C -->|yes| D
+    B -->|no| C{Does the owner accept?}
+    C -->|yes| P{Did he ask 7 days or more before the start?}
+    P -->|yes| D
+    P -->|no| Q{Does support or an admin accept?}
+    Q -->|yes| D
+    Q -->|no| E
     C -->|no| E[Ben keeps his tickets, and reads why]
     F[The owner cancels the concert] --> G[The worker takes one order at a time]
     G --> D
@@ -45,12 +50,13 @@ After a cancellation, the places don't go back on sale.
 
 | | We chose | Because | Weak spot |
 | :--- | :--- | :--- | :--- |
-| **1** | **Only the customer asks,** for one ticket or more. **The owner of the organiser or an admin of Stagedoor accepts** | The Owner decided it. Nobody loses a ticket without asking | An owner who never answers keeps the customer waiting. The admin can answer too |
-| **2** | **After a move, no one has to accept.** This works until 14 days after the change, and never after the start | The change is not the customer's fault | A move of 15 minutes also gives this right |
-| **3** | **A concert with numbered seats stays at its venue.** Only its date can move | Row F, seat 12 may not exist somewhere else | For another venue, the owner cancels and starts again |
-| **4** | **We save a seat only when someone holds or buys it** | Publishing a concert with 17,000 seats saves nothing extra | To keep a seat out of the sale, we need another table later |
-| **5** | **The shared demo owner can't cancel, move or accept.** You need an own account | Otherwise one visitor cancels the concert of another | A request for one of our examples waits for the admin |
-| **6** | **We build the seats first, and the refunds after that** | A refund also gives a seat back. Then we write that part once | It changes the order of steps 15 and 16 |
+| **1** | **Only the customer asks,** for one ticket or more. **The owner of the organiser accepts first, and then Stagedoor** | The Owner decided it. Nobody loses a ticket without asking | An owner who never answers keeps the customer waiting. An admin can answer for them |
+| **2** | **Stagedoor accepts at once when the customer asked 7 days or more before the start.** Later, support or an admin decides by hand | Most requests need no work from us, and we look at the late ones | 7 days is our guess. It is one number in the code |
+| **3** | **After a move, there is a window too:** until 14 days after the change, the money goes back at once. Later, it is a normal request | The change is not the customer's fault | A move of 15 minutes also gives this right |
+| **4** | **A concert with numbered seats stays at its venue.** Only its date can move | Row F, seat 12 may not exist somewhere else | For another venue, the owner cancels and starts again |
+| **5** | **We save a seat only when someone holds or buys it** | Publishing a concert with 17,000 seats saves nothing extra | To keep a seat out of the sale, we need another table later |
+| **6** | **The shared demo owner can't cancel, move or accept.** You need an own account | Otherwise one visitor cancels the concert of another | A request for one of our examples waits for the admin |
+| **7** | **We build the seats first, and the refunds after that** | A refund also gives a seat back. Then we write that part once | It changes the order of steps 15 and 16 |
 
 **Needed from outside:** nothing. There is no new website, library, account or key.
 
@@ -234,14 +240,16 @@ enum RefundRequestReason {
   other
 }
 
+"open: the organiser must decide. inReview: the organiser said yes, and Stagedoor must decide."
 enum RefundRequestStatus {
   open
+  inReview
   approved
   declined
   withdrawn
 }
 
-"How a customer gets money back now. atOnce: nobody has to accept it. onRequest: the organiser decides."
+"How a customer gets money back now. atOnce: nobody has to accept it. onRequest: the organiser decides, and then Stagedoor."
 enum RefundOption {
   none
   onRequest
@@ -259,7 +267,7 @@ type RefundRequest @cacheControl(maxAge: 0, scope: PRIVATE) {
   amount: String!
   priceCurrency: String!
   dateDecided: DateTime
-  "What the organiser wrote when they declined."
+  "What the organiser or Stagedoor wrote when they declined."
   declineReason: String
 }
 
@@ -322,6 +330,16 @@ type OrganizerRefundRequest @cacheControl(maxAge: 0, scope: PRIVATE) {
   musicEvent: OrganizerMusicEvent!
 }
 
+type PlatformRefundRequest @cacheControl(maxAge: 0, scope: PRIVATE) {
+  request: RefundRequest!
+  order: PlatformOrder!
+}
+
+type PlatformRefundRequestPage @cacheControl(maxAge: 0, scope: PRIVATE) {
+  refundRequests: [PlatformRefundRequest!]!
+  nextCursor: String
+}
+
 type OrganizerRefundRequestPage @cacheControl(maxAge: 0, scope: PRIVATE) {
   refundRequests: [OrganizerRefundRequest!]!
   nextCursor: String
@@ -350,6 +368,8 @@ extend type Query {
     first: Int! = 20
     after: String
   ): OrganizerRefundRequestPage!
+  "The requests that are inReview, the oldest first. Needs RefundRequest.review."
+  platformRefundRequests(first: Int! = 20, after: String): PlatformRefundRequestPage!
   "Needs MusicEvent.viewIncome. Null for the same concerts as organizerMusicEvent."
   musicEventRefunds(musicEventId: ID!): MusicEventRefunds
 }
@@ -365,8 +385,15 @@ input WithdrawRefundRequestInput {
   refundRequestId: ID!
 }
 
-input ApproveRefundRequestInput {
+input AcceptRefundRequestInput {
   refundRequestId: ID!
+}
+
+input ReviewRefundRequestInput {
+  refundRequestId: ID!
+  isApproved: Boolean!
+  "Needed for a no, and left out for a yes. 5 to 500 characters. The customer reads it."
+  declineReason: String
 }
 
 input DeclineRefundRequestInput {
@@ -376,14 +403,16 @@ input DeclineRefundRequestInput {
 }
 
 extend type Mutation {
-  "Approved at once when refundOption is atOnce. Replaces the open request of this order. Refuses with orderClosed, concertCancelled, concertStarted or requestLimit."
+  "Approved at once when refundOption is atOnce. Replaces a request of this order that is open or inReview. Refuses with orderClosed, concertCancelled, concertStarted or requestLimit."
   requestRefund(input: RequestRefundInput!): Order!
   "Refuses with requestClosed. Withdrawing twice changes nothing."
   withdrawRefundRequest(input: WithdrawRefundRequestInput!): Order!
-  "Refuses with sharedAccount or requestClosed. Approving twice changes nothing."
-  approveRefundRequest(input: ApproveRefundRequestInput!): OrganizerRefundRequest!
-  "Refuses like approveRefundRequest. Declining twice changes nothing."
+  "The organiser's yes. The request becomes approved when it was in time, and otherwise inReview. Needs RefundRequest.decide. Refuses with sharedAccount or requestClosed. Twice changes nothing."
+  acceptRefundRequest(input: AcceptRefundRequestInput!): OrganizerRefundRequest!
+  "The organiser's no. Refuses like acceptRefundRequest."
   declineRefundRequest(input: DeclineRefundRequestInput!): OrganizerRefundRequest!
+  "Stagedoor's yes or no to a request that is inReview. Needs RefundRequest.review. Refuses with requestClosed, or waitingForOrganizer when it is still open. The same decision twice changes nothing."
+  reviewRefundRequest(input: ReviewRefundRequestInput!): PlatformRefundRequest!
 }
 ```
 
@@ -398,6 +427,7 @@ The web app keeps working: it asks for the old `refund` fields, which stay.
 | `concertStarted` | The concert has started. A postponed concert never counts as started |
 | `alreadyMoved` | Postponing a concert that is `rescheduled`. ADR-003 doesn't allow that step |
 | `requestClosed` | The request has another end already |
+| `waitingForOrganizer` | Stagedoor reviews a request before the organiser said yes |
 | `requestLimit` | This order had three requests that were declined or withdrawn |
 
 `sharedAccount` exists. Here it means: a shared account, and the permission comes from a role at the organiser. The local demo admin is shared too, but works through a platform role, so it may do everything of an admin.
@@ -410,10 +440,13 @@ The web app keeps working: it asks for the old `refund` fields, which stay.
 | :--- | :--- | :--- | :--- | :--- |
 | `MusicEvent.cancel`, `MusicEvent.move` (also for postponing) | Own | No | No | Every organiser |
 | `RefundRequest.decide` | Own | No | No | Every organiser |
+| `RefundRequest.review` | No | No | Every organiser | Every organiser |
 | `MusicEvent.viewIncome` (exists, now also for orders and refunds) | Own | No | No | Every organiser |
 
 - **An owner whose organiser is blocked** can still cancel, postpone, and accept requests, because that helps customers. Moving is `organizerBlocked`.
-- **Our examples can't be cancelled or moved, also not by an admin.** An admin can decide on a request for one, because that doesn't change the concert.
+- **Support can now do one thing more than look:** review a late request. Everything else of RFC-005 stays.
+- **When an admin accepts for an owner,** that is Stagedoor's yes too, so the request is `approved` at once.
+- **Our examples can't be cancelled or moved, also not by an admin.** An admin decides on a request for one, because that doesn't change the concert.
 - **A customer** can ask and withdraw with the guest session or the account that has the order (`isOf`). A link from an email can only look.
 - **A request of another organiser** is `notFound`, like its concerts.
 
@@ -480,7 +513,7 @@ The web app keeps working: it asks for the old `refund` fields, which stay.
 | :--- | :--- | :--- |
 | **Cancelling** | `paymentDue` | Release the hold. The order becomes `cancelled`. No email: the customer paid nothing |
 | | `paymentDue`, with an open payment | The same. If that payment succeeds after all, there is no hold, so it is refunded as a late payment (ADR-004), with the reason `eventCancelled` and the email |
-| | `paid` | Return all tickets that are still valid (section 9), and save the email. An open request becomes `approved` |
+| | `paid` | Return all tickets that are still valid (section 9), and save the email. A request that is `open` or `inReview` becomes `approved` |
 | **Postponing, moving** | `paid`, and `toldMusicEventVersion` is lower | Save the email, and raise `toldMusicEventVersion` |
 
 - **When a payment succeeds,** `finishPayment` compares the versions in its own transaction. So a customer who held tickets during the change gets the confirmation and the email about the change.
@@ -497,11 +530,25 @@ The web app keeps working: it asks for the old `refund` fields, which stay.
 4. Save a `Refund` with its reason, and a `RefundItem` per ticket.
 5. When no valid ticket is left, the order becomes `cancelled`. Otherwise it stays `paid`.
 
-**`requestRefund`:** lock the order, and then check: `notFound`, `orderClosed`, `concertCancelled`, `concertStarted`, `invalidInput` with a field such as `ticketIds.1`, `requestLimit`. The same tickets as in the open or the last approved request give the order as it is, so a double press does nothing more. That check comes before `orderClosed`. With `atOnce`, the request is saved as `approved` without `decidedByUserId`, and the reason of the refund is `eventMoved`. An open request that was there becomes `withdrawn`, which doesn't count for the limit when a new one replaces it.
+**`requestRefund`:** lock the order, and then check: `notFound`, `orderClosed`, `concertCancelled`, `concertStarted`, `invalidInput` with a field such as `ticketIds.1`, `requestLimit`. The same tickets as in the waiting or the last approved request give the order as it is, so a double press does nothing more. That check comes before `orderClosed`. With `atOnce`, the request is saved as `approved` without anyone who decided, and the reason of the refund is `eventMoved`. A request that still waited becomes `withdrawn`, which doesn't count for the limit when a new one replaces it.
 
 **`refundOption`** is `none` when the order isn't `paid`, the concert has started or is cancelled. It is `atOnce` when the concert changed since the order and the deadline hasn't passed. Otherwise it is `onRequest`.
 
-**A decision** finds the order of the request, locks the order, and reads the request again. The start of the concert is no limit for the decision, only for asking.
+**The steps of a request:**
+
+| From | Who | To |
+| :--- | :--- | :--- |
+| `open` | The owner says yes, and it was **in time** | `approved` |
+| `open` | The owner says yes, and it was late | `inReview` |
+| `open` | An admin says yes for the owner | `approved` |
+| `inReview` | Support or an admin says yes | `approved` |
+| `open` | The owner or an admin says no | `declined` |
+| `inReview` | Support or an admin says no | `declined` |
+| `open`, `inReview` | The customer | `withdrawn` |
+
+- **In time** means: `dateCreated` of the request is 7 days or more before the start that the concert has at the moment of the owner's yes. So a slow owner costs the customer nothing. A postponed concert has no date, so every request is in time.
+- **Only `approved` returns tickets.** Until then they stay valid.
+- **Each decision** finds the order of the request, locks the order, and reads the request again. The start of the concert is a limit for asking, and not for deciding.
 
 **Refunds get their own job,** `finishRefunds`, every minute, for at most 50 seconds. Today it runs before late holds are released, so 50,000 refunds would block every hold. It takes open refunds first, the oldest first, and tries failed ones again after that. The payment simulator already accepts a part of a payment. It adds up all refunds for each new one, so it now keeps the total per payment.
 
@@ -515,7 +562,7 @@ They use the tables and the way of sending of [RFC-003](003-confirmation-email.m
 | `musicEventCancelled` | "Cancelled: The Late Trams" | You get €100.00 back. You don't have to do anything |
 | `musicEventPostponed` | "Postponed: The Late Trams" | There is no new date yet. Your tickets stay valid. You can also return them |
 | `musicEventMoved` | "New date: The Late Trams", or "New venue: …" | The old and the new date or venue. Your tickets stay valid. Return them before the deadline if you can't come |
-| `refundDecided` | "Your refund: The Late Trams" | Which tickets, and how much comes back. Or that the organiser declined, and why |
+| `refundDecided` | "Your refund: The Late Trams" | Which tickets, and how much comes back. Or who declined, the organiser or Stagedoor, and why. While a request is `inReview`, there is no email |
 
 - **The first three are about an order and a change,** so `Notification` gets `causeId`, the ID of the change. The rule that a message exists once includes it. `refundDecided` is about the request.
 - **An email is written when it is sent,** with the facts of that moment. The amount of a cancellation comes from its own refund.
@@ -542,7 +589,7 @@ They use the tables and the way of sending of [RFC-003](003-confirmation-email.m
 | | Payment | `refundedInCents` |
 | | Refund | `reason`. `paymentId` is no longer unique, and the amount can be lower than the payment |
 | | RefundItem | New: `refundId`, `ticketId`, `priceInCents` |
-| | RefundRequest | New: `orderId`, `requestedByUserId`, `reason`, `requestStatus`, `decidedByUserId`, `dateDecided`, `declineReason` |
+| | RefundRequest | New: `orderId`, `requestedByUserId`, `reason`, `requestStatus`, `acceptedByUserId` and `dateAccepted` (the organiser's yes), `decidedByUserId`, `dateDecided`, `declineReason` |
 | | RefundRequestItem | New: `refundRequestId`, `ticketId` |
 | **Notifications** | Notification | Four templates, and `causeId` |
 
@@ -550,8 +597,9 @@ They use the tables and the way of sending of [RFC-003](003-confirmation-email.m
 - a second `SeatAllocation` without `dateReleased` for the same concert and seat, or for the same place in a hold
 - a `refundedInCents` below 0 or above `amountInCents`: this replaces the rule that a refund is always the full payment
 - a second `RefundItem` for one ticket
-- a second open request for one order
-- a `dateDecided` for an open request, or none for one that ended; a `declineReason` for another status than `declined`
+- a second request that is `open` or `inReview` for one order
+- `inReview` without `dateAccepted`
+- a `dateDecided` for a request that is `open` or `inReview`, or none for one that ended; a `declineReason` for another status than `declined`
 - a `cancelled` ticket without `dateCancelled`, or the other way round
 - two changes with the same version of one concert
 - a `toldMusicEventVersion` below `musicEventVersion`
@@ -559,7 +607,7 @@ They use the tables and the way of sending of [RFC-003](003-confirmation-email.m
 
 **Rows that exist:** a refund gets the reason `latePayment`, and its payment gets that `refundedInCents`. An order gets the version that its concert has. A `Stock` is `open`. A `cancelled` ticket, if there is one, gets the time of the migration. The examples that are cancelled, postponed or rescheduled get a `MusicEventChange` that is handled already. Its old date is unknown, so a rescheduled one uses the day before its start.
 
-**AuditEntry:** `MusicEvent.cancelled`, `.postponed` and `.moved`, and `RefundRequest.approved` and `.declined`. A request itself isn't in it: its own row shows who asked and when.
+**AuditEntry:** `MusicEvent.cancelled`, `.postponed` and `.moved`, and `RefundRequest.accepted` (the organiser's yes), `.approved` and `.declined`. A request itself isn't in it: its own row shows who asked and when.
 
 **New prefixes of IDs:** `map_` (SeatMap), `are_` (SeatMapArea), `sea_` (Seat), `req_` (RefundRequest). `OrganizerOrder` uses `ord_`.
 
@@ -571,7 +619,8 @@ They use the tables and the way of sending of [RFC-003](003-confirmation-email.m
 | Make a concert with seats | `places.seatMap`, `createMusicEvent` |
 | The order page: what changed, return tickets, the request and its answer | `lastChange`, `refundOption`, `requestRefund`, `refundRequests` |
 | The public page of a concert: "Moved from 10 July 2027" | `lastChange` |
-| The dashboard: requests to decide | `organizerRefundRequests`, `approveRefundRequest`, `declineRefundRequest` |
+| The dashboard: requests to decide | `organizerRefundRequests`, `acceptRefundRequest`, `declineRefundRequest` |
+| Platform: late requests to review | `platformRefundRequests`, `reviewRefundRequest` |
 | The dashboard: orders, and how far the refunds are | `organizerOrders`, `musicEventRefunds` |
 | Cancel, postpone, move, with the number of tickets sold | `isCancellable`, `isPostponable`, `isMovable`, `sales.sold` |
 
@@ -589,6 +638,7 @@ We need no new type of test. The coder writes the tests.
 | A failed refund, or many of them, blocks others | One that always fails, and a slow simulator with a late hold | API |
 | **A role can do too much** | Every new query and change, for the guest, another guest, owner, staff, an owner of another organiser, support, admin, a shared owner and nobody | API |
 | An organiser sees who the customer is | Ask for every field of `OrganizerOrder`: no name, address or user ID | API |
+| **A late request skips Stagedoor** | Ask just before and just after the 7 days, with an owner who answers later. A concert that moves in between. An owner tries to review | API |
 | A return comes too late or too early | Just before and after the deadline and the start. While postponed. An order from after the move | API |
 | A customer doesn't hear about a change, or hears it twice | Hold before the move and pay after it, or at the same moment. Two moves in a row. The job twice at once | API |
 | A concert goes to a wrong place or time | Every rule of section 8, just inside and outside its limit | Code and API |
@@ -596,7 +646,7 @@ We need no new type of test. The coder writes the tests.
 | An email says the wrong thing | Each template, in two time zones, and a decline reason with HTML | Code |
 | Old data breaks | The migration, on a database with a late refund and paid orders | API |
 | A code or an address ends up in a log | Read the logs of a cancellation with paid orders | API |
-| Everything together | The example of section 1, and a cancellation | Requests |
+| Everything together | The example of section 1, a late request that support accepts, and a cancellation | Requests |
 
 **One measurement, no pass or fail:** cancel a concert with 5,000 paid orders. The pull request says how long the emails and refunds took, and on what.
 
