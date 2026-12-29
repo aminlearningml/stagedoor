@@ -15,7 +15,7 @@ The [brief](../brief/one-page-brief.md) says why we do this: to practise buildin
 
 | | What it can do |
 | :--- | :--- |
-| **Organiser** | Creates a concert, puts it on sale and sees the sales. An API follows in Phase 3. |
+| **Organiser** | Creates a concert, puts it on sale and sees the sales. An API follows in Stage 2, together with MCP. |
 | **Customer** | Finds a concert, picks tickets, has them held while paying (simulated), and gets them. |
 | **Tickets** | Standing in Phase 2, numbered seats in Phase 3. At most 100,000 per concert and 10 per order. |
 

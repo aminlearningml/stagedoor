@@ -38,9 +38,9 @@ The payment and email simulators of ADR-002 stay as they are. We left them out o
 | :--- | :--- | :--- |
 | **Identity, Catalog, Inventory, Orders** | The same as in ADR-002 | Phase 2 |
 | **Notifications** | Tells people something, and tracks whether it arrived | Phase 2: email. Other channels, such as SMS, later |
-| **Files** | Stores images, exports and documents, and removes them when they can go | Phase 3 |
-| **Billing** | Keeps what we owe each organiser, and pays them out (simulated) | Phase 3 |
-| **Support** | Keeps customers' questions and our answers | Phase 3 |
+| **Files** | Stores images, exports and documents, and removes them when they can go | Later |
+| **Billing** | Keeps what we owe each organiser, and pays them out (simulated) | Later |
+| **Support** | Keeps customers' questions and our answers | Later |
 
 **We don't make nano services,** which are services so small that they mostly wait for each other. All eight modules run in one program and call each other as normal functions, so there are no network requests between them. A module becomes a separate app only when a measurement shows that it has to.
 

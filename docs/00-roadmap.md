@@ -8,7 +8,7 @@
 | **2. MCP** | An AI app can use the marketplace | Later |
 | **3. Labs** | Visitors can play with common problems and possible new features | Later |
 
-Only the current phase has checkboxes. We write the milestones of the next phase when we get there, because each phase can change what the next one needs.
+Only a phase that we work on has checkboxes. We write the milestones of the next phase when we get there, because each phase can change what the next one needs. Phase 2 and Phase 3 are both open, because going online waits for the Owner.
 
 ## Stage 1: Marketplace
 
@@ -26,12 +26,11 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 
 **Done when** the Owner can explain, without help, how the request led to each choice.
 
-### Phase 2: One ticket, from start to finish (now)
+### Phase 2: One ticket, from start to finish (its open steps wait for the Owner)
 **Goal:** the smallest marketplace that really runs.
 
 **The base**
 - [x] **1. Everything starts with one command.** All programs run in containers, almost empty. A page shows whether each part works, and one command runs every test.
-- [ ] **2. Try the server on AWS.** The same page runs there. This tests what [ADR-007](adr/007-hosting-and-monitoring.md) left open: the memory, and the private connection to the server. *Needs 1.*
 
 **A customer buys**
 - [x] **3. Find a concert.** Visitors browse made-up concerts, on a phone, on a laptop, and with only a keyboard. *Needs 1.*
@@ -39,16 +38,17 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 - [x] **5. Pay and get the tickets.** The payment is simulated. A double click, a failed payment or a crash never charges or issues twice, as [ADR-004](adr/004-idempotent-purchases.md) asks. *Needs 4.*
 - [x] **6. Get the confirmation email.** It arrives in a demo inbox, with a link that opens the order again. *Needs 5.*
 
-**Online**
+**Go online** (when the Owner says so)
+- [ ] **2. Try the server on AWS.** The same page runs there. This tests what [ADR-007](adr/007-hosting-and-monitoring.md) left open: the memory, and the private connection to the server. *Needs 1.*
 - [ ] **7. Watch it and keep it safe.** Dashboards, alerts, and a backup every night that is restored at once to test it. *Needs 2 and 5.*
 - [ ] **8. First version online.** The Owner presses Release, after a security review of guests and their links. We have tried every step in `docs/ops/`, and the demo data renews itself. *Needs 6 and 7.*
 - [ ] **9. Load test.** We measure the normal load of [ADR-001](adr/001-first-scope-and-load.md) on a separate copy, and check that nothing was oversold. *Needs 8.*
+- [ ] **12. The first post.** Next to the marketplace, it tells how we got from the request to the stack. *Needs 8, and 9 if it uses those results.*
 
 **An organiser sells**
 - [x] **10. Sign in as an organiser: the backend.** There are demo accounts for an owner and for staff, and each can do and see what their role allows. *Needs 6.*
 - [x] **11. Put a concert on sale: the backend.** An organiser creates a concert, publishes it, and sees how many tickets are sold. The Owner tries it with requests. *Needs 10.*
-- [ ] **12. The first post.** Next to the marketplace, it tells how we got from the request to the stack. *Needs 3, and 9 if it uses those results.*
-- [ ] **13. The dashboard's screens.** Later, when the Owner asks for them. [RFC-004](rfcs/004-organiser-dashboard.md) already says what they do and need. Sign-in gets its own security review before they go online. *Needs 8 and 11.*
+- [ ] **13. The dashboard's screens.** Later, when the Owner asks for them. We design them once, for everything the backend can do then. That updates the screens in [RFC-004](rfcs/004-organiser-dashboard.md). Sign-in gets its own security review before they go online. *Needs 8 and 11.*
 
 **Why buying comes before the dashboard:** it is the hardest part, and every release ends with a test purchase.
 
@@ -56,18 +56,21 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 
 **Done when** anyone can buy a ticket and put a made-up concert on sale, online and monitored, without signing up.
 
-### Phase 3: Both sides
-**Goal:** a marketplace complete enough to add MCP to.
+### Phase 3: Both sides (now: the backend)
+**Goal:** a marketplace complete enough to add MCP to. We build one step after the other, the foundation first.
 
-- Organisers can also offer tickets through an API.
-- Organisers can see and manage their sales in the dashboard, and give discount codes.
-- An organiser can cancel or move a concert. Everyone with a ticket hears about it, and gets their money back if it is cancelled. [ADR-003](adr/003-data-model.md) counted its table, `MusicEventChange`, in Phase 2. We build that table here.
-- Visitors can create their own account with a made-up address, and reset their password.
-- Everyone uses the same dashboard. It shows each user the parts that their role allows, also to the platform's own support and admins.
-- Whatever else the first ADR asks for.
+- [ ] **14. Accounts and roles.** Visitors create their own account with a made-up address, reset their password, buy tickets with it, and start their own organiser. The limit on wrong passwords comes first. The platform's own support and admins get their roles here. *Needs 10.*
+- [ ] **15. Changes, refunds and sales.** An organiser cancels or moves a concert, and sees and manages the sales. Everyone with a ticket hears about a change, and gets their money back if the concert is cancelled. An admin can do the same for every organiser. *Needs 14.*
+- [ ] **16. Numbered seats.** A customer chooses the exact seats, and two people never get the same one. *Needs 15.*
+
+**Designs (RFCs) come first** for each of these steps.
+
+**Why accounts come first:** orders and the inbox accept only guests today. Every feature for customers that we build before accounts must be changed again.
+
+**Later, without a date:** discount codes, our fees and payouts, uploaded files, questions to support, merch, and scanning tickets at the door. We designed [their tables](research/complete-data-model.md) already.
 
 ## Stage 2: MCP
-We add MCP to the marketplace as a team would to a codebase it already has: the server, the host and the client inside it. First we decide what an AI model may do alone, and what needs a person's yes. A post shows what was hard.
+We add MCP to the marketplace as a team would to a codebase it already has: the server, the host and the client inside it. The API for organisers comes with it, so we decide only once how a program gets access. First we decide what an AI model may do alone, and what needs a person's yes. A post shows what was hard.
 
 ## Stage 3: Labs
 One lab at a time. The next one starts when the current one is finished, with its measured results and its post.
