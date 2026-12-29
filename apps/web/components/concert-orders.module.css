@@ -1,0 +1,57 @@
+.concert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-12);
+  padding: var(--space-12) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.picture {
+  flex: 1 0 var(--drawing-height);
+  max-width: 100%;
+}
+
+.text {
+  flex: 999 1 var(--column-width);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name,
+.about {
+  margin: 0 0 var(--space-4);
+}
+
+.name {
+  font-weight: var(--weight-title);
+  font-size: var(--size-18);
+}
+
+.orders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-16);
+  box-sizing: border-box;
+  min-height: var(--press-size);
+  padding: var(--space-8) 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tickets {
+  color: var(--action);
+  font-weight: var(--weight-strong);
+}
+
+.price {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}

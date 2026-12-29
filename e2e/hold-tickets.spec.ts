@@ -61,7 +61,7 @@ test("a guest holds tickets, finds the order again and lets it go", async ({
 
   await page.getByRole("link", { name: "My orders" }).click();
   await expect(page).toHaveURL("/orders");
-  await page.getByRole("link", { name: concertName }).click();
+  await page.getByRole("link", { name: /Held, not paid yet/ }).click();
   await page.getByRole("button", { name: "Let these tickets go" }).click();
   await expect(page.getByText("You let these tickets go.")).toBeVisible();
   await expect(
@@ -115,7 +115,7 @@ test("a lost answer and a refresh don't hold twice", async ({ page }) => {
   await hold(page).click();
   await expect(page).toHaveURL(/\/orders\/ord_/);
   await page.goto("/orders");
-  await expect(page.getByRole("link", { name: concertName })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Held/ })).toHaveCount(1);
 });
 
 test("says when there aren't enough tickets left", async ({ page }) => {
@@ -234,7 +234,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/\/orders\/ord_/);
     await fits();
     await page.goto("/orders");
-    await expect(page.getByRole("link", { name: concertName })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Held/ })).toBeVisible();
     await fits();
   });
 }
@@ -293,7 +293,7 @@ test("a double click holds once", async ({ page }) => {
   await hold(page).dblclick();
   await expect(page).toHaveURL(/\/orders\/ord_/);
   await page.goto("/orders");
-  await expect(page.getByRole("link", { name: concertName })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Held/ })).toHaveCount(1);
   await expect(page.getByText("1 ticket", { exact: true })).toBeVisible();
 });
 
@@ -504,7 +504,7 @@ test("each new hold keeps the same guest for 7 days again", async ({
   const [after] = await context.cookies();
   expect((after!.expires - Date.now() / 1000) / 86_400).toBeCloseTo(7, 1);
   await page.goto("/orders");
-  const names = page.getByRole("main").getByRole("listitem");
+  const names = page.getByRole("main").getByRole("article");
   await expect(names).toHaveCount(2);
   await expect(names.first()).toContainText("The Buttonwood Band");
   await expect(names.last()).toContainText(concertName);
@@ -537,7 +537,7 @@ test("my orders shows what became of each, and leads to older ones", async ({
     `with older as (
        insert into "Order" (id, "dateCreated", "customerId", "organizerId", "musicEventId", "idempotencyKey", "requestHash", "orderStatus", "ticketCount", "totalInCents", "priceCurrency", "dateClosed")
        select uuidv7(n * interval '-1 minute'), now() - n * interval '1 minute', "customerId", "organizerId", "musicEventId", 'older ' || n, 'x',
-         case when n = 1 then 'expired' else 'cancelled' end, case when n = 21 then 9 else 2 end, 11000, 'EUR', now()
+         case n when 1 then 'expired' when 2 then 'paid' else 'cancelled' end, case when n = 21 then 9 else 2 end, 11000, 'EUR', case when n <> 2 then now() end
        from "Order", generate_series(1, 21) n where id = $1::uuid
        returning id
      )
@@ -549,8 +549,11 @@ test("my orders shows what became of each, and leads to older ones", async ({
   const rows = page.getByRole("main").getByRole("listitem");
   await expect(rows).toHaveCount(20);
   await expect(rows.nth(0)).toContainText("Held, not paid yet");
-  await expect(rows.nth(1)).toContainText("Expired");
-  await expect(rows.nth(2)).toContainText("Let go");
+  await expect(rows.nth(1)).toContainText("Paid");
+  await expect(rows.nth(2)).toContainText("Expired");
+  await expect(rows.nth(3)).toContainText("Let go");
+  // With more pages, a total could miss an order.
+  await expect(page.getByText(/tickets paid/)).toHaveCount(0);
   await page.getByRole("link", { name: "Older orders" }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.last()).toContainText("9 tickets");
@@ -641,7 +644,7 @@ test("a retry after the order was let go holds the tickets again", async ({
   await expect(page.getByText(/We didn't get an answer/)).toBeVisible();
   await page.unroute("**/api/orders");
   await page.getByRole("link", { name: "My orders" }).click();
-  await page.getByRole("link", { name: concertName }).click();
+  await page.getByRole("link", { name: /Held, not paid yet/ }).click();
   await page.getByRole("button", { name: "Let these tickets go" }).click();
   await expect(page.getByText("You let these tickets go.")).toBeVisible();
   await openConcert(page);

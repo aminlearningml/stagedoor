@@ -24,6 +24,7 @@ const usual = new Set([
   "soldOut",
   "notForSale",
   "alreadyHolding",
+  "paymentOpen",
   "orderClosed",
 ]);
 

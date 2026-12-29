@@ -6,28 +6,42 @@ import { Message } from "../../../components/message.tsx";
 import { sendChange } from "../../../lib/send-change.ts";
 
 /** Puts the tickets of an order back on sale. */
-export function LetGo({ orderId }: { orderId: string }) {
+export function LetGo({
+  orderId,
+  isChecking,
+}: {
+  orderId: string;
+  /** While we don't know what happened to a payment, the tickets stay held. */
+  isChecking: boolean;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [hasFailed, setHasFailed] = useState(false);
+  const [code, setCode] = useState<string>();
 
   const letGo = () =>
     startTransition(async () => {
-      setHasFailed(false);
-      const { code } = await sendChange(`/api/orders/${orderId}/cancel`);
+      setCode(undefined);
+      const answer = await sendChange(`/api/orders/${orderId}/cancel`);
       // orderClosed: something else ended it first, and the page shows what.
-      if (code && code !== "orderClosed") setHasFailed(true);
+      if (answer.code !== "orderClosed") setCode(answer.code);
       router.refresh();
     });
 
   return (
     <>
-      <p>
-        <Button variant="secondary" isPending={isPending} onPress={letGo}>
-          Let these tickets go
-        </Button>
-      </p>
-      {hasFailed && (
+      {!isChecking && (
+        <p>
+          <Button variant="secondary" isPending={isPending} onPress={letGo}>
+            Let these tickets go
+          </Button>
+        </p>
+      )}
+      {code === "paymentOpen" && isChecking && (
+        <Message isAlert>
+          <p>We&apos;re still checking your payment.</p>
+        </Message>
+      )}
+      {code && code !== "paymentOpen" && !isChecking && (
         <Message isAlert>
           <p>We didn&apos;t get an answer. Try again.</p>
         </Message>

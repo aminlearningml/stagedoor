@@ -1,0 +1,45 @@
+.group {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.label {
+  font-weight: var(--weight-strong);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--press-size);
+  border-radius: var(--corner);
+  cursor: pointer;
+}
+
+.option[data-focus-visible] {
+  outline: var(--focus-ring) solid var(--text);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--space-24);
+  height: var(--space-24);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+/* The chosen one is filled, so it doesn't lean on colour alone. */
+.option[data-selected] .mark {
+  border-color: var(--action);
+}
+
+.option[data-selected] .mark::after {
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: 50%;
+  background: var(--action);
+  place-self: center;
+  content: "";
+}

@@ -2,16 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const often = 20_000;
-
-/** Asks for the page again now and then, so that it shows when the time is up. */
-export function KeepFresh() {
+/** Asks for the page again now and then, so that it shows when something changed. */
+export function KeepFresh({ everySeconds = 20 }: { everySeconds?: number }) {
   const router = useRouter();
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
-    }, often);
+    }, everySeconds * 1000);
     return () => clearInterval(timer);
-  }, [router]);
+  }, [router, everySeconds]);
   return null;
 }

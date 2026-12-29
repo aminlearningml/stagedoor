@@ -2,6 +2,7 @@ import { graphql } from "../generated/index.ts";
 import type {
   OrderQuery,
   OrdersQuery,
+  PayOrderInput,
   PlaceOrderInput,
 } from "../generated/graphql.ts";
 import { askBackend, BackendRefused } from "./backend.ts";
@@ -26,6 +27,18 @@ const one = graphql(`
         name
         orderQuantity
         priceInCents
+        tickets {
+          id
+          position
+        }
+      }
+      payment {
+        paymentStatus
+        refund {
+          refundStatus
+          amountInCents
+          priceCurrency
+        }
       }
     }
   }
@@ -40,6 +53,9 @@ const list = graphql(`
         ticketCount
         totalInCents
         priceCurrency
+        payment {
+          paymentStatus
+        }
         musicEvent {
           id
           name
@@ -75,6 +91,14 @@ const place = graphql(`
 const cancel = graphql(`
   mutation CancelOrder($input: CancelOrderInput!) {
     cancelOrder(input: $input) {
+      id
+    }
+  }
+`);
+
+const pay = graphql(`
+  mutation PayOrder($input: PayOrderInput!) {
+    payOrder(input: $input) {
       id
     }
   }
@@ -129,4 +153,9 @@ export const placeOrder = async (input: PlaceOrderInput) =>
 
 export const cancelOrder = async (orderId: string): Promise<void> => {
   await askBackend(cancel, { input: { orderId } }, await asChange());
+};
+
+/** The order says afterwards what happened to the payment. */
+export const payOrder = async (input: PayOrderInput): Promise<void> => {
+  await askBackend(pay, { input }, await asChange());
 };

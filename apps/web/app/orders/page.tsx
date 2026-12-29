@@ -1,9 +1,10 @@
-import { ConcertList, ConcertRow } from "../../components/concert-row.tsx";
+import { ConcertOrders } from "../../components/concert-orders.tsx";
 import { Message } from "../../components/message.tsx";
 import { PageFrame } from "../../components/page-frame.tsx";
 import { Status } from "../../components/status.tsx";
 import { TextLink } from "../../components/text-link.tsx";
 import { formatDay, formatPrice } from "../../lib/format.ts";
+import { concertTotal, groupByConcert } from "../../lib/order-groups.ts";
 import { orderLabel, ticketCount } from "../../lib/order-words.ts";
 import { findOrders, type OrderPage } from "../../lib/orders.ts";
 
@@ -42,11 +43,14 @@ async function list(after: string | undefined) {
   }
   return (
     <>
-      <ConcertList>
-        {page.orders.map((order) => (
-          <Row key={order.id} order={order} />
-        ))}
-      </ConcertList>
+      {groupByConcert(page.orders).map((orders) => (
+        <Concert
+          key={orders[0]!.musicEvent.id}
+          orders={orders}
+          // With more pages, a total could miss an order.
+          hasAll={!after && !page.nextCursor}
+        />
+      ))}
       {page.nextCursor && (
         <TextLink
           href={`/orders?${new URLSearchParams({ after: page.nextCursor })}`}
@@ -64,22 +68,35 @@ const say = (words: string) => (
   </Message>
 );
 
-function Row({ order }: { order: OrderPage["orders"][number] }) {
-  const { musicEvent } = order;
-  const label = orderLabel(order.orderStatus);
-  // The old date of a postponed concert is no longer its date.
-  const date =
-    musicEvent.eventStatus === "postponed"
-      ? []
-      : [formatDay(musicEvent.startDate, musicEvent.location.timeZone)];
+function Concert({
+  orders,
+  hasAll,
+}: {
+  orders: OrderPage["orders"];
+  hasAll: boolean;
+}) {
+  const { musicEvent } = orders[0]!;
+  const total = hasAll ? concertTotal(orders) : undefined;
   return (
-    <ConcertRow
-      href={`/orders/${order.id}`}
+    <ConcertOrders
       seed={musicEvent.id}
       name={musicEvent.name}
-      lines={[...date, ticketCount(order.ticketCount)]}
-      label={<Status tone={label.tone}>{label.words}</Status>}
-      price={formatPrice(order.totalInCents, order.priceCurrency)}
+      lines={[
+        // The old date of a postponed concert is no longer its date.
+        ...(musicEvent.eventStatus === "postponed"
+          ? []
+          : [formatDay(musicEvent.startDate, musicEvent.location.timeZone)]),
+        ...(total ? [total] : []),
+      ]}
+      orders={orders.map((order) => {
+        const label = orderLabel(order);
+        return {
+          href: `/orders/${order.id}`,
+          tickets: ticketCount(order.ticketCount),
+          label: <Status tone={label.tone}>{label.words}</Status>,
+          price: formatPrice(order.totalInCents, order.priceCurrency),
+        };
+      })}
     />
   );
 }

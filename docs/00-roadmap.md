@@ -36,7 +36,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 **A customer buys**
 - [x] **3. Find a concert.** Visitors browse made-up concerts, on a phone, on a laptop, and with only a keyboard. *Needs 1.*
 - [x] **4. Hold tickets as a guest.** The tickets are held for a while, and go back when nobody pays. *Needs 3.*
-- [ ] **5. Pay and get the tickets.** The payment is simulated. A double click, a failed payment or a crash never charges or issues twice, as [ADR-004](adr/004-idempotent-purchases.md) asks. *Needs 4.*
+- [x] **5. Pay and get the tickets.** The payment is simulated. A double click, a failed payment or a crash never charges or issues twice, as [ADR-004](adr/004-idempotent-purchases.md) asks. *Needs 4.*
 - [ ] **6. Get the confirmation email.** It arrives in a demo inbox, with a link that opens the order again. *Needs 5.*
 
 **Online**

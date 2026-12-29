@@ -1,5 +1,6 @@
 import { Button } from "../../components/button.tsx";
 import { ConcertList, ConcertRow } from "../../components/concert-row.tsx";
+import { ConcertOrders } from "../../components/concert-orders.tsx";
 import { SearchField } from "../../components/search-field.tsx";
 import { ConcertDrawing } from "../../components/concert-drawing.tsx";
 import { DemoBand } from "../../components/demo-band.tsx";
@@ -14,6 +15,7 @@ import { PageFrame } from "../../components/page-frame.tsx";
 import { RowList } from "../../components/row-list.tsx";
 import { Status } from "../../components/status.tsx";
 import { ThemeSample } from "../../components/theme-sample.tsx";
+import { FieldSamples } from "./field-samples.tsx";
 import { StepperSample } from "./stepper-sample.tsx";
 
 export const metadata = { title: "Components" };
@@ -47,6 +49,25 @@ export default function ComponentsPage() {
               price="From €27.50"
             />
           </ConcertList>
+          <ConcertOrders
+            seed="0199b3f0-0000-7000-8000-000000000003"
+            name="Amber Hollow"
+            lines={["Sunday 11 July 2027", "3 tickets paid, 1 ticket held"]}
+            orders={[
+              {
+                href: "/orders",
+                tickets: "1 ticket",
+                label: <Status tone="warning">Held, not paid yet</Status>,
+                price: "€27.50",
+              },
+              {
+                href: "/orders?after=1",
+                tickets: "3 tickets",
+                label: <Status tone="good">Paid</Status>,
+                price: "€82.50",
+              },
+            ]}
+          />
           <ConcertDrawing seed="0199b3f0-0000-7000-8000-000000000001" />
           <Message>
             <p>We can&apos;t find this concert.</p>
@@ -56,6 +77,7 @@ export default function ComponentsPage() {
             Doors open at 19:30 <ZoneNote timeZone="Pacific/Auckland" />
           </p>
           <StepperSample />
+          <FieldSamples />
           <OrderSummary
             lines={[
               { ticketType: "Standing", quantity: 2, price: "€55.00" },
