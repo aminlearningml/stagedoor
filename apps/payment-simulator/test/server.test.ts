@@ -81,6 +81,21 @@ describe("a payment", () => {
     );
   });
 
+  it("gets one answer when it is sent many times at once", async () => {
+    const { send } = simulator;
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        send(
+          "PUT",
+          "/payments/pay_1",
+          payment(index % 2 ? "succeed" : "decline"),
+        ),
+      ),
+    );
+    expect(new Set(answers.map(String)).size).toBe(1);
+    expect(await send("GET", "/payments/pay_1")).toEqual(answers[0]);
+  });
+
   it("refuses another amount for the same ID", async () => {
     const { send } = simulator;
     await send("PUT", "/payments/pay_1", payment("succeed"));
@@ -141,6 +156,37 @@ describe("a refund", () => {
     ]);
   });
 
+  it("is never more than was paid when many are sent at once", async () => {
+    const { send } = simulator;
+    await send("PUT", "/payments/pay_1", payment("succeed"));
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        send("PUT", `/refunds/rfd_${index}-1`, refund(5000)),
+      ),
+    );
+    expect(answers.filter(([, status]) => status === "complete")).toHaveLength(
+      1,
+    );
+  });
+
+  it("keeps its failed answer, and can succeed with the next number", async () => {
+    const { send } = simulator;
+    // The payment isn't there yet, so there is nothing to refund.
+    expect(await send("PUT", "/refunds/rfd_1-1", refund(5000))).toEqual([
+      200,
+      "failed",
+    ]);
+    await send("PUT", "/payments/pay_1", payment("succeed"));
+    expect(await send("PUT", "/refunds/rfd_1-1", refund(5000))).toEqual([
+      200,
+      "failed",
+    ]);
+    expect(await send("PUT", "/refunds/rfd_1-2", refund(5000))).toEqual([
+      200,
+      "complete",
+    ]);
+  });
+
   it("fails for a payment that was declined", async () => {
     const { send } = simulator;
     await send("PUT", "/payments/pay_1", payment("decline"));
@@ -172,4 +218,25 @@ it("remembers everything after a restart, also when a crash cut off a line", asy
     ]);
     if (restart === 0) simulator.stop();
   }
+});
+
+it("still knows a lost, a declined and a cancelled payment after a restart", async () => {
+  await expect(
+    simulator.send("PUT", "/payments/pay_1", payment("loseAnswer"), 300),
+  ).rejects.toThrow("timeout");
+  await simulator.send("PUT", "/payments/pay_2", payment("decline"));
+  await simulator.send("POST", "/payments/pay_3/cancel");
+  simulator.stop();
+  simulator = start(join(folder, "payments"));
+  const { send } = simulator;
+  expect(await send("GET", "/payments/pay_1")).toEqual([200, "paid"]);
+  // A late request can't charge after all.
+  for (const [id, status] of [
+    ["pay_2", "declined"],
+    ["pay_3", "cancelled"],
+  ])
+    expect(await send("PUT", `/payments/${id}`, payment("succeed"))).toEqual([
+      200,
+      status,
+    ]);
 });
