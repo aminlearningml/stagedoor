@@ -1,0 +1,41 @@
+info:
+  name: Follow a link with a wrong code
+  type: graphql
+  seq: 9
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  headers:
+    - name: x-link-code
+      value: wrong
+  body:
+    query: |-
+      query LinkedOrder($id: ID!) {
+        linkedOrder(id: $id) {
+          id
+          orderStatus
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+        }
+      }
+    variables: '{ "id": "{{orderId}}" }'
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows nothing", () => {
+          expect(res.body.data.linkedOrder).to.equal(null);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

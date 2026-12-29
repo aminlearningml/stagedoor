@@ -1,11 +1,17 @@
 import type { RequestHandler } from "express";
 import { readFileSync } from "node:fs";
 
-/** Query ID to query text. The web app's build writes this list (ADR-006). */
+/** Query ID to query text. The web app's build writes such a list (ADR-006). */
 export type KnownQueries = Record<string, string>;
 
-export function readKnownQueries(file: string): KnownQueries {
-  return JSON.parse(readFileSync(file, "utf8")) as KnownQueries;
+/** The queries of all these files together. An ID is the hash of its query, so none can clash. */
+export function readKnownQueries(files: string[]): KnownQueries {
+  return Object.assign(
+    {},
+    ...files.map(
+      (file) => JSON.parse(readFileSync(file, "utf8")) as KnownQueries,
+    ),
+  ) as KnownQueries;
 }
 
 /**

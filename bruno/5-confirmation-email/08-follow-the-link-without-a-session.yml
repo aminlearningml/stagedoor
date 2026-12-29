@@ -1,0 +1,41 @@
+info:
+  name: Follow the link without a session
+  type: graphql
+  seq: 8
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  headers:
+    - name: x-link-code
+      value: "{{linkCode}}"
+  body:
+    query: |-
+      query LinkedOrder($id: ID!) {
+        linkedOrder(id: $id) {
+          id
+          orderStatus
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+        }
+      }
+    variables: '{ "id": "{{orderId}}" }'
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows the order", () => {
+          expect(res.body.data.linkedOrder.id).to.equal(bru.getVar("orderId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

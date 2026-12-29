@@ -1,0 +1,63 @@
+opencollection: 1.0.0
+
+info:
+  name: Stagedoor
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  headers:
+    - name: x-app-key
+      value: "{{appKey}}"
+  auth:
+    type: bearer
+    token: "{{token}}"
+  variables:
+    - name: backendUrl
+      value: http://127.0.0.1:4000
+    - name: timeSkipperUrl
+      value: http://127.0.0.1:4010
+    - name: appKey
+      value: only-for-your-own-computer
+  scripts:
+    - type: before-request
+      code: |-
+        const sendId = require("./scripts/send-id.js");
+        sendId(req);
+
+docs:
+  content: |-
+    Every request that our backend answers, with the normal flow and its main errors.
+
+    ## Run it
+
+    1. Start Stagedoor with `docker compose up --build`.
+    2. **Everything:** open the menu (•••) of the collection, choose **Run**, and press the orange button. It takes about half a minute.
+    3. **One feature:** do the same with its folder. A folder needs nothing from another folder.
+    4. **Step by step:** open the requests of a folder from top to bottom, and press the arrow. The first ones save what the next ones need, such as your guest and your order.
+
+    ## Good to know
+
+    - **"Refuse" in a name** means that the backend must say no. So a green result there is an error on purpose.
+    - **Try your own values:** change the variables of a request, and send it.
+    - **You changed a query?** The backend accepts only queries that it knows. Save the request, and run `docker compose up --detach --force-recreate bruno-queries backend`.
+    - **"Skip to…"** saves you a wait of minutes. It changes the times of your order in the database.
+    - **Folder 4 has a clock.** After "Pay, but lose the answer", send the next requests within a minute. After that, the worker finds the payment by itself. Too late? Start the folder again.
+    - **The demo concerts get old.** After about a month, run `docker compose down --volumes` and start again. This deletes your local orders.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+      - scripts

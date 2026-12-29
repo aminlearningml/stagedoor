@@ -1,0 +1,44 @@
+info:
+  name: List my orders
+  type: graphql
+  seq: 9
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Orders($after: String) {
+        orders(after: $after) {
+          orders {
+            id
+            orderStatus
+            ticketCount
+            total
+            priceCurrency
+            musicEvent {
+              name
+              startDate
+            }
+          }
+          nextCursor
+        }
+      }
+    variables: "{}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows only this order", () => {
+          const ids = res.body.data.orders.orders.map((order) => order.id);
+          expect(ids).to.deep.equal([bru.getVar("orderId")]);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

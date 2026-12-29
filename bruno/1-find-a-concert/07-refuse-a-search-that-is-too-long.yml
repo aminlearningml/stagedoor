@@ -1,0 +1,48 @@
+info:
+  name: Refuse a search that is too long
+  type: graphql
+  seq: 7
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query Concerts($search: String, $after: String) {
+        musicEvents(search: $search, after: $after) {
+          musicEvents {
+            id
+            name
+            eventStatus
+            startDate
+            availability
+            lowPrice
+            priceCurrency
+            location {
+              name
+              addressLocality
+              timeZone
+            }
+          }
+          nextCursor
+        }
+      }
+    variables: '{ "search": "{{longSearch}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: bru.setVar("longSearch", "a".repeat(101));
+    - type: tests
+      code: |-
+        test("says no with invalidInput", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("invalidInput");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

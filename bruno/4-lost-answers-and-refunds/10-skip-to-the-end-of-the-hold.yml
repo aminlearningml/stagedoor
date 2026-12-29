@@ -1,0 +1,23 @@
+info:
+  name: Skip to the end of the hold
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{timeSkipperUrl}}/orders/{{orderId}}/end-hold"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the time of the hold is up", () => {
+          expect(res.status).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

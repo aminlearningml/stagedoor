@@ -1,0 +1,55 @@
+info:
+  name: Refuse to hold tickets without a session
+  type: graphql
+  seq: 7
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PlaceOrder($input: PlaceOrderInput!) {
+        placeOrder(input: $input) {
+          id
+          orderStatus
+          expires
+          ticketCount
+          total
+          priceCurrency
+          musicEvent {
+            name
+          }
+          payment {
+            paymentStatus
+            refund {
+              refundStatus
+              amount
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "idempotencyKey": "{{key}}",
+          "musicEventId": "{{concertId}}",
+          "orderedItem": [{ "offerId": "{{offerId}}", "orderQuantity": 1 }]
+        }
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: bru.setVar("key", require("uuid").v4());
+    - type: tests
+      code: |-
+        test("says no with unauthenticated", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("unauthenticated");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

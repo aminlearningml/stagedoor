@@ -1,0 +1,54 @@
+info:
+  name: Find tickets that nobody can buy
+  type: graphql
+  seq: 11
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query ConcertOffers($search: String) {
+        musicEvents(search: $search, first: 50) {
+          musicEvents {
+            id
+            name
+            eventStatus
+            availability
+            offers {
+              id
+              name
+              price
+              availability
+            }
+          }
+        }
+      }
+    variables: "{}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const concerts = res.body.data.musicEvents.musicEvents;
+        const isSoldOut = (offer) => offer.availability === "soldOut";
+        const soldOut = concerts.find((one) => one.offers.some(isSoldOut));
+        bru.setVar("soldOutConcertId", soldOut.id);
+        bru.setVar("soldOutOfferId", soldOut.offers.find(isSoldOut).id);
+        const cancelled = concerts.find((one) => one.eventStatus === "cancelled");
+        bru.setVar("cancelledConcertId", cancelled.id);
+        bru.setVar("cancelledOfferId", cancelled.offers[0].id);
+    - type: tests
+      code: |-
+        test("has a sold out type and a cancelled concert", () => {
+          expect(bru.getVar("soldOutOfferId")).to.match(/^typ_/);
+          expect(bru.getVar("cancelledOfferId")).to.match(/^typ_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

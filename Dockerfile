@@ -71,3 +71,14 @@ USER node
 ENV EMAILS_FILE=/data/emails
 COPY apps/email-simulator/src apps/email-simulator/src
 CMD ["node", "apps/email-simulator/src/main.ts"]
+
+# Runs the Bruno collection in the checks. Its libraries stay out of the programs.
+FROM base AS bruno
+COPY checks/bruno/package.json checks/bruno/package-lock.json ./
+RUN --mount=type=secret,id=ca \
+  if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
+  npm ci --ignore-scripts
+COPY checks/bruno/run.sh ./
+COPY bruno collection
+USER node
+CMD ["./run.sh"]
