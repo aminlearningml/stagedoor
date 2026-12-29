@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { check, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 const id = () =>
   uuid("id")
@@ -37,3 +44,21 @@ export const session = pgTable("Session", {
   tokenHash: text("tokenHash").notNull().unique("Session_tokenHash"),
   expires: moment("expires").notNull(),
 });
+
+/** The link in an email. It gives the right to look at one order, and nothing else (RFC-003). */
+export const guestAccessToken = pgTable(
+  "GuestAccessToken",
+  {
+    id: id(),
+    dateCreated: moment("dateCreated").notNull().defaultNow(),
+    userId: uuid("userId")
+      .notNull()
+      .references(() => user.id),
+    orderId: uuid("orderId").notNull(),
+    /** Never the code itself, as with a session. */
+    tokenHash: text("tokenHash").notNull().unique("GuestAccessToken_tokenHash"),
+    expires: moment("expires").notNull(),
+    dateRevoked: moment("dateRevoked"),
+  },
+  (table) => [index("GuestAccessToken_orderId").on(table.orderId)],
+);

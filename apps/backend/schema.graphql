@@ -198,6 +198,48 @@ type Order @cacheControl(maxAge: 0, scope: PRIVATE) {
   isLate: Boolean!
   "The last attempt to pay, if there is one."
   payment: Payment
+  "Null until the order is paid."
+  confirmation: Confirmation
+}
+
+enum MessageStatus {
+  queued
+  sending
+  sent
+  delivered
+  bounced
+  failed
+}
+
+"What happened to the email about a paid order."
+type Confirmation @cacheControl(maxAge: 0, scope: PRIVATE) {
+  toRecipient: String!
+  messageStatus: MessageStatus!
+  "Only after it bounced or failed, and at most 3 times."
+  isResendable: Boolean!
+}
+
+"An order as the link in an email shows it: only to look at, and without an email address."
+type LinkedOrder @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  orderStatus: OrderStatus!
+  musicEvent: MusicEvent!
+  orderedItem: [OrderItem!]!
+  ticketCount: Int!
+  totalInCents: Int!
+  total: String!
+  priceCurrency: String!
+  refund: Refund
+}
+
+"An email in the demo inbox. The HTML is untrusted: show it only where no script can run."
+type Message @cacheControl(maxAge: 0, scope: PRIVATE) {
+  id: ID!
+  toRecipient: String!
+  subject: String!
+  html: String!
+  text: String!
+  dateReceived: DateTime!
 }
 
 type OrderPage @cacheControl(maxAge: 0, scope: PRIVATE) {
@@ -220,6 +262,12 @@ type Query {
   openOrder(musicEventId: ID!): Order
   "The caller's own orders, newest first."
   orders(first: Int! = 20, after: String): OrderPage!
+  "What a link in an email shows. The code of the link is in the header x-link-code, and no session is needed. Null when the link doesn't work."
+  linkedOrder(id: ID!): LinkedOrder
+  "The demo inbox: the emails that the caller got, newest first, at most 20."
+  messages: [Message!]!
+  "Null when the caller got no such email."
+  message(id: ID!): Message
 }
 
 input OrderItemInput {
@@ -253,6 +301,12 @@ input PayOrderInput {
   outcome: PaymentOutcome!
 }
 
+input ResendConfirmationInput {
+  orderId: ID!
+  "Made up: only an address that ends in @example.com is accepted."
+  email: String!
+}
+
 type Mutation {
   "Starts a session of 7 days. With the token of a session, that one gets 7 days again."
   startGuestSession: GuestSession!
@@ -262,4 +316,6 @@ type Mutation {
   cancelOrder(input: CancelOrderInput!): Order!
   "Pays, and gives the tickets. The payment in the answer says what happened. Refuses with orderClosed."
   payOrder(input: PayOrderInput!): Order!
+  "Sends the confirmation to this address, and ends the old links. Refuses with alreadySent or resendLimit."
+  resendConfirmation(input: ResendConfirmationInput!): Order!
 }

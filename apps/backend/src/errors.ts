@@ -2,7 +2,7 @@ import type { ErrorRequestHandler } from "express";
 import { GraphQLError, type GraphQLFormattedError } from "graphql";
 import { errorText, log } from "./log.ts";
 
-// The codes of docs/conventions.md, section 4, and then the ones of RFC-002.
+// The codes of docs/conventions.md, section 4, and then the ones of RFC-002 and RFC-003.
 const codes = [
   "unauthenticated",
   "forbidden",
@@ -15,6 +15,8 @@ const codes = [
   "keyReused",
   "paymentOpen",
   "orderClosed",
+  "alreadySent",
+  "resendLimit",
 ] as const;
 const ourCodes: ReadonlySet<string> = new Set(codes);
 

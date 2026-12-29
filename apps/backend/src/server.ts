@@ -8,12 +8,15 @@ import { onlyWithAppKey } from "./app-key.ts";
 import { callerOf } from "./caller.ts";
 import { dateTime } from "./date-time.ts";
 import type { Db } from "./database.ts";
+import { emailReports } from "./email-reports.ts";
+import type { EmailProvider } from "./email-simulator.ts";
 import { formatError, requestError } from "./errors.ts";
 import type { Resolvers } from "./generated/graphql.ts";
 import { withReadableIds } from "./ids.ts";
 import { onlyKnownQueries, type KnownQueries } from "./known-queries.ts";
 import { catalogQueries } from "./modules/catalog/index.ts";
 import { startGuestSession } from "./modules/identity/index.ts";
+import { inboxQueries, type SendSoon } from "./modules/notifications/index.ts";
 import { orderChanges, orderQueries } from "./modules/orders/index.ts";
 import type { PaymentProvider } from "./payment-simulator.ts";
 import { systemParts, type PartChecks } from "./system-parts.ts";
@@ -27,20 +30,25 @@ export async function createServer(options: {
   appKey: string;
   checks: PartChecks;
   db: Db;
+  emails: EmailProvider;
+  /** Signs the reports of the email simulator. */
+  emailWebhookSecret: string;
   knownQueries: KnownQueries;
   payments: PaymentProvider;
+  sendSoon: SendSoon;
 }) {
   const resolvers: Resolvers = withReadableIds(typeDefs, {
     DateTime: dateTime,
     Mutation: {
       startGuestSession: (_parent, _input, caller) =>
         startGuestSession(options.db, caller.sessionToken),
-      ...orderChanges(options.db, options.payments),
+      ...orderChanges(options.db, options.payments, options.sendSoon),
     },
     Query: {
       systemParts: () => systemParts(options.checks),
       ...catalogQueries(options.db),
       ...orderQueries(options.db),
+      ...inboxQueries(options.db, options.emails),
     },
   });
   const apollo = new ApolloServer({
@@ -69,6 +77,11 @@ export async function createServer(options: {
     expressMiddleware(apollo, {
       context: async ({ req }) => callerOf(req),
     }),
+  );
+  // It needs no app key: the signature is the proof.
+  app.post(
+    "/webhooks/email",
+    ...emailReports(options.db, options.emailWebhookSecret),
   );
   app.use(requestError);
   return app;

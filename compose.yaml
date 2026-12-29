@@ -44,6 +44,7 @@ services:
       WORKER_URL: http://worker:4001
       PAYMENT_SIMULATOR_URL: http://payment-simulator:4002
       EMAIL_SIMULATOR_URL: http://email-simulator:4003
+      EMAIL_WEBHOOK_SECRET: *email-webhook-secret
     depends_on:
       database: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
@@ -101,6 +102,9 @@ services:
     environment:
       DATABASE_URL: *database-url
       PAYMENT_SIMULATOR_URL: http://payment-simulator:4002
+      EMAIL_SIMULATOR_URL: http://email-simulator:4003
+      # Where the link in an email leads.
+      WEB_URL: http://localhost:${WEB_PORT-3000}
     depends_on:
       database: { condition: service_healthy }
       backend: { condition: service_started }

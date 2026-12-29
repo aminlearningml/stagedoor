@@ -36,6 +36,13 @@
       "when": 1798516187098,
       "tag": "0004_pay-for-tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798539155550,
+      "tag": "0005_send-confirmations",
+      "breakpoints": true
     }
   ]
 }

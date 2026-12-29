@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import pg from "pg";
+import { Webhook } from "standardwebhooks";
 import { connectDatabase } from "../src/database.ts";
 import { writeId } from "../src/ids.ts";
 import {
@@ -11,18 +12,34 @@ import {
 } from "../src/modules/catalog/index.ts";
 import { addOrganizations } from "../src/modules/identity/index.ts";
 import { addStock, addStockPools } from "../src/modules/inventory/index.ts";
-import { finishOrders } from "../src/modules/orders/index.ts";
+import {
+  sendDueMessages,
+  sendMessage,
+  type SendSoon,
+} from "../src/modules/notifications/index.ts";
+import {
+  finishOrders,
+  writeConfirmation,
+} from "../src/modules/orders/index.ts";
 import { createServer } from "../src/server.ts";
+import { fakeEmails } from "./fake-emails.ts";
+import { emailWebhookSecret } from "./fake-outside.ts";
 import { fakePayments } from "./fake-payments.ts";
 import { freshDatabase } from "./fresh-database.ts";
 
 const fields =
-  "id orderStatus ticketCount total totalInCents priceCurrency expires isLate musicEvent { id name } orderedItem { name orderQuantity price tickets { id position ticketStatus } } payment { id paymentStatus refund { id refundStatus amount } }";
+  "id orderStatus ticketCount total totalInCents priceCurrency expires isLate musicEvent { id name } orderedItem { name orderQuantity price tickets { id position ticketStatus } } payment { id paymentStatus refund { id refundStatus amount } } confirmation { toRecipient messageStatus isResendable }";
+const emailFields = "id toRecipient subject html text dateReceived";
 const knownQueries = {
   start: "mutation { startGuestSession { token } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,
   cancel: `mutation($input: CancelOrderInput!) { cancelOrder(input: $input) { ${fields} } }`,
   pay: `mutation($input: PayOrderInput!) { payOrder(input: $input) { ${fields} } }`,
+  resend: `mutation($input: ResendConfirmationInput!) { resendConfirmation(input: $input) { ${fields} } }`,
+  messages: `{ messages { ${emailFields} } }`,
+  message: `query($id: ID!) { message(id: $id) { ${emailFields} } }`,
+  linkedOrder:
+    "query($id: ID!) { linkedOrder(id: $id) { id orderStatus ticketCount total musicEvent { name } orderedItem { name tickets { id } } refund { amount } } }",
   order: `query($id: ID!) { order(id: $id) { ${fields} } }`,
   open: `query($musicEventId: ID!) { openOrder(musicEventId: $musicEventId) { ${fields} } }`,
   orders: `query($first: Int, $after: String) { orders(first: $first, after: $after) { orders { ${fields} } nextCursor } }`,
@@ -49,9 +66,24 @@ export interface OrderAnswer {
     paymentStatus: string;
     refund: { id: string; refundStatus: string; amount: string } | null;
   } | null;
+  confirmation: {
+    toRecipient: string;
+    messageStatus: string;
+    isResendable: boolean;
+  } | null;
+}
+
+export interface EmailAnswer {
+  id: string;
+  toRecipient: string;
+  subject: string;
+  html: string;
+  text: string;
+  dateReceived: string;
 }
 
 interface Answer {
+  data: Record<string, unknown> | null | undefined;
   order: OrderAnswer | null;
   orders: { orders: OrderAnswer[]; nextCursor: string | null } | undefined;
   code: string | undefined;
@@ -71,8 +103,17 @@ export async function openBoxOffice() {
   const sql = new pg.Client({ connectionString: fresh.url });
   await sql.connect();
   const payments = fakePayments();
+  const emails = fakeEmails();
+  const requested: string[] = [];
+  const sendSoon: SendSoon = async (_transaction, id) => {
+    requested.push(id);
+  };
+  const writeEmail = writeConfirmation("https://stagedoor.example");
   const app = await createServer({
     payments,
+    emails,
+    emailWebhookSecret,
+    sendSoon,
     appKey: "test-app-key",
     db,
     checks: {
@@ -84,7 +125,8 @@ export async function openBoxOffice() {
     knownQueries,
   });
   const server = app.listen(0);
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`;
+  const root = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const url = `${root}/graphql`;
 
   const [organizerId] = await addOrganizations(db, [{ name: "Night Owls" }]);
   const [placeId] = await addPlaces(db, [
@@ -110,6 +152,7 @@ export async function openBoxOffice() {
     id: keyof typeof knownQueries,
     token: string | undefined,
     variables: object = {},
+    linkCode?: string,
   ): Promise<Answer> {
     const response = await fetch(url, {
       method: "POST",
@@ -117,6 +160,7 @@ export async function openBoxOffice() {
         "content-type": "application/json",
         "x-app-key": "test-app-key",
         ...(token && { authorization: `Bearer ${token}` }),
+        ...(linkCode && { "x-link-code": linkCode }),
       },
       body: JSON.stringify({ id, variables }),
     });
@@ -125,9 +169,11 @@ export async function openBoxOffice() {
       errors?: { extensions: { code: string } }[];
     };
     return {
+      data,
       order: (data?.["placeOrder"] ??
         data?.["cancelOrder"] ??
         data?.["payOrder"] ??
+        data?.["resendConfirmation"] ??
         data?.["order"] ??
         data?.["openOrder"] ??
         null) as OrderAnswer | null,
@@ -143,9 +189,48 @@ export async function openBoxOffice() {
     sql,
     ask,
     payments,
+    emails,
+    writeEmail,
+    /** The messages that the worker was asked to send. */
+    requested,
+
+    /** What the worker does with each request, and with everything that is due. */
+    sendNow: (id: string) => sendMessage(db, emails, writeEmail, id),
+    sendDue: () => sendDueMessages(db, emails, writeEmail),
+
+    /** Lets every message that waits or is being sent be due. */
+    waitForNextAttempt: () =>
+      sql.query(
+        `update "Message" set "nextAttemptDate" = now() where "nextAttemptDate" is not null`,
+      ),
+
+    /** A report as the email simulator sends it, signed with this secret at this time. */
+    async report(
+      emailId: string,
+      type: string,
+      {
+        reportId = `report-${emailId}`,
+        secret = emailWebhookSecret,
+        time = new Date(),
+        changeBody = (body: string) => body,
+      } = {},
+    ): Promise<number> {
+      const body = JSON.stringify({ type, data: { emailId } });
+      const response = await fetch(`${root}/webhooks/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "webhook-id": reportId,
+          "webhook-timestamp": String(Math.floor(time.getTime() / 1000)),
+          "webhook-signature": new Webhook(secret).sign(reportId, time, body),
+        },
+        body: changeBody(body),
+      });
+      return response.status;
+    },
 
     /** The work of every minute. */
-    runJob: () => finishOrders(db, payments),
+    runJob: () => finishOrders(db, payments, sendSoon),
 
     /** Lets every open payment be older than a minute, so the job asks about it. */
     waitAMinute: () =>
@@ -282,6 +367,9 @@ export async function openBoxOffice() {
       outcome = "succeed",
       email = "guest-7f3a@example.com",
     ) => ask("pay", token, { input: { orderId, outcome, email } }),
+
+    resend: (token: string | undefined, orderId: string, email: string) =>
+      ask("resend", token, { input: { orderId, email } }),
 
     /** Moves the end of every hold of this concert into the past, by so many minutes. */
     timeIsUp: (concert: { uuid: string }, minutesAgo = 0) =>

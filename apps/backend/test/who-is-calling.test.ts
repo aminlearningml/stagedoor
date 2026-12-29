@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectDatabase, type Db } from "../src/database.ts";
 import { findSessionUser } from "../src/modules/identity/index.ts";
 import { createServer } from "../src/server.ts";
-import { fakePayments } from "./fake-payments.ts";
+import { fakeOutside } from "./fake-outside.ts";
 import { freshDatabase } from "./fresh-database.ts";
 
 const knownQueries = {
@@ -25,7 +25,7 @@ beforeAll(async () => {
   sql = new pg.Client({ connectionString: fresh.url });
   await sql.connect();
   const app = await createServer({
-    payments: fakePayments(),
+    ...fakeOutside(),
     appKey: "right-key",
     db,
     checks: {

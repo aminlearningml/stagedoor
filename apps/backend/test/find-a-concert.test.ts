@@ -13,7 +13,7 @@ import { readId, writeId } from "../src/ids.ts";
 import { addOrganizations } from "../src/modules/identity/index.ts";
 import { addStock, addStockPools } from "../src/modules/inventory/index.ts";
 import { createServer } from "../src/server.ts";
-import { fakePayments } from "./fake-payments.ts";
+import { fakeOutside } from "./fake-outside.ts";
 import { freshDatabase } from "./fresh-database.ts";
 
 const fields =
@@ -66,7 +66,7 @@ beforeAll(async () => {
     },
   ])) as [string];
   const app = await createServer({
-    payments: fakePayments(),
+    ...fakeOutside(),
     appKey: "test-app-key",
     db,
     checks: {

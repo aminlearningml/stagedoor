@@ -2,15 +2,16 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../../database.ts";
 import { refusal } from "../../errors.ts";
 import { writeId } from "../../ids.ts";
+import { inGroups } from "../../in-groups.ts";
 import { errorText, log } from "../../log.ts";
 import type {
   PaymentOutcome,
   PaymentProvider,
   PaymentResult,
 } from "../../payment-simulator.ts";
-import { findEmail, saveEmail } from "../identity/index.ts";
+import { checkEmail, findEmail, saveEmail } from "../identity/index.ts";
 import { confirmHold } from "../inventory/index.ts";
-import { saveConfirmation } from "../notifications/index.ts";
+import { saveConfirmation, type SendSoon } from "../notifications/index.ts";
 import { order, payment, refund } from "./tables.ts";
 
 /**
@@ -20,6 +21,7 @@ import { order, payment, refund } from "./tables.ts";
 export async function payOrder(
   db: Db,
   provider: PaymentProvider,
+  sendSoon: SendSoon,
   customerId: string,
   {
     orderId,
@@ -27,9 +29,7 @@ export async function payOrder(
     outcome,
   }: { orderId: string; email: string; outcome: PaymentOutcome },
 ): Promise<void> {
-  // Only made-up addresses, so we never send anything to a real inbox.
-  if (!/^[a-z0-9._+-]{1,64}@example\.com$/i.test(email))
-    throw refusal("invalidInput", "Use an address that ends in @example.com");
+  checkEmail(email);
 
   const attempt = await db.transaction(async (transaction) => {
     const [found] = await transaction
@@ -67,7 +67,7 @@ export async function payOrder(
       id: writeId("Payment", attempt.id),
       outcome,
     });
-    await finishPayment(db, attempt.id, result);
+    await finishPayment(db, sendSoon, attempt.id, result);
   });
 }
 
@@ -87,6 +87,7 @@ export async function hasOpenPayment(
 /** Handles a definite answer about a payment. It can run twice: only the first one counts. */
 async function finishPayment(
   db: Db,
+  sendSoon: SendSoon,
   id: string,
   result: PaymentResult,
 ): Promise<void> {
@@ -126,7 +127,7 @@ async function finishPayment(
       .update(order)
       .set({ orderStatus: "paid" })
       .where(eq(order.id, found.id));
-    await saveConfirmation(transaction, {
+    await saveConfirmation(transaction, sendSoon, {
       orderId: found.id,
       customerId: found.customerId,
       email: await findEmail(transaction, found.customerId),
@@ -138,6 +139,7 @@ async function finishPayment(
 export async function finishOpenPayments(
   db: Db,
   provider: PaymentProvider,
+  sendSoon: SendSoon,
 ): Promise<void> {
   const open = await db
     .select({ id: payment.id })
@@ -151,7 +153,12 @@ export async function finishOpenPayments(
     .orderBy(asc(payment.id));
   await inGroups(open, ({ id }) =>
     orLog("still no answer about a payment", id, async () =>
-      finishPayment(db, id, await provider.settle(writeId("Payment", id))),
+      finishPayment(
+        db,
+        sendSoon,
+        id,
+        await provider.settle(writeId("Payment", id)),
+      ),
     ),
   );
 }
@@ -214,14 +221,4 @@ async function orLog(
       error: errorText(error),
     });
   }
-}
-
-/** A few at once, so that a provider that never answers can't keep the job busy for long. */
-async function inGroups<Row>(
-  rows: Row[],
-  work: (row: Row) => Promise<void>,
-): Promise<void> {
-  const size = 20;
-  for (let start = 0; start < rows.length; start += size)
-    await Promise.all(rows.slice(start, start + size).map(work));
 }
