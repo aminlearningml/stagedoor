@@ -33,7 +33,7 @@ export function ReturnForm({
   /** A request that still waits, which this one replaces. */
   hasWaiting: boolean;
 }) {
-  const { common, price, refund, seats } = useWords();
+  const { common, order, price, refund, seats } = useWords();
   const router = useRouter();
   const { isPending, answer, change } = useChange();
   const [chosenIds, setChosenIds] = useState(chosenAtFirst);
@@ -43,7 +43,10 @@ export function ReturnForm({
     chosen.reduce((total, ticket) => total + ticket[field], 0);
   const amount = price(sum("amountInCents"), priceCurrency);
   const fee = sum("feeInCents");
-  const refused: Record<string, string> = refund.refused;
+  const refused: Record<string, string> = {
+    ...refund.refused,
+    ...(isFree && { concertCancelled: order.concertCancelledFree }),
+  };
 
   const ask = () =>
     change(async () => {

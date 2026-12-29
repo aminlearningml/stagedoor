@@ -7,7 +7,7 @@ import type {
 } from "../generated/graphql.ts";
 import { askBackend, BackendRefused } from "./backend.ts";
 import { linkCookie } from "./link-cookie.ts";
-import { accountToken, asCustomerChange, isGuestHere } from "./session.ts";
+import { accountToken, asCustomerChange, ownAccountEmail } from "./session.ts";
 
 // The links that give tickets or a place in a team (RFC-007, section 11). A code leaves the
 // address at once, and our own scripts only see the code of a link that someone just made.
@@ -94,6 +94,13 @@ export type LinkedTeam = NonNullable<LinkedTeamQuery["linkedTeamInvitation"]>;
 const markOf = (code: string): string =>
   createHash("sha256").update(code).digest("hex").slice(0, 16);
 
+/** What a page with a link showed. It comes from the browser, so nothing trusts these types. */
+interface ShownLink {
+  mark?: unknown;
+  /** Null for a guest. */
+  accountEmail?: unknown;
+}
+
 /** A link that someone opened: its code stays in a cookie for the pages below this path. */
 function openedLink<Found>(
   { name, path, page }: { name: string; path: string; page: string },
@@ -113,16 +120,19 @@ function openedLink<Found>(
     },
 
     /**
-     * Uses the link that the page showed. Another one may have come after it, in another tab or
-     * from another site: nobody must take or join what they didn't see.
+     * Uses the link that the page showed, for who it showed it to. Another link or another account
+     * may have come after it, in another tab or from another site: nobody must take or join what
+     * they didn't see.
      */
     use: async <Answer>(
-      mark: unknown,
+      { mark, accountEmail }: ShownLink,
       change: (code: string) => Promise<Answer>,
     ): Promise<Answer> => {
       const code = await cookie.read();
       if (!code) throw new BackendRefused("linkExpired");
       if (mark !== markOf(code)) throw new BackendRefused("otherLink");
+      if (accountEmail !== (await ownAccountEmail()))
+        throw new BackendRefused("otherSession");
       const answer = await change(code);
       await cookie.forget(path);
       return answer;
@@ -149,15 +159,10 @@ export const teamLink = openedLink(
 
 /** Gives the ID of the order that the tickets are in. */
 export const acceptTickets = (
-  mark: unknown,
-  /** Whether the page asked a guest, and not an account. */
-  isGuest: unknown,
+  link: ShownLink,
   email: string | undefined,
 ): Promise<string> =>
-  ticketsLink.use(mark, async (code) => {
-    // They signed in or out after the page opened, so the tickets would go to someone else.
-    if (isGuest !== (await isGuestHere()))
-      throw new BackendRefused("otherSession");
+  ticketsLink.use(link, async (code) => {
     const input = { code, ...(email !== undefined && { email }) };
     const answer = await askBackend(
       takeTickets,
@@ -168,8 +173,8 @@ export const acceptTickets = (
   });
 
 /** Gives the ID of the organiser. */
-export const acceptTeam = (mark: unknown): Promise<string> =>
-  teamLink.use(mark, async (code) => {
+export const acceptTeam = (link: ShownLink): Promise<string> =>
+  teamLink.use(link, async (code) => {
     const token = await accountToken();
     const answer = await askBackend(
       joinTeam,

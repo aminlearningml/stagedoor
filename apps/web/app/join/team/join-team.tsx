@@ -7,15 +7,18 @@ import { useChange } from "../../use-change.ts";
 
 export function JoinTeam({
   mark,
+  accountEmail,
 }: {
   /** Which link this page shows. */
   mark: string;
+  /** Who joins, as this page says. */
+  accountEmail: string;
 }) {
   const { common, join } = useWords();
   const { isPending, answer, change } = useChange();
   const accept = () =>
     change(async () => {
-      const next = await sendChange("/join/accept", { mark });
+      const next = await sendChange("/join/accept", { mark, accountEmail });
       if (!next.organizerId) return next;
       window.location.assign(
         `/dashboard?${new URLSearchParams({ organizer: next.organizerId })}`,

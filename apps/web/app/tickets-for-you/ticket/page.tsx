@@ -8,7 +8,7 @@ import { Status } from "../../../components/status.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { ticketsLink } from "../../../lib/links.ts";
 import { seatWords } from "../../../lib/order-words.ts";
-import { findAccount } from "../../../lib/session.ts";
+import { ownAccountEmail } from "../../../lib/session.ts";
 import { words } from "../../../lib/words.ts";
 import { TakeTickets } from "./take-tickets.tsx";
 
@@ -111,10 +111,8 @@ async function load() {
   try {
     const link = await ticketsLink.look();
     if (!link) return null;
-    const account = await findAccount();
     // A shared demo account buys nothing: then the guest of this browser takes the tickets.
-    const accountEmail = account && !account.isShared ? account.email : null;
-    return { ...link, accountEmail };
+    return { ...link, accountEmail: await ownAccountEmail() };
   } catch {
     return "unavailable" as const;
   }

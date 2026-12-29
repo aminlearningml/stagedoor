@@ -348,6 +348,8 @@ export const en = {
       alreadyMember: "You work for this organiser already.",
       sharedAccount: "A demo account can't join a team.",
       unauthenticated: "You aren't signed in any more. Sign in again.",
+      otherSession:
+        "You signed in or out after this page opened. Reload the page to go on.",
       otherLink:
         "You opened another link after this page. Reload the page to see that one.",
     } as Record<string, string>,

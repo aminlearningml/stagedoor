@@ -64,7 +64,7 @@ export default async function JoinPage() {
               </Message>
             }
           >
-            <JoinTeam mark={mark} />
+            <JoinTeam mark={mark} accountEmail={account.email} />
           </NeedsScript>
         </>
       ) : (

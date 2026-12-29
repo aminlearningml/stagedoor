@@ -133,7 +133,7 @@ describe("taking tickets", () => {
   it("uses the code of the cookie as the guest, and forgets it", async () => {
     const body = {
       mark: await mark(),
-      isGuest: true,
+      accountEmail: null,
       email: "a@example.com",
       code: "other",
     };
@@ -154,7 +154,10 @@ describe("taking tickets", () => {
     // A demo account buys nothing.
     [true, "Bearer my-guest"],
   ])("with an account, shared: %s, sends %s", async (isShared, token) => {
-    const body = { mark: await mark(), isGuest: isShared };
+    const body = {
+      mark: await mark(),
+      accountEmail: isShared ? null : "mila@example.com",
+    };
     cookies.set("dashboardSession", "my-account");
     const asked = backendAnswers({ ...account({ isShared }), ...taken });
     await take(change(body));
@@ -174,18 +177,29 @@ describe("taking tickets", () => {
     expect(asked).toEqual([]);
   });
 
-  it("takes nothing for someone other than the page asked", async () => {
-    const body = { mark: await mark(), isGuest: false };
-    const asked = backendAnswers({});
-    expect(await (await take(change(body))).json()).toEqual({
-      code: "otherSession",
-    });
-    expect(asked).toEqual([]);
+  it.each([
+    ["an account, and now a guest", "mila@example.com", false],
+    ["a guest, and now an account", null, true],
+    ["another account", "ben@example.com", true],
+  ])("takes nothing when the page asked %s", async (_, accountEmail, isIn) => {
+    const body = { mark: await mark(), accountEmail };
+    if (isIn) cookies.set("dashboardSession", "my-account");
+    backendAnswers(account());
+    for (const send of [take, join]) {
+      if (send === join) {
+        backendAnswers({ LinkedTeam });
+        body.mark = (await teamLink.look())!.mark;
+        backendAnswers(account());
+      }
+      expect(await (await send(change(body))).json()).toEqual({
+        code: "otherSession",
+      });
+    }
     expect(deleted).toEqual([]);
   });
 
   it("keeps the link after a no, so someone can try again", async () => {
-    const body = { mark: await mark(), isGuest: true };
+    const body = { mark: await mark(), accountEmail: null };
     backendAnswers({ AcceptTicketInvitation: "alreadyHolding" });
     expect(await (await take(change(body))).json()).toEqual({
       code: "alreadyHolding",
@@ -253,21 +267,25 @@ describe("the page to join a team", () => {
   it("joins with the account, and only the team that it showed", async () => {
     backendAnswers({ LinkedTeam });
     const { mark: teamMark } = (await teamLink.look())!;
+    const body = { mark: teamMark, accountEmail: "mila@example.com" };
     cookies.set("dashboardSession", "my-account");
     const asked = backendAnswers({
+      ...account(),
       AcceptTeamInvitation: { acceptTeamInvitation: { id: "org_1" } },
     });
-    expect(await (await join(change({ mark: teamMark }))).json()).toEqual({
+    expect(await (await join(change(body))).json()).toEqual({
       organizerId: "org_1",
     });
-    expect(asked[0]!.variables).toEqual({ input: { code: "Team_1" } });
-    expect(asked[0]!.headers.get("authorization")).toBe("Bearer my-account");
+    expect(asked.at(-1)!.variables).toEqual({ input: { code: "Team_1" } });
+    expect(asked.at(-1)!.headers.get("authorization")).toBe(
+      "Bearer my-account",
+    );
     expect(deleted).toEqual([{ name: "teamCode", path: "/join" }]);
     cookies.set("teamCode", "Another_1");
-    expect(await (await join(change({ mark: teamMark }))).json()).toEqual({
+    expect(await (await join(change(body))).json()).toEqual({
       code: "otherLink",
     });
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(2);
   });
 });
 

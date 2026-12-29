@@ -98,6 +98,12 @@ export async function isGuestHere(): Promise<boolean> {
   return !account || account.isShared;
 }
 
+/** The address of who is signed in with an own account, or null: then a guest acts here. */
+export async function ownAccountEmail(): Promise<string | null> {
+  const account = await findAccount();
+  return account && !account.isShared ? account.email : null;
+}
+
 /** The session of whoever buys here: an own account, or else the guest of this browser. */
 export const customerToken = async (): Promise<string | undefined> =>
   (await isGuestHere()) ? guestToken() : accountToken();
