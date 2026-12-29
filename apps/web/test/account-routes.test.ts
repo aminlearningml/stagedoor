@@ -58,6 +58,9 @@ const changes = [
   ["ResetPassword", savePassword, null],
 ] as const;
 
+/** A sign-up says yes or no about the orders of the guest. */
+const noOrders = { addsGuestOrders: false };
+
 describe.each(changes)("%s", (name, send, token) => {
   it.each([["https://elsewhere.example"], [undefined]])(
     "is refused from %s, and never reaches the backend",
@@ -72,7 +75,7 @@ describe.each(changes)("%s", (name, send, token) => {
   it("sends the right session, and keeps nothing after a no", async () => {
     const asked = backendAnswers({ [name]: "tooManyAttempts" });
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const answer = await send(change({}, ourSite));
+    const answer = await send(change(noOrders, ourSite));
     expect(await answer.json()).toEqual({ code: "tooManyAttempts" });
     expect(asked).toHaveLength(1);
     expect(asked[0]!.headers.get("authorization")).toBe(token);
@@ -115,7 +118,9 @@ it("keeps the guest for the longer time that signing up gives it", async () => {
       startGuestSession: { token: "my-guest", expires: "2027-10-01T00:00:00Z" },
     },
   });
-  expect(await (await signUp(change({}, ourSite))).text()).toBe("{}");
+  expect(
+    await (await signUp(change({ addsGuestOrders: true }, ourSite))).text(),
+  ).toBe("{}");
   expect(kept).toEqual([
     accountCookie,
     expect.objectContaining({
@@ -134,7 +139,9 @@ it("has an account also when the guest gets no longer time", async () => {
     SignUp: { signUp: session },
     StartGuestSession: "internal",
   });
-  expect((await signUp(change({}, ourSite))).status).toBe(200);
+  expect(
+    (await signUp(change({ addsGuestOrders: true }, ourSite))).status,
+  ).toBe(200);
   expect(kept).toEqual([accountCookie]);
 });
 
@@ -145,7 +152,7 @@ it("names the field with a mistake", async () => {
     }),
   );
   vi.stubEnv("BACKEND_URL", "http://backend");
-  const answer = await signUp(change({}, ourSite));
+  const answer = await signUp(change({ addsGuestOrders: true }, ourSite));
   expect(await answer.json()).toEqual({
     code: "invalidInput",
     field: "passphrase",
@@ -189,6 +196,15 @@ describe("the link for a new password", () => {
     expect(asked).toEqual([]);
   });
 
+  it("keeps its code only for HTTPS when the browser came over HTTPS", async () => {
+    await openLink(
+      new Request("http://inside:3000/reset-password?code=Abc_1-2", {
+        headers: { "x-forwarded-proto": "https" },
+      }),
+    );
+    expect(kept[0]!.options).toMatchObject({ secure: true });
+  });
+
   it("uses the code of the cookie, never one of the browser, and forgets it", async () => {
     cookies.set("resetCode", "Abc_1-2");
     const asked = backendAnswers({ ResetPassword: { resetPassword: true } });
@@ -217,4 +233,46 @@ it.each([
   [undefined, "/account"],
 ])("after signing in, %j leads to %s", (wanted, path) => {
   expect(nextPath(wanted)).toBe(path);
+});
+
+const signUpAfter = (count: number) =>
+  backendAnswers({
+    Orders: {
+      orders: { orders: Array.from({ length: count }), nextCursor: null },
+    },
+    SignUp: { signUp: session },
+    StartGuestSession: { startGuestSession: session },
+  });
+
+describe("signing up without an answer about the orders of the guest", () => {
+  const input = { name: "Ana", email: "ana@example.com", passphrase: "long" };
+  it("asks when there are orders now, because a no is for ever", async () => {
+    const asked = signUpAfter(1);
+    const answer = await signUp(change(input, ourSite));
+    expect(await answer.json()).toEqual({ code: "ordersNotAsked" });
+    expect(asked.map((one) => one.name)).toEqual(["Orders"]);
+    expect(kept).toEqual([]);
+  });
+
+  it("goes on when there are none", async () => {
+    const asked = signUpAfter(0);
+    expect((await signUp(change(input, ourSite))).status).toBe(200);
+    expect(asked[1]!.variables).toEqual({
+      input: { ...input, addsGuestOrders: false },
+    });
+  });
+
+  it("does nothing when it can't know", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const asked = backendAnswers({ Orders: "internal" });
+    expect((await signUp(change(input, ourSite))).status).toBe(502);
+    expect(asked).toHaveLength(1);
+  });
+});
+
+it("changes the password with both passwords, and nothing else that came along", async () => {
+  const input = { currentPassphrase: "old", newPassphrase: "new" };
+  const asked = backendAnswers({ ChangePassword: { changePassword: true } });
+  await changePassword(change({ ...input, userId: "usr_2" }, ourSite));
+  expect(asked[0]!.variables).toEqual({ input });
 });

@@ -52,6 +52,57 @@ const changes = [
   ["WithdrawRefundRequest", (request: Request) => takeBack(request, props)],
 ] as const;
 
+describe.each(changes.slice(1))(
+  "%s of someone who is signed in",
+  (name, send) => {
+    const tokenFor = async (currentUser: object | string | null) => {
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      cookies.set("session", "my-guest");
+      cookies.set("dashboardSession", "my-account");
+      const asked = backendAnswers({
+        CurrentUser:
+          typeof currentUser === "string" ? currentUser : { currentUser },
+        [name]: "notFound",
+      });
+      await send(change(ourSite));
+      return asked
+        .filter((one) => one.name === name)
+        .map((one) => one.headers.get("authorization"));
+    };
+
+    it("is for their own account, but for the guest with a demo account", async () => {
+      expect(await tokenFor({ isShared: false })).toEqual([
+        "Bearer my-account",
+      ]);
+      expect(await tokenFor({ isShared: true })).toEqual(["Bearer my-guest"]);
+      // Their session is over.
+      expect(await tokenFor(null)).toEqual(["Bearer my-guest"]);
+    });
+
+    it("isn't sent as the guest when we can't tell who they are", async () => {
+      expect(await tokenFor("internal")).toEqual([]);
+    });
+  },
+);
+
+it("asks for the money of these tickets, for this reason", async () => {
+  const asked = backendAnswers({
+    RequestRefund: { requestRefund: { id: "r" } },
+  });
+  const input = { ticketIds: ["tkt_1"], reason: "ill" };
+  await askRefund(change(ourSite, input), props);
+  expect(asked[0]!.variables).toEqual({
+    input: { orderId: "ord_1", ...input },
+  });
+});
+
+it("takes no code from another site", async () => {
+  const asked = backendAnswers({});
+  const answer = await useCode(change("https://elsewhere.example"), props);
+  expect(answer.status).toBe(403);
+  expect(asked).toEqual([]);
+});
+
 describe.each(changes)("%s", (name, send) => {
   it.each([["https://elsewhere.example"], [undefined]])(
     "is refused from %s, also for a guest, and never reaches the backend",

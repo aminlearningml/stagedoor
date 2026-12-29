@@ -116,6 +116,16 @@ it("never leads to another site", async () => {
   expect(buttons).toEqual(["Sign in"]);
 });
 
+it("asks about the orders without a number when it can't count them", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  cookies.set("session", "my-guest");
+  backendAnswers({ Orders: "internal" });
+  const page = await SignUpPage({ searchParams: Promise.resolve({}) });
+  expect(shown(page).words).toContain(
+    "Put all my orders from this browser in my account",
+  );
+});
+
 it.each([
   [0, null, undefined],
   [1, null, "Put my order from this browser in my account"],

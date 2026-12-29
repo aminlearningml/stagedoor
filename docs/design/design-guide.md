@@ -37,6 +37,11 @@ Almost everything is white, slate or grey. **Petrol marks what you can do next**
 | `--good` | Paid, on sale | `#0f6b3c` | `#7fdba5` |
 | `--warning` | Few left | `#7d4b00` | `#f2c66d` |
 | `--bad` | Failed, sold out | `#b0201a` | `#ffa198` |
+| `--stage` | The dark block with the search, the stage on a seat plan | `#0f1c26` | the same |
+| `--on-stage` | Text on `--stage` | `#ffffff` | the same |
+| `--light` | Light out of the door | `#c4ebf3` | the same |
+
+The `--drawing-…` tokens are only for the drawings, and don't change in the dark.
 
 - **All text reaches WCAG AA:** 4.5 to 1, and 3 to 1 for the border of a field. A changed value is measured again, in light and in dark.
 - **Never colour alone.** A status always has an icon and a word.
@@ -54,6 +59,7 @@ Almost everything is white, slate or grey. **Petrol marks what you can do next**
 - **One main button per screen.** The others are secondary.
 - **Everything you can press** is at least 44 by 44 pixels.
 - **Everything works with only a keyboard,** and the focus is always visible: a ring of 3 pixels in `--text`.
+- **Widths:** a page is at most 1200 pixels wide. A page with one job, such as signing in, stays at the 480 pixels of `--text-width`. Two columns become one on a phone.
 - **It works from 360 pixels wide,** without scrolling sideways. Design the phone first.
 - **Every screen has a design for** loading, empty, a mistake, and sold out.
 - **Motion** stops when the visitor's device asks for less motion.
@@ -73,12 +79,13 @@ Short, friendly and exact, like good door staff. We say what happened, and then 
 
 ## 6. Logo and Pictures
 - **The [logo](logo.svg)** is an open door with light falling out. The name stands to its right in Geist, weight 650. Don't recolour or stretch it.
-- **Pictures** must have a licence that allows use in a public repo, or be our own drawings. Never a real artist, because our concerts are made up.
+- **Pictures** must have a licence that allows use in a public repo, or be our own drawings. Each concert has a drawing of the open door, made from its ID, so it is always the same. Never a real artist, because our concerts are made up.
 
 ## 7. What We Build First
 
 | For | Components |
 | :--- | :--- |
-| **The concert page** | Page frame, logo, button, link, status, message |
-| **Buying** | Ticket stepper, text field, order summary, dialog |
+| **Finding a concert** | Page frame, logo, search block, concert card, concert drawing |
+| **The concert page** | Columns, ticket type, seat plan, button, link, status, message |
+| **Buying and the account** | Form, ticket stepper, text field, select, checkbox, order summary, item card |
 | **The dashboard** | Table, menu, select, date and time field, tabs |

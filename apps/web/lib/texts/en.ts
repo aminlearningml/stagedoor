@@ -159,6 +159,8 @@ export const en = {
     returned: "You returned all these tickets.",
     concertCancelled:
       "This concert is cancelled. Your money comes back by itself.",
+    concertGone:
+      "This concert is cancelled, and this order has no tickets. You don't have to do anything.",
     tooLate: "Your payment came too late. You get the full amount back.",
     backOnSale:
       "Your tickets are back on sale, because they weren't paid in time.",
@@ -177,6 +179,7 @@ export const en = {
       cancelled: "Let go",
       checking: "Checking your payment",
       returned: "Returned",
+      concertCancelled: "Concert cancelled",
     },
     ticketsLabel: "Your tickets",
     position: (position: number, count: number) => `${position} of ${count}`,
@@ -363,6 +366,8 @@ export const en = {
     save: "Save new password",
     newLink: "Send a new link",
     refused: {
+      ordersNotAsked:
+        "You ordered tickets in this browser. Choose if they go in your account.",
       signInFailed: "This email address and password don't belong together.",
       currentWrong: "This isn't your current password.",
       signInBlocked:

@@ -299,6 +299,23 @@ async function visitReturn(more: Partial<Order>, chosen?: string) {
   return shown(await ReturnPage({ ...props, searchParams }));
 }
 
+it("doesn't say that they let tickets go when the concert ended a held order", async () => {
+  const cancelled = {
+    orderStatus: "cancelled",
+    musicEvent: { ...order().musicEvent, eventStatus: "cancelled" },
+  } as const;
+  const { words } = await visitOrder(cancelled);
+  expect(words).toContain("Concert cancelled");
+  expect(words).toContain("this order has no tickets");
+  expect(words).not.toContain("money");
+  const late = await visitOrder({
+    ...cancelled,
+    payment: { paymentStatus: "complete", refunds: [refund] },
+  });
+  expect(late.words).toContain("Your money comes back by itself.");
+  expect(late.words).not.toMatch(/let these tickets go|Returned/);
+});
+
 describe("returning tickets", () => {
   const request = {
     id: "req_1",

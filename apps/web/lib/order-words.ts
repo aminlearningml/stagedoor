@@ -15,11 +15,16 @@ export function orderLabel(
   {
     orderStatus,
     payment,
-  }: Pick<OrderPage["orders"][number], "orderStatus" | "payment">,
+    musicEvent,
+  }: Pick<OrderPage["orders"][number], "orderStatus" | "payment"> & {
+    musicEvent: { eventStatus: string };
+  },
 ): Label {
   const { labels } = t.order;
   if (orderStatus === "paymentDue" && payment?.paymentStatus === "open")
     return { tone: "warning", words: labels.checking };
+  if (orderStatus === "cancelled" && musicEvent.eventStatus === "cancelled")
+    return { tone: "quiet", words: labels.concertCancelled };
   // Paid once, so the tickets went back later.
   if (orderStatus === "cancelled" && payment?.paymentStatus === "complete")
     return { tone: "quiet", words: labels.returned };

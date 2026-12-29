@@ -34,11 +34,11 @@ export default async function SignUpPage({ searchParams }: Props) {
   );
 }
 
-/** We ask about the orders of this browser only when there are some. */
+/** Undefined when we can't know now. Then we ask about them without a number. */
 async function guestOrders() {
   try {
     return await countGuestOrders();
   } catch {
-    return { count: 0, hasMore: false };
+    return undefined;
   }
 }

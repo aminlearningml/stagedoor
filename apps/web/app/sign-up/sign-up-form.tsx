@@ -19,8 +19,8 @@ export function SignUpForm({
 }: {
   /** A page of our own, as nextPath gives it. */
   next: string;
-  /** What the guest of this browser ordered. */
-  orders: { count: number; hasMore: boolean };
+  /** What the guest of this browser ordered. Undefined when we don't know. */
+  orders: { count: number; hasMore: boolean } | undefined;
 }) {
   const { account, common } = useWords();
   const { isPending, answer, change } = useChange();
@@ -28,6 +28,8 @@ export function SignUpForm({
   const [email, setEmail] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [addsOrders, setAddsOrders] = useState(true);
+  // Only when there are some, because a no is for ever (RFC-005).
+  const [isAsked, setIsAsked] = useState(orders?.count !== 0);
 
   const signUp = () =>
     change(async () => {
@@ -40,8 +42,9 @@ export function SignUpForm({
         name,
         email: nameOf(email.trim()) + addressEnding,
         passphrase,
-        addsGuestOrders: orders.count > 0 && addsOrders,
+        ...(isAsked && { addsGuestOrders: addsOrders }),
       });
+      if (result.code === "ordersNotAsked") setIsAsked(true);
       if (result.code) return result;
       // A whole new page, so nothing stays of what the guest saw.
       window.location.assign(next);
@@ -76,12 +79,12 @@ export function SignUpForm({
           onChange={setPassphrase}
           error={field === "passphrase" ? account.fields.passphrase : undefined}
         />
-        {orders.count > 0 && (
+        {isAsked && (
           <Checkbox
             label={account.addOrders(
-              orders.hasMore
-                ? account.allMyOrders
-                : account.myOrders(orders.count),
+              orders && orders.count > 0 && !orders.hasMore
+                ? account.myOrders(orders.count)
+                : account.allMyOrders,
             )}
             isChecked={addsOrders}
             onChange={setAddsOrders}

@@ -2,7 +2,7 @@ import { answerChange, readBody } from "../../../../../lib/changes.ts";
 import { BackendRefused } from "../../../../../lib/backend.ts";
 import { findDiscount } from "../../../../../lib/seats.ts";
 
-/** What the tickets of a concert cost with a discount code. Not in an address, so not in a log. */
+/** What the tickets of a concert cost with a discount code, which stays out of our own address. */
 export const POST = (
   request: Request,
   { params }: { params: Promise<{ id: string }> },

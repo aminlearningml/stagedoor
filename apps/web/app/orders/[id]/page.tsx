@@ -156,8 +156,18 @@ function news(t: Words, order: Order): ReactNode {
   const paymentStatus = order.payment?.paymentStatus;
   if (order.orderStatus === "paid") return <p>{t.order.enjoy}</p>;
   if (order.orderStatus === "cancelled") {
-    if (order.musicEvent.eventStatus === "cancelled" && hadTickets(order))
-      return <p>{t.order.concertCancelled}</p>;
+    // Also for a held order: the concert ended it, or the visitor did before that.
+    if (order.musicEvent.eventStatus === "cancelled")
+      return (
+        <>
+          <p>
+            {hadTickets(order) || paymentStatus === "complete"
+              ? t.order.concertCancelled
+              : t.order.concertGone}
+          </p>
+          {paymentStatus === "open" && <p>{t.order.maybeCharged}</p>}
+        </>
+      );
     return <p>{hadTickets(order) ? t.order.returned : t.order.letGo}</p>;
   }
   if (order.orderStatus === "expired") {
