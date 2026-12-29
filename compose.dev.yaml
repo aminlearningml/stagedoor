@@ -1,0 +1,39 @@
+# Added to compose.yaml by ./dev.sh: the programs run the code in this folder, and start
+# again when it changes. No check and no image uses this file.
+#
+# The folders are mounted beside the code in the image, at /app/dev. They find the libraries
+# in /app/node_modules, and the image keeps the list of the web app's queries.
+
+x-watched: &watched
+  volumes: ["./apps/backend:/app/dev/backend:ro"]
+
+services:
+  backend:
+    command:
+      - node
+      - --watch-path=/app/dev/backend
+      - --watch-path=/app/dev/bruno
+      - /app/dev/backend/local/dev.ts
+    environment:
+      MORE_KNOWN_QUERIES_FILE: /tmp/known-queries.json
+    volumes:
+      - ./apps/backend:/app/dev/backend:ro
+      - ./bruno:/app/dev/bruno:ro
+
+  worker:
+    <<: *watched
+    command: [node, --watch-path=/app/dev/backend/src, /app/dev/backend/src/worker.ts]
+
+  payment-simulator:
+    command:
+      - node
+      - --watch-path=/app/dev/payment-simulator/src
+      - /app/dev/payment-simulator/src/main.ts
+    volumes: ["./apps/payment-simulator:/app/dev/payment-simulator:ro"]
+
+  email-simulator:
+    command:
+      - node
+      - --watch-path=/app/dev/email-simulator/src
+      - /app/dev/email-simulator/src/main.ts
+    volumes: ["./apps/email-simulator:/app/dev/email-simulator:ro"]
