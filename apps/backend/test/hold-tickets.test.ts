@@ -187,6 +187,47 @@ describe("placing an order", () => {
   });
 });
 
+describe("a request that makes no sense", () => {
+  it.each([
+    ["an empty key", { idempotencyKey: "" }],
+    ["a short key", { idempotencyKey: "x".repeat(15) }],
+    ["a long key", { idempotencyKey: "x".repeat(101) }],
+    [
+      "a key with a strange character",
+      { idempotencyKey: "x".repeat(16) + "é" },
+    ],
+    ["none of a ticket type", { orderQuantity: 0 }],
+  ])("is refused with %s", async (_what, wrong) => {
+    const concert = await office.concert([5]);
+    const { idempotencyKey, orderQuantity } = {
+      idempotencyKey: randomUUID(),
+      orderQuantity: 1,
+      ...wrong,
+    };
+    const { code } = await office.ask("place", await office.guest(), {
+      input: {
+        idempotencyKey,
+        musicEventId: concert.id,
+        orderedItem: [{ offerId: concert.offers[0], orderQuantity }],
+      },
+    });
+    expect(code).toBe("invalidInput");
+    expect((await concert.left()).types).toEqual([5]);
+  });
+
+  it.each([{ first: 0 }, { first: 51 }, { after: "made-up" }])(
+    "is refused for a list with %o",
+    async (variables) => {
+      const { code } = await office.ask(
+        "orders",
+        await office.guest(),
+        variables,
+      );
+      expect(code).toBe("invalidInput");
+    },
+  );
+});
+
 describe("a retry", () => {
   it("gets the same order, also when the sale has ended since", async () => {
     const concert = await office.concert([5, 5]);
