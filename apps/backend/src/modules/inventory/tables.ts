@@ -108,6 +108,8 @@ export const reservationItem = pgTable(
   },
   (table) => [
     index("ReservationItem_reservationId").on(table.reservationId),
+    // To count what is held of a ticket type.
+    index("ReservationItem_stockId").on(table.stockId),
     check("ReservationItem_quantity", sql`${table.quantity} between 1 and 10`),
   ],
 );

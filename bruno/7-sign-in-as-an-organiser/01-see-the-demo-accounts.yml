@@ -1,0 +1,48 @@
+info:
+  name: See the demo accounts
+  type: graphql
+  seq: 1
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query DemoAccounts {
+        demoAccounts {
+          name
+          roleName
+          organizer {
+            id
+            name
+          }
+          email
+          passphrase
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const { demoAccounts } = res.body.data;
+        for (const { roleName, email, passphrase } of demoAccounts) {
+          bru.setVar(`${roleName}Email`, email);
+          bru.setVar(`${roleName}Passphrase`, passphrase);
+        }
+        bru.setVar("organizerId", demoAccounts[0].organizer.id);
+    - type: tests
+      code: |-
+        test("has an owner and a colleague of the same organiser", () => {
+          const { demoAccounts } = res.body.data;
+          expect(demoAccounts.map((one) => one.roleName)).to.eql(["owner", "staff"]);
+          expect(demoAccounts[0].organizer).to.eql(demoAccounts[1].organizer);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

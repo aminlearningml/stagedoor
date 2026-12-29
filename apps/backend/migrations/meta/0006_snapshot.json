@@ -1,0 +1,2068 @@
+{
+  "id": "24639fee-30d0-4017-989a-5762ca3fb6c2",
+  "prevId": "4c727f4e-628a-4b1b-a9a1-811ee654b343",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.MusicEvent": {
+      "name": "MusicEvent",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "organizerId": {
+          "name": "organizerId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "placeId": {
+          "name": "placeId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doorTime": {
+          "name": "doorTime",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "startDate": {
+          "name": "startDate",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endDate": {
+          "name": "endDate",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "datePublished": {
+          "name": "datePublished",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eventStatus": {
+          "name": "eventStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "createdByUserId": {
+          "name": "createdByUserId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires": {
+          "name": "expires",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "MusicEvent_startDate_id": {
+          "name": "MusicEvent_startDate_id",
+          "columns": [
+            {
+              "expression": "startDate",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "MusicEvent_organizerId": {
+          "name": "MusicEvent_organizerId",
+          "columns": [
+            {
+              "expression": "organizerId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "MusicEvent_placeId_Place_id_fk": {
+          "name": "MusicEvent_placeId_Place_id_fk",
+          "tableFrom": "MusicEvent",
+          "tableTo": "Place",
+          "columnsFrom": ["placeId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "MusicEvent_version": {
+          "name": "MusicEvent_version",
+          "value": "\"MusicEvent\".\"version\" >= 1"
+        },
+        "MusicEvent_expires": {
+          "name": "MusicEvent_expires",
+          "value": "\"MusicEvent\".\"expires\" is null or \"MusicEvent\".\"createdByUserId\" is not null"
+        },
+        "MusicEvent_endDate": {
+          "name": "MusicEvent_endDate",
+          "value": "\"MusicEvent\".\"endDate\" >= \"MusicEvent\".\"startDate\""
+        },
+        "MusicEvent_eventStatus": {
+          "name": "MusicEvent_eventStatus",
+          "value": "\"MusicEvent\".\"eventStatus\" in ('scheduled', 'postponed', 'rescheduled', 'cancelled')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.MusicEventPerformer": {
+      "name": "MusicEventPerformer",
+      "schema": "",
+      "columns": {
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "musicGroupId": {
+          "name": "musicGroupId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "MusicEventPerformer_musicEventId_MusicEvent_id_fk": {
+          "name": "MusicEventPerformer_musicEventId_MusicEvent_id_fk",
+          "tableFrom": "MusicEventPerformer",
+          "tableTo": "MusicEvent",
+          "columnsFrom": ["musicEventId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "MusicEventPerformer_musicGroupId_MusicGroup_id_fk": {
+          "name": "MusicEventPerformer_musicGroupId_MusicGroup_id_fk",
+          "tableFrom": "MusicEventPerformer",
+          "tableTo": "MusicGroup",
+          "columnsFrom": ["musicGroupId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "MusicEventPerformer_musicEventId_musicGroupId_pk": {
+          "name": "MusicEventPerformer_musicEventId_musicGroupId_pk",
+          "columns": ["musicEventId", "musicGroupId"]
+        }
+      },
+      "uniqueConstraints": {
+        "MusicEventPerformer_position": {
+          "name": "MusicEventPerformer_position",
+          "nullsNotDistinct": false,
+          "columns": ["musicEventId", "position"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.MusicGroup": {
+      "name": "MusicGroup",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.Offer": {
+      "name": "Offer",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priceInCents": {
+          "name": "priceInCents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priceCurrency": {
+          "name": "priceCurrency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "validFrom": {
+          "name": "validFrom",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "validThrough": {
+          "name": "validThrough",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offerStatus": {
+          "name": "offerStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "Offer_musicEventId": {
+          "name": "Offer_musicEventId",
+          "columns": [
+            {
+              "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Offer_musicEventId_MusicEvent_id_fk": {
+          "name": "Offer_musicEventId_MusicEvent_id_fk",
+          "tableFrom": "Offer",
+          "tableTo": "MusicEvent",
+          "columnsFrom": ["musicEventId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "Offer_priceInCents": {
+          "name": "Offer_priceInCents",
+          "value": "\"Offer\".\"priceInCents\" >= 0"
+        },
+        "Offer_validThrough": {
+          "name": "Offer_validThrough",
+          "value": "\"Offer\".\"validThrough\" >= \"Offer\".\"validFrom\""
+        },
+        "Offer_offerStatus": {
+          "name": "Offer_offerStatus",
+          "value": "\"Offer\".\"offerStatus\" in ('active', 'paused', 'withdrawn')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Place": {
+      "name": "Place",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "streetAddress": {
+          "name": "streetAddress",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "addressLocality": {
+          "name": "addressLocality",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "addressCountry": {
+          "name": "addressCountry",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timeZone": {
+          "name": "timeZone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "maximumAttendeeCapacity": {
+          "name": "maximumAttendeeCapacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "Place_capacity": {
+          "name": "Place_capacity",
+          "value": "\"Place\".\"maximumAttendeeCapacity\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Credential": {
+      "name": "Credential",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secretHash": {
+          "name": "secretHash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dateEnded": {
+          "name": "dateEnded",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "Credential_userId_kind": {
+          "name": "Credential_userId_kind",
+          "columns": [
+            {
+              "expression": "userId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"Credential\".\"dateEnded\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Credential_userId_User_id_fk": {
+          "name": "Credential_userId_User_id_fk",
+          "tableFrom": "Credential",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "Credential_kind": {
+          "name": "Credential_kind",
+          "value": "\"Credential\".\"kind\" in ('password')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.GuestAccessToken": {
+      "name": "GuestAccessToken",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orderId": {
+          "name": "orderId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tokenHash": {
+          "name": "tokenHash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires": {
+          "name": "expires",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dateRevoked": {
+          "name": "dateRevoked",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "GuestAccessToken_orderId": {
+          "name": "GuestAccessToken_orderId",
+          "columns": [
+            {
+              "expression": "orderId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "GuestAccessToken_userId_User_id_fk": {
+          "name": "GuestAccessToken_userId_User_id_fk",
+          "tableFrom": "GuestAccessToken",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "GuestAccessToken_tokenHash": {
+          "name": "GuestAccessToken_tokenHash",
+          "nullsNotDistinct": false,
+          "columns": ["tokenHash"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.Organization": {
+      "name": "Organization",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'organizer'"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Organization_id_kind": {
+          "name": "Organization_id_kind",
+          "nullsNotDistinct": false,
+          "columns": ["id", "kind"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Organization_kind": {
+          "name": "Organization_kind",
+          "value": "\"Organization\".\"kind\" in ('organizer', 'platform')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Permission": {
+      "name": "Permission",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Permission_name": {
+          "name": "Permission_name",
+          "nullsNotDistinct": false,
+          "columns": ["name"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.Role": {
+      "name": "Role",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Role_name": {
+          "name": "Role_name",
+          "nullsNotDistinct": false,
+          "columns": ["name"]
+        },
+        "Role_id_kind": {
+          "name": "Role_id_kind",
+          "nullsNotDistinct": false,
+          "columns": ["id", "kind"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Role_kind": {
+          "name": "Role_kind",
+          "value": "\"Role\".\"kind\" in ('organizer', 'platform')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.RolePermission": {
+      "name": "RolePermission",
+      "schema": "",
+      "columns": {
+        "roleId": {
+          "name": "roleId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permissionId": {
+          "name": "permissionId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "RolePermission_roleId_Role_id_fk": {
+          "name": "RolePermission_roleId_Role_id_fk",
+          "tableFrom": "RolePermission",
+          "tableTo": "Role",
+          "columnsFrom": ["roleId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "RolePermission_permissionId_Permission_id_fk": {
+          "name": "RolePermission_permissionId_Permission_id_fk",
+          "tableFrom": "RolePermission",
+          "tableTo": "Permission",
+          "columnsFrom": ["permissionId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "RolePermission_roleId_permissionId_pk": {
+          "name": "RolePermission_roleId_permissionId_pk",
+          "columns": ["roleId", "permissionId"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.Session": {
+      "name": "Session",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "userId": {
+          "name": "userId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tokenHash": {
+          "name": "tokenHash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires": {
+          "name": "expires",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dateRevoked": {
+          "name": "dateRevoked",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "Session_userId_User_id_fk": {
+          "name": "Session_userId_User_id_fk",
+          "tableFrom": "Session",
+          "tableTo": "User",
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Session_tokenHash": {
+          "name": "Session_tokenHash",
+          "nullsNotDistinct": false,
+          "columns": ["tokenHash"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.User": {
+      "name": "User",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "User_registered_email": {
+          "name": "User_registered_email",
+          "columns": [
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"User\".\"kind\" = 'registered'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "User_kind": {
+          "name": "User_kind",
+          "value": "\"User\".\"kind\" in ('guest', 'registered')"
+        },
+        "User_registered": {
+          "name": "User_registered",
+          "value": "\"User\".\"kind\" <> 'registered' or (\"User\".\"name\" is not null and \"User\".\"email\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Reservation": {
+      "name": "Reservation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "orderId": {
+          "name": "orderId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reservationStatus": {
+          "name": "reservationStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'hold'"
+        },
+        "expires": {
+          "name": "expires",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dateEnded": {
+          "name": "dateEnded",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "Reservation_expires": {
+          "name": "Reservation_expires",
+          "columns": [
+            {
+              "expression": "expires",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"Reservation\".\"reservationStatus\" = 'hold'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Reservation_orderId": {
+          "name": "Reservation_orderId",
+          "nullsNotDistinct": false,
+          "columns": ["orderId"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Reservation_reservationStatus": {
+          "name": "Reservation_reservationStatus",
+          "value": "\"Reservation\".\"reservationStatus\" in ('hold', 'confirmed', 'released')"
+        },
+        "Reservation_dateEnded": {
+          "name": "Reservation_dateEnded",
+          "value": "(\"Reservation\".\"reservationStatus\" = 'hold') = (\"Reservation\".\"dateEnded\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.ReservationItem": {
+      "name": "ReservationItem",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "reservationId": {
+          "name": "reservationId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stockId": {
+          "name": "stockId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orderItemId": {
+          "name": "orderItemId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "ReservationItem_reservationId": {
+          "name": "ReservationItem_reservationId",
+          "columns": [
+            {
+              "expression": "reservationId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ReservationItem_stockId": {
+          "name": "ReservationItem_stockId",
+          "columns": [
+            {
+              "expression": "stockId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ReservationItem_reservationId_Reservation_id_fk": {
+          "name": "ReservationItem_reservationId_Reservation_id_fk",
+          "tableFrom": "ReservationItem",
+          "tableTo": "Reservation",
+          "columnsFrom": ["reservationId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "ReservationItem_stockId_Stock_id_fk": {
+          "name": "ReservationItem_stockId_Stock_id_fk",
+          "tableFrom": "ReservationItem",
+          "tableTo": "Stock",
+          "columnsFrom": ["stockId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ReservationItem_orderItemId": {
+          "name": "ReservationItem_orderItemId",
+          "nullsNotDistinct": false,
+          "columns": ["orderItemId"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ReservationItem_quantity": {
+          "name": "ReservationItem_quantity",
+          "value": "\"ReservationItem\".\"quantity\" between 1 and 10"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Stock": {
+      "name": "Stock",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "offerId": {
+          "name": "offerId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stockPoolId": {
+          "name": "stockPoolId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available": {
+          "name": "available",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "Stock_musicEventId": {
+          "name": "Stock_musicEventId",
+          "columns": [
+            {
+              "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Stock_stockPoolId_StockPool_id_fk": {
+          "name": "Stock_stockPoolId_StockPool_id_fk",
+          "tableFrom": "Stock",
+          "tableTo": "StockPool",
+          "columnsFrom": ["stockPoolId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Stock_offerId": {
+          "name": "Stock_offerId",
+          "nullsNotDistinct": false,
+          "columns": ["offerId"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Stock_available": {
+          "name": "Stock_available",
+          "value": "\"Stock\".\"available\" between 0 and \"Stock\".\"capacity\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.StockPool": {
+      "name": "StockPool",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available": {
+          "name": "available",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "StockPool_musicEventId": {
+          "name": "StockPool_musicEventId",
+          "columns": [
+            {
+              "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "StockPool_available": {
+          "name": "StockPool_available",
+          "value": "\"StockPool\".\"available\" between 0 and \"StockPool\".\"capacity\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Ticket": {
+      "name": "Ticket",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "reservationItemId": {
+          "name": "reservationItemId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ticketStatus": {
+          "name": "ticketStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'valid'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "Ticket_reservationItemId_ReservationItem_id_fk": {
+          "name": "Ticket_reservationItemId_ReservationItem_id_fk",
+          "tableFrom": "Ticket",
+          "tableTo": "ReservationItem",
+          "columnsFrom": ["reservationItemId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Ticket_reservationItemId_position": {
+          "name": "Ticket_reservationItemId_position",
+          "nullsNotDistinct": false,
+          "columns": ["reservationItemId", "position"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Ticket_position": {
+          "name": "Ticket_position",
+          "value": "\"Ticket\".\"position\" between 1 and 10"
+        },
+        "Ticket_ticketStatus": {
+          "name": "Ticket_ticketStatus",
+          "value": "\"Ticket\".\"ticketStatus\" in ('valid', 'cancelled')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Message": {
+      "name": "Message",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "notificationId": {
+          "name": "notificationId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "toRecipient": {
+          "name": "toRecipient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "messageStatus": {
+          "name": "messageStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "sendNumber": {
+          "name": "sendNumber",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "nextAttemptDate": {
+          "name": "nextAttemptDate",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        },
+        "dateSent": {
+          "name": "dateSent",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "Message_nextAttemptDate_due": {
+          "name": "Message_nextAttemptDate_due",
+          "columns": [
+            {
+              "expression": "nextAttemptDate",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"Message\".\"nextAttemptDate\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Message_notificationId_Notification_id_fk": {
+          "name": "Message_notificationId_Notification_id_fk",
+          "tableFrom": "Message",
+          "tableTo": "Notification",
+          "columnsFrom": ["notificationId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Message_notificationId_channel": {
+          "name": "Message_notificationId_channel",
+          "nullsNotDistinct": false,
+          "columns": ["notificationId", "channel"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Message_channel": {
+          "name": "Message_channel",
+          "value": "\"Message\".\"channel\" in ('email')"
+        },
+        "Message_messageStatus": {
+          "name": "Message_messageStatus",
+          "value": "\"Message\".\"messageStatus\" in ('queued', 'sending', 'sent', 'delivered', 'bounced', 'failed')"
+        },
+        "Message_sendNumber": {
+          "name": "Message_sendNumber",
+          "value": "\"Message\".\"sendNumber\" between 1 and 4"
+        },
+        "Message_attempts": {
+          "name": "Message_attempts",
+          "value": "\"Message\".\"attempts\" between 0 and 8"
+        },
+        "Message_nextAttemptDate": {
+          "name": "Message_nextAttemptDate",
+          "value": "(\"Message\".\"messageStatus\" in ('queued', 'sending')) = (\"Message\".\"nextAttemptDate\" is not null)"
+        },
+        "Message_dateSent": {
+          "name": "Message_dateSent",
+          "value": "(\"Message\".\"messageStatus\" in ('sent', 'delivered', 'bounced')) = (\"Message\".\"dateSent\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.MessageHistory": {
+      "name": "MessageHistory",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "messageId": {
+          "name": "messageId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sendNumber": {
+          "name": "sendNumber",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "providerEventId": {
+          "name": "providerEventId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "MessageHistory_messageId": {
+          "name": "MessageHistory_messageId",
+          "columns": [
+            {
+              "expression": "messageId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "MessageHistory_messageId_Message_id_fk": {
+          "name": "MessageHistory_messageId_Message_id_fk",
+          "tableFrom": "MessageHistory",
+          "tableTo": "Message",
+          "columnsFrom": ["messageId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "MessageHistory_providerEventId": {
+          "name": "MessageHistory_providerEventId",
+          "nullsNotDistinct": false,
+          "columns": ["providerEventId"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "MessageHistory_kind": {
+          "name": "MessageHistory_kind",
+          "value": "\"MessageHistory\".\"kind\" in ('attempted', 'accepted', 'delivered', 'bounced', 'failed')"
+        },
+        "MessageHistory_providerEventId_kind": {
+          "name": "MessageHistory_providerEventId_kind",
+          "value": "(\"MessageHistory\".\"kind\" in ('delivered', 'bounced')) = (\"MessageHistory\".\"providerEventId\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Notification": {
+      "name": "Notification",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "recipientUserId": {
+          "name": "recipientUserId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subjectId": {
+          "name": "subjectId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Notification_recipient_template_subject": {
+          "name": "Notification_recipient_template_subject",
+          "nullsNotDistinct": false,
+          "columns": ["recipientUserId", "template", "subjectId"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Notification_template": {
+          "name": "Notification_template",
+          "value": "\"Notification\".\"template\" in ('orderPaid')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Order": {
+      "name": "Order",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "customerId": {
+          "name": "customerId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organizerId": {
+          "name": "organizerId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "musicEventId": {
+          "name": "musicEventId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotencyKey": {
+          "name": "idempotencyKey",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requestHash": {
+          "name": "requestHash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orderStatus": {
+          "name": "orderStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'paymentDue'"
+        },
+        "ticketCount": {
+          "name": "ticketCount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "totalInCents": {
+          "name": "totalInCents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priceCurrency": {
+          "name": "priceCurrency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dateClosed": {
+          "name": "dateClosed",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "Order_unpaid": {
+          "name": "Order_unpaid",
+          "columns": [
+            {
+              "expression": "customerId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "musicEventId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"Order\".\"orderStatus\" = 'paymentDue'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Order_customerId_idempotencyKey": {
+          "name": "Order_customerId_idempotencyKey",
+          "nullsNotDistinct": false,
+          "columns": ["customerId", "idempotencyKey"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Order_orderStatus": {
+          "name": "Order_orderStatus",
+          "value": "\"Order\".\"orderStatus\" in ('paymentDue', 'paid', 'expired', 'cancelled')"
+        },
+        "Order_ticketCount": {
+          "name": "Order_ticketCount",
+          "value": "\"Order\".\"ticketCount\" between 1 and 10"
+        },
+        "Order_totalInCents": {
+          "name": "Order_totalInCents",
+          "value": "\"Order\".\"totalInCents\" >= 0"
+        },
+        "Order_dateClosed": {
+          "name": "Order_dateClosed",
+          "value": "(\"Order\".\"orderStatus\" in ('expired', 'cancelled')) = (\"Order\".\"dateClosed\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.OrderItem": {
+      "name": "OrderItem",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "orderId": {
+          "name": "orderId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offerId": {
+          "name": "offerId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "orderQuantity": {
+          "name": "orderQuantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priceInCents": {
+          "name": "priceInCents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "OrderItem_orderId": {
+          "name": "OrderItem_orderId",
+          "columns": [
+            {
+              "expression": "orderId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "OrderItem_orderId_Order_id_fk": {
+          "name": "OrderItem_orderId_Order_id_fk",
+          "tableFrom": "OrderItem",
+          "tableTo": "Order",
+          "columnsFrom": ["orderId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "OrderItem_orderQuantity": {
+          "name": "OrderItem_orderQuantity",
+          "value": "\"OrderItem\".\"orderQuantity\" between 1 and 10"
+        },
+        "OrderItem_priceInCents": {
+          "name": "OrderItem_priceInCents",
+          "value": "\"OrderItem\".\"priceInCents\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Payment": {
+      "name": "Payment",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "orderId": {
+          "name": "orderId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amountInCents": {
+          "name": "amountInCents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paymentStatus": {
+          "name": "paymentStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "dateEnded": {
+          "name": "dateEnded",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "Payment_orderId": {
+          "name": "Payment_orderId",
+          "columns": [
+            {
+              "expression": "orderId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "Payment_openOrComplete": {
+          "name": "Payment_openOrComplete",
+          "columns": [
+            {
+              "expression": "orderId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"Payment\".\"paymentStatus\" in ('open', 'complete')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "Payment_open": {
+          "name": "Payment_open",
+          "columns": [
+            {
+              "expression": "dateCreated",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"Payment\".\"paymentStatus\" = 'open'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Payment_orderId_Order_id_fk": {
+          "name": "Payment_orderId_Order_id_fk",
+          "tableFrom": "Payment",
+          "tableTo": "Order",
+          "columnsFrom": ["orderId"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Payment_id_amountInCents": {
+          "name": "Payment_id_amountInCents",
+          "nullsNotDistinct": false,
+          "columns": ["id", "amountInCents"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Payment_paymentStatus": {
+          "name": "Payment_paymentStatus",
+          "value": "\"Payment\".\"paymentStatus\" in ('open', 'complete', 'declined', 'cancelled')"
+        },
+        "Payment_amountInCents": {
+          "name": "Payment_amountInCents",
+          "value": "\"Payment\".\"amountInCents\" > 0"
+        },
+        "Payment_dateEnded": {
+          "name": "Payment_dateEnded",
+          "value": "(\"Payment\".\"paymentStatus\" = 'open') = (\"Payment\".\"dateEnded\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.Refund": {
+      "name": "Refund",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "dateCreated": {
+          "name": "dateCreated",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "paymentId": {
+          "name": "paymentId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amountInCents": {
+          "name": "amountInCents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refundStatus": {
+          "name": "refundStatus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "attemptNumber": {
+          "name": "attemptNumber",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "dateCompleted": {
+          "name": "dateCompleted",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "Refund_unfinished": {
+          "name": "Refund_unfinished",
+          "columns": [
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"Refund\".\"refundStatus\" <> 'complete'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "Refund_payment": {
+          "name": "Refund_payment",
+          "tableFrom": "Refund",
+          "tableTo": "Payment",
+          "columnsFrom": ["paymentId", "amountInCents"],
+          "columnsTo": ["id", "amountInCents"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "Refund_paymentId": {
+          "name": "Refund_paymentId",
+          "nullsNotDistinct": false,
+          "columns": ["paymentId"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "Refund_refundStatus": {
+          "name": "Refund_refundStatus",
+          "value": "\"Refund\".\"refundStatus\" in ('open', 'complete', 'failed')"
+        },
+        "Refund_dateCompleted": {
+          "name": "Refund_dateCompleted",
+          "value": "(\"Refund\".\"refundStatus\" = 'complete') = (\"Refund\".\"dateCompleted\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

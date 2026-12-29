@@ -43,6 +43,27 @@
       "when": 1798539155550,
       "tag": "0005_send-confirmations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798545258827,
+      "tag": "0006_registered-users",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798545259345,
+      "tag": "0007_organization-roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798545259835,
+      "tag": "0008_roles-and-permissions",
+      "breakpoints": true
     }
   ]
 }

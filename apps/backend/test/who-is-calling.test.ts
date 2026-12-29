@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectDatabase, type Db } from "../src/database.ts";
-import { findSessionUser } from "../src/modules/identity/index.ts";
+import { findSessionUser as findUserOfSession } from "../src/modules/identity/index.ts";
 import { createServer } from "../src/server.ts";
 import { fakeOutside } from "./fake-outside.ts";
 import { freshDatabase } from "./fresh-database.ts";
@@ -12,6 +12,9 @@ const knownQueries = {
   parts: "{ systemParts { name } }",
 };
 const works = async () => {};
+
+const findSessionUser = async (from: Db, token: string) =>
+  (await findUserOfSession(from, token))?.id ?? null;
 
 let db: Db;
 let sql: pg.Client;

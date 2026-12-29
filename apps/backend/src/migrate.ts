@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { required } from "./config.ts";
-import { loadDemoData } from "./demo/load.ts";
+import { loadDemoAccounts, loadDemoData } from "./demo/load.ts";
 import { log } from "./log.ts";
 import { databaseNow } from "./modules/catalog/index.ts";
 
@@ -16,9 +16,16 @@ await migrate(db, {
   migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
 });
 // All or nothing, so that a stop halfway doesn't leave half of the data.
-const added = await db.transaction(async (transaction) =>
+const added = await db.transaction(async (transaction) => {
   // The database's clock, as for every query (conventions, time).
-  loadDemoData(transaction, await databaseNow(transaction)),
-);
-log("info", "database is ready", { concertsAdded: added });
+  const concerts = await loadDemoData(
+    transaction,
+    await databaseNow(transaction),
+  );
+  return { concerts, accounts: await loadDemoAccounts(transaction) };
+});
+log("info", "database is ready", {
+  concertsAdded: added.concerts,
+  accountsAdded: added.accounts,
+});
 await client.end();

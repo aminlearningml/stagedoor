@@ -11,6 +11,8 @@ export {
   releaseHold,
 } from "./holds.ts";
 
+export { countTickets, type TicketCount } from "./counts.ts";
+
 export interface PlacesLeft {
   /** The lower of the offer's own counter and that of the shared places. */
   of(offerId: string): number;

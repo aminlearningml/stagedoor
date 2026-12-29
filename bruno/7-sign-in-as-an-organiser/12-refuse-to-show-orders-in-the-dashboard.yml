@@ -1,0 +1,33 @@
+info:
+  name: Refuse to show orders in the dashboard
+  type: graphql
+  seq: 12
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query MyOrders {
+        orders {
+          orders {
+            id
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("keeps the sessions of guests and organisers apart", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("forbidden");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,69 @@
+info:
+  name: Refuse to show its sales
+  type: graphql
+  seq: 10
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query OrganizerMusicEvent($id: ID!) {
+        organizerMusicEvent(id: $id) {
+          id
+          name
+          version
+          eventStatus
+          datePublished
+          isExample
+          expires
+          hasStarted
+          startDate
+          location {
+            name
+            timeZone
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: '{ "id": "{{otherConcertId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("looks the same as a concert that doesn't exist", () => {
+          expect(res.body.data.organizerMusicEvent).to.equal(null);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

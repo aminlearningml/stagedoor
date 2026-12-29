@@ -1,0 +1,72 @@
+info:
+  name: Look at the same concert without the income
+  type: graphql
+  seq: 16
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query OrganizerMusicEvent($id: ID!) {
+        organizerMusicEvent(id: $id) {
+          id
+          name
+          version
+          eventStatus
+          datePublished
+          isExample
+          expires
+          hasStarted
+          startDate
+          location {
+            name
+            timeZone
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: '{ "id": "{{concertId}}" }'
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows the tickets sold, but not the income", () => {
+          const { offers, sales } = res.body.data.organizerMusicEvent;
+          expect(sales.sold).to.be.a("number");
+          expect(sales.income).to.equal(null);
+          for (const offer of offers) expect(offer.sales.income).to.equal(null);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

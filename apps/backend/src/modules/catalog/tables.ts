@@ -57,9 +57,21 @@ export const musicEvent = pgTable(
     eventStatus: text("eventStatus", {
       enum: ["scheduled", "postponed", "rescheduled", "cancelled"],
     }).notNull(),
+    /** Goes up with every change of a draft, so nobody overwrites a colleague (RFC-004). */
+    version: integer("version").notNull().default(1),
+    /** Null for one of our own examples. */
+    createdByUserId: uuid("createdByUserId"),
+    /** From then on it is gone from the site. Null for an example. */
+    expires: moment("expires"),
   },
   (table) => [
     index("MusicEvent_startDate_id").on(table.startDate, table.id),
+    index("MusicEvent_organizerId").on(table.organizerId),
+    check("MusicEvent_version", sql`${table.version} >= 1`),
+    check(
+      "MusicEvent_expires",
+      sql`${table.expires} is null or ${table.createdByUserId} is not null`,
+    ),
     check("MusicEvent_endDate", sql`${table.endDate} >= ${table.startDate}`),
     check(
       "MusicEvent_eventStatus",

@@ -1,0 +1,43 @@
+info:
+  name: See who I am
+  type: graphql
+  seq: 4
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query CurrentUser {
+        currentUser {
+          name
+          email
+          organizationRole {
+            organizer {
+              id
+              name
+            }
+            roleName
+            permissions
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("shows the name, the role and what it allows", () => {
+          const { name, organizationRole } = res.body.data.currentUser;
+          expect(name).to.equal("Femke de Wit");
+          expect(organizationRole[0].roleName).to.equal("owner");
+          expect(organizationRole[0].permissions).to.include("MusicEvent.publish");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
