@@ -56,6 +56,8 @@ const knownQueries = {
     "{ places { id name priceCurrency timeZone maximumAttendeeCapacity } musicGroups { id name } offerNames }",
   publicOne:
     "query($id: ID!) { musicEvent(id: $id) { id offers { id availability } } }",
+  publicSearch:
+    "query($search: String) { musicEvents(first: 50, search: $search) { musicEvents { id } } }",
   publicList: "{ musicEvents(first: 50) { musicEvents { id } } }",
   start: "mutation { startGuestSession { token } }",
   place: `mutation($input: PlaceOrderInput!) { placeOrder(input: $input) { ${fields} } }`,

@@ -1,0 +1,69 @@
+info:
+  name: Pause the sale
+  type: graphql
+  seq: 22
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation PauseOffer($input: PauseOfferInput!) {
+        pauseOffer(input: $input) {
+          id
+          name
+          version
+          datePublished
+          isExample
+          expires
+          startDate
+          location {
+            name
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: |-
+      { "input": { "offerId": "{{offerId}}" } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("the sale is paused, and 2 tickets are held", () => {
+          const { offers, sales } = res.body.data.pauseOffer;
+          expect(offers[0].availability).to.equal("salePaused");
+          expect(sales.held).to.equal(2);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

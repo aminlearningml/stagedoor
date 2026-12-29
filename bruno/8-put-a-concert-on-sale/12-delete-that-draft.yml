@@ -1,0 +1,31 @@
+info:
+  name: Delete that draft
+  type: graphql
+  seq: 12
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation DeleteMusicEvent($input: DeleteMusicEventInput!) {
+        deleteMusicEvent(input: $input)
+      }
+    variables: |-
+      { "input": { "musicEventId": "{{emptyConcertId}}", "version": 1 } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("gives the ID of the draft that is gone", () => {
+          expect(res.body.data.deleteMusicEvent).to.equal(bru.getVar("emptyConcertId"));
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

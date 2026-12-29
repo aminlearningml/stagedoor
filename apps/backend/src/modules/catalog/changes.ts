@@ -72,7 +72,7 @@ export const createDraft = (
       .returning({ id: musicEvent.id });
     const { id } = added!;
     await saveDetails(transaction, id, draft);
-    await makeRoom(transaction, now, organizerId);
+    await makeRoom(transaction, now, organizerId, id);
     await saveAuditEntry(transaction, {
       userId,
       organizerId,
@@ -359,7 +359,12 @@ async function removeDetails(db: Db, musicEventId: string): Promise<void> {
 }
 
 /** The oldest concerts of visitors disappear, so nobody can fill the demo for others. */
-async function makeRoom(db: Db, now: Date, organizerId: string): Promise<void> {
+async function makeRoom(
+  db: Db,
+  now: Date,
+  organizerId: string,
+  newId: string,
+): Promise<void> {
   const ids = (where?: SQL) =>
     db
       .select({ id: musicEvent.id })
@@ -375,7 +380,10 @@ async function makeRoom(db: Db, now: Date, organizerId: string): Promise<void> {
   // An ID starts with the time it was made (conventions, values), so it sorts by age.
   const tooMany = (
     await ids().orderBy(desc(musicEvent.id)).offset(mostOfVisitors)
-  ).map((row) => row.id);
+  )
+    .map((row) => row.id)
+    // Others can finish 15 newer ones while this one is being made. Its maker must still see it.
+    .filter((id) => id !== newId);
   if (tooMany.length === 0) return;
   // Locked in one order, so two people who do this at once can't wait for each other forever.
   const locked = await ids(inArray(musicEvent.id, tooMany))

@@ -1,0 +1,34 @@
+info:
+  name: Start as a new guest
+  type: graphql
+  seq: 18
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation StartGuestSession {
+        startGuestSession {
+          token
+          expires
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("token", res.body.data.startGuestSession.token);
+    - type: tests
+      code: |-
+        test("gives a session", () => {
+          expect(res.body.data.startGuestSession.token).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

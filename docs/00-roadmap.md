@@ -46,7 +46,7 @@ Only the current phase has checkboxes. We write the milestones of the next phase
 
 **An organiser sells**
 - [x] **10. Sign in as an organiser: the backend.** There are demo accounts for an owner and for staff, and each can do and see what their role allows. *Needs 6.*
-- [ ] **11. Put a concert on sale: the backend.** An organiser creates a concert, publishes it, and sees how many tickets are sold. The Owner tries it with requests. *Needs 10.*
+- [x] **11. Put a concert on sale: the backend.** An organiser creates a concert, publishes it, and sees how many tickets are sold. The Owner tries it with requests. *Needs 10.*
 - [ ] **12. The first post.** Next to the marketplace, it tells how we got from the request to the stack. *Needs 3, and 9 if it uses those results.*
 - [ ] **13. The dashboard's screens.** Later, when the Owner asks for them. [RFC-004](rfcs/004-organiser-dashboard.md) already says what they do and need. Sign-in gets its own security review before they go online. *Needs 8 and 11.*
 

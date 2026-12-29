@@ -1,0 +1,41 @@
+info:
+  name: Find one of our examples
+  type: graphql
+  seq: 16
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      query OrganizerExamples($organizerId: ID!) {
+        organizerMusicEvents(organizerId: $organizerId, list: past, first: 50) {
+          musicEvents {
+            id
+            name
+            isExample
+          }
+        }
+      }
+    variables: |-
+      { "organizerId": "{{organizerId}}" }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const { musicEvents } = res.body.data.organizerMusicEvents;
+        bru.setVar("exampleId", musicEvents.find((one) => one.isExample).id);
+    - type: tests
+      code: |-
+        test("has an example", () => {
+          expect(bru.getVar("exampleId")).to.match(/^con_/);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

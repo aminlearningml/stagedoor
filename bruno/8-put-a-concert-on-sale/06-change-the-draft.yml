@@ -1,0 +1,92 @@
+info:
+  name: Change the draft
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation UpdateMusicEvent($input: UpdateMusicEventInput!) {
+        updateMusicEvent(input: $input) {
+          id
+          name
+          version
+          datePublished
+          isExample
+          expires
+          startDate
+          location {
+            name
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "musicEventId": "{{concertId}}",
+          "version": 1,
+          "musicEvent": {
+            "performerIds": ["{{performerId}}"],
+            "placeId": "{{placeId}}",
+            "startDate": "{{startDate}}",
+            "capacity": 150,
+            "offers": [
+              {
+                "name": "Standing",
+                "priceInCents": 3000,
+                "capacity": 100,
+                "validFrom": "{{validFrom}}"
+              }
+            ]
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("offerId", res.body.data.updateMusicEvent.offers[0].id);
+    - type: tests
+      code: |-
+        test("has the new places and price, and the next version", () => {
+          const draft = res.body.data.updateMusicEvent;
+          expect(draft.version).to.equal(2);
+          expect(draft.sales.capacity).to.equal(150);
+          expect(draft.offers[0].price).to.equal("30.00");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

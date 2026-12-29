@@ -1,0 +1,31 @@
+info:
+  name: Refuse to delete an example
+  type: graphql
+  seq: 17
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation DeleteMusicEvent($input: DeleteMusicEventInput!) {
+        deleteMusicEvent(input: $input)
+      }
+    variables: |-
+      { "input": { "musicEventId": "{{exampleId}}", "version": 1 } }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("nobody can change an example", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("exampleConcert");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

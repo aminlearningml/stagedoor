@@ -1,0 +1,86 @@
+info:
+  name: Refuse a price of 0
+  type: graphql
+  seq: 4
+
+graphql:
+  method: POST
+  url: "{{backendUrl}}/graphql"
+  body:
+    query: |-
+      mutation CreateMusicEvent($input: CreateMusicEventInput!) {
+        createMusicEvent(input: $input) {
+          id
+          name
+          version
+          datePublished
+          isExample
+          expires
+          startDate
+          location {
+            name
+          }
+          performer {
+            name
+          }
+          priceCurrency
+          sales {
+            capacity
+            sold
+            held
+            left
+            income
+          }
+          offers {
+            id
+            name
+            price
+            offerStatus
+            availability
+            sales {
+              capacity
+              sold
+              held
+              left
+              income
+            }
+          }
+        }
+      }
+    variables: |-
+      {
+        "input": {
+          "organizerId": "{{organizerId}}",
+          "musicEvent": {
+            "performerIds": ["{{performerId}}"],
+            "placeId": "{{placeId}}",
+            "startDate": "{{startDate}}",
+            "capacity": 200,
+            "offers": [
+              {
+                "name": "Standing",
+                "priceInCents": 0,
+                "capacity": 100,
+                "validFrom": "{{validFrom}}"
+              }
+            ]
+          }
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("names the field that is wrong", () => {
+          expect(res.body.errors[0].extensions.code).to.equal("invalidInput");
+          expect(res.body.errors[0].extensions.field).to.equal("offers.0.priceInCents");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
