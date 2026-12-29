@@ -1,0 +1,21 @@
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-36) var(--space-56);
+}
+
+.column {
+  display: grid;
+  flex: 1 1 var(--half-width);
+  gap: var(--space-16);
+  min-width: 0;
+}
+
+.main {
+  flex-grow: 999;
+}
+
+.column > * {
+  min-width: 0;
+}

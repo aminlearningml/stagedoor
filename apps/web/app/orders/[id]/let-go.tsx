@@ -1,9 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
 import { Button } from "../../../components/button.tsx";
 import { Message } from "../../../components/message.tsx";
+import { useWords } from "../../../components/visitor.tsx";
 import { sendChange } from "../../../lib/send-change.ts";
+import { useChange } from "../../use-change.ts";
 
 /** Puts the tickets of an order back on sale. */
 export function LetGo({
@@ -14,36 +15,38 @@ export function LetGo({
   /** While we don't know what happened to a payment, the tickets stay held. */
   isChecking: boolean;
 }) {
+  const { common, order, pay } = useWords();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [code, setCode] = useState<string>();
+  const { isPending, answer, change } = useChange();
 
   const letGo = () =>
-    startTransition(async () => {
-      setCode(undefined);
-      const answer = await sendChange(`/api/orders/${orderId}/cancel`);
-      // orderClosed: something else ended it first, and the page shows what.
-      if (answer.code !== "orderClosed") setCode(answer.code);
+    change(async () => {
+      const next = await sendChange(`/api/orders/${orderId}/cancel`);
       router.refresh();
+      // orderClosed: something else ended it first, and the page shows what.
+      return next.code === "orderClosed" ? undefined : next;
     });
 
   return (
     <>
       {!isChecking && (
-        <p>
-          <Button variant="secondary" isPending={isPending} onPress={letGo}>
-            Let these tickets go
-          </Button>
-        </p>
+        <Button
+          variant="secondary"
+          isWide
+          isPending={isPending}
+          onPress={letGo}
+        >
+          {pay.letGo}
+        </Button>
       )}
-      {code === "paymentOpen" && isChecking && (
+      {answer.code === "paymentOpen" && isChecking && (
         <Message isAlert>
-          <p>We&apos;re still checking your payment.</p>
+          <p>{order.stillChecking}</p>
         </Message>
       )}
-      {code && code !== "paymentOpen" && !isChecking && (
+      {answer.code && answer.code !== "paymentOpen" && !isChecking && (
         <Message isAlert>
-          <p>We didn&apos;t get an answer. Try again.</p>
+          <p>{common.noAnswer}</p>
         </Message>
       )}
     </>

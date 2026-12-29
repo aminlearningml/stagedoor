@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { concertNews, offerLabel } from "../lib/concert-words.ts";
 import { findConcert, type Concert } from "../lib/concert.ts";
-import { formatDay, formatTime } from "../lib/format.ts";
+import { wordsIn } from "../lib/texts/index.ts";
+
+const t = wordsIn("en");
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -28,7 +30,7 @@ describe("the time of the venue", () => {
     ["Europe/London", "2027-07-10T19:00:00Z", "Saturday 10 July 2027"],
     ["Europe/Amsterdam", "2027-07-10T18:00:00Z", "Saturday 10 July 2027"],
   ])("decides the day of a concert in %s", (timeZone, moment, day) => {
-    expect(formatDay(moment, timeZone)).toBe(day);
+    expect(t.day(moment, timeZone)).toBe(day);
   });
 
   it("decides the day on which a sale starts", () => {
@@ -36,7 +38,7 @@ describe("the time of the venue", () => {
       availability: "onSaleLater",
       validFrom: "2027-07-10T18:00:00Z",
     } as Concert["offers"][number];
-    expect(offerLabel(offer, "Europe/Amsterdam")?.words).toBe(
+    expect(offerLabel(t, offer, "Europe/Amsterdam")?.words).toBe(
       "On sale from Saturday 10 July 2027",
     );
   });
@@ -47,7 +49,7 @@ describe("the time of the venue", () => {
     ["before the clock goes back", "2027-10-30T18:00:00Z"],
     ["after the clock goes back", "2027-10-31T19:00:00Z"],
   ])("gives the right hour %s", (_when, moment) => {
-    expect(formatTime(moment, "Europe/Amsterdam")).toBe("20:00");
+    expect(t.time(moment, "Europe/Amsterdam")).toBe("20:00");
   });
 });
 
@@ -56,11 +58,11 @@ const started = (eventStatus: string) =>
 
 describe("a concert that has started or is over", () => {
   it.each(["scheduled", "rescheduled"])("says so when it is %s", (status) => {
-    expect(concertNews(started(status))?.words).toMatch(/started|over/);
+    expect(concertNews(t, started(status))?.words).toMatch(/started|over/);
   });
 
   it("still says that it was cancelled", () => {
-    expect(concertNews(started("cancelled"))?.words).toBe("Cancelled");
+    expect(concertNews(t, started("cancelled"))?.words).toBe("Cancelled");
   });
 });
 

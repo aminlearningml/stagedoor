@@ -4,6 +4,7 @@ import EmailNotFound from "../app/inbox/[id]/not-found.tsx";
 import EmailPage from "../app/inbox/[id]/page.tsx";
 import InboxPage from "../app/inbox/page.tsx";
 import OrderNotFound from "../app/orders/[id]/not-found.tsx";
+import ReturnPage from "../app/orders/[id]/return/page.tsx";
 import OrderPage from "../app/orders/[id]/page.tsx";
 import OrdersPage from "../app/orders/page.tsx";
 import { isName, nameOf } from "../lib/email-address.ts";
@@ -43,6 +44,33 @@ afterEach(() => {
 const freshEvery = (html: string) => /data-fresh="(\d+)"/.exec(html)?.[1];
 
 const id = "ord_1234567890000000800000000000abcd";
+type Line = Order["orderedItem"][number];
+const line = (
+  name: string,
+  orderQuantity: number,
+  originalPriceInCents: number,
+  more: Partial<Line> = {},
+): Line => ({
+  name,
+  orderQuantity,
+  originalPriceInCents,
+  discountInCents: 0,
+  feeInCents: 0,
+  seats: [],
+  tickets: [],
+  ...more,
+});
+const ticket = (
+  number: number,
+  more: Partial<Line["tickets"][number]> = {},
+): Line["tickets"][number] => ({
+  id: `tic_${number}`,
+  position: number,
+  ticketStatus: "valid",
+  seat: null,
+  ...more,
+});
+
 const order = (more: Partial<Order> = {}): Order => ({
   id,
   orderStatus: "paymentDue",
@@ -50,11 +78,23 @@ const order = (more: Partial<Order> = {}): Order => ({
   isLate: false,
   totalInCents: 17_000,
   priceCurrency: "EUR",
-  musicEvent: { id: "con_1", name: "Juniper & the Tides" },
-  orderedItem: [
-    { name: "Balcony seat", orderQuantity: 2, priceInCents: 5500, tickets: [] },
-    { name: "Standing", orderQuantity: 1, priceInCents: 6000, tickets: [] },
-  ],
+  musicEvent: {
+    id: "con_1",
+    name: "Juniper & the Tides",
+    eventStatus: "scheduled",
+    startDate: "2027-07-10T18:00:00Z",
+    location: {
+      name: "AFAS Live",
+      addressLocality: "Amsterdam",
+      timeZone: "Europe/Amsterdam",
+    },
+    organizer: { name: "Night Owls" },
+  },
+  orderedItem: [line("Balcony seat", 2, 5500), line("Standing", 1, 6000)],
+  discountCode: null,
+  lastChange: null,
+  refundOption: "none",
+  refundRequests: [],
   payment: null,
   confirmation: null,
   ...more,
@@ -69,6 +109,7 @@ async function visitOrder(more: Partial<Order> = {}) {
 
 const letGo = "Let these tickets go";
 const refund = {
+  id: "ref_1",
   refundStatus: "complete",
   amountInCents: 17_000,
   priceCurrency: "EUR",
@@ -107,7 +148,7 @@ describe("the page of an order", () => {
 
   it("says that a payment was declined, and can try again", async () => {
     const { words, buttons } = await visitOrder({
-      payment: { paymentStatus: "declined", refund: null },
+      payment: { paymentStatus: "declined", refunds: [] },
     });
     expect(words).toContain(
       "Your payment didn't go through. You haven't been charged. Try again.",
@@ -117,14 +158,14 @@ describe("the page of an order", () => {
 
   it("has nothing to press while a payment is checked, and asks again soon", async () => {
     const { words, buttons, html } = await visitOrder({
-      payment: { paymentStatus: "open", refund: null },
+      payment: { paymentStatus: "open", refunds: [] },
     });
     expect(words).toContain("We're checking your payment.");
     expect(buttons).toEqual([]);
     expect(freshEvery(html)).toBe("5");
   });
 
-  it.each([
+  it.each<[string, Order["payment"], string]>([
     [
       "nobody paid",
       null,
@@ -132,15 +173,15 @@ describe("the page of an order", () => {
     ],
     [
       "a payment is still open",
-      { paymentStatus: "open", refund: null },
+      { paymentStatus: "open", refunds: [] },
       "We're still checking your payment. If you were charged, you get the full amount back.",
     ],
     [
       "the payment came too late",
-      { paymentStatus: "complete", refund },
+      { paymentStatus: "complete", refunds: [refund] },
       "Your payment came too late. You get the full amount back.",
     ],
-  ] as const)("says why it expired when %s", async (_why, payment, news) => {
+  ])("says why it expired when %s", async (_why, payment, news) => {
     const { words, buttons } = await visitOrder({
       orderStatus: "expired",
       payment,
@@ -162,7 +203,9 @@ describe("the page of an order", () => {
     const asked = backendAnswers({ Order: { order: null } });
     await expect(OrderPage(props)).rejects.toThrow(/404/);
     expect(asked[0]!.headers.get("authorization")).toBe("Bearer my-token");
-    expect(shown(OrderNotFound()).words).toContain("We can't find this order.");
+    expect(shown(await OrderNotFound()).words).toContain(
+      "We can't find this order.",
+    );
   });
 
   it("isn't there without a session, or when the session is over", async () => {
@@ -177,15 +220,7 @@ describe("the page of an order", () => {
 const paid = {
   orderStatus: "paid",
   orderedItem: [
-    {
-      name: "Balcony seat",
-      orderQuantity: 2,
-      priceInCents: 5500,
-      tickets: [
-        { id: "tic_1", position: 1 },
-        { id: "tic_2", position: 2 },
-      ],
-    },
+    line("Balcony seat", 2, 5500, { tickets: [ticket(1), ticket(2)] }),
   ],
 } satisfies Partial<Order>;
 
@@ -201,6 +236,234 @@ const visitPaid = (
       toRecipient: "ana@example.com",
     },
   });
+
+describe("what an order costs", () => {
+  it("shows the seats, the discount with its code, and our fee", async () => {
+    const seats = [12, 11].map((seatNumber) => ({ rowName: "B", seatNumber }));
+    const { rows, words } = await visitOrder({
+      totalInCents: 8622,
+      discountCode: "SPRING10",
+      orderedItem: [
+        line("Balcony", 2, 4500, {
+          discountInCents: 450,
+          feeInCents: 261,
+          seats,
+        }),
+      ],
+    });
+    expect(rows).toEqual([
+      "2 × Balcony Row B, seats 11 and 12 €90.00",
+      "SPRING10 -€9.00",
+      "Fee €5.22",
+    ]);
+    expect(words).toContain("Total €86.22");
+  });
+});
+
+describe("a concert that changed after the order", () => {
+  const lastChange = {
+    kind: "rescheduled",
+    previousStartDate: "2027-07-03T18:00:00Z",
+    previousLocation: null,
+    refundDeadlineDate: "2027-06-01T10:00:00Z",
+  } as const;
+
+  it("says the old and the new date, and until when everything comes back at once", async () => {
+    const { words, link } = await visitOrder({
+      ...paid,
+      lastChange,
+      refundOption: "atOnce",
+    });
+    expect(words).toContain(
+      "This concert moved from Saturday 3 July 2027, 20:00 to Saturday 10 July 2027, 20:00.",
+    );
+    expect(words).toContain("Return them before Tuesday 1 June 2027, 12:00");
+    expect(link("Return tickets")).toBe(`/orders/${id}/return`);
+  });
+
+  it("says that the money comes back when the concert is cancelled", async () => {
+    const { words } = await visitOrder({
+      ...paid,
+      orderStatus: "cancelled",
+      musicEvent: { ...order().musicEvent, eventStatus: "cancelled" },
+    });
+    expect(words).toContain(
+      "This concert is cancelled. Your money comes back by itself.",
+    );
+  });
+});
+
+async function visitReturn(more: Partial<Order>, chosen?: string) {
+  backendAnswers({ Order: { order: order(more) } });
+  const searchParams = Promise.resolve({ ticket: chosen });
+  return shown(await ReturnPage({ ...props, searchParams }));
+}
+
+it("doesn't say that they let tickets go when the concert ended a held order", async () => {
+  const cancelled = {
+    orderStatus: "cancelled",
+    musicEvent: { ...order().musicEvent, eventStatus: "cancelled" },
+  } as const;
+  const { words } = await visitOrder(cancelled);
+  expect(words).toContain("Concert cancelled");
+  expect(words).toContain("this order has no tickets");
+  expect(words).not.toContain("money");
+  const late = await visitOrder({
+    ...cancelled,
+    payment: { paymentStatus: "complete", refunds: [refund] },
+  });
+  expect(late.words).toContain("Your money comes back by itself.");
+  expect(late.words).not.toMatch(/let these tickets go|Returned/);
+});
+
+describe("returning tickets", () => {
+  const request = {
+    id: "req_1",
+    requestStatus: "open",
+    amountInCents: 5000,
+    priceCurrency: "EUR",
+    declineReason: null,
+    tickets: [{ id: "tic_1" }],
+  } satisfies Partial<Order["refundRequests"][number]>;
+  const withFee = {
+    ...paid,
+    refundOption: "onRequest",
+    orderedItem: [
+      line("Balcony seat", 4, 5000, {
+        feeInCents: 500,
+        tickets: [
+          ticket(1),
+          ticket(2, { seat: { rowName: "C", seatNumber: 4 } }),
+          ticket(3, { ticketStatus: "cancelled" }),
+          ticket(4, { ticketStatus: "shared" }),
+        ],
+      }),
+    ],
+  } satisfies Partial<Order>;
+
+  it("starts at a ticket that is still theirs", async () => {
+    const { rows, link } = await visitOrder(withFee);
+    expect(rows.slice(0, 4)).toEqual([
+      "Balcony seat 1 of 4 Return",
+      "Balcony seat Row C, seat 4 Return",
+      "Balcony seat 3 of 4 Returned",
+      "Balcony seat 4 of 4 Someone else has it",
+    ]);
+    expect(link("Return")).toBe(`/orders/${id}/return?ticket=tic_1`);
+  });
+
+  it("isn't there when nothing can go back", async () => {
+    const { words } = await visitOrder(paid);
+    expect(words).not.toContain("Return");
+    expect((await visitReturn(paid)).words).toContain(
+      "There is nothing to return in this order now.",
+    );
+  });
+
+  it("says first what comes back, without our fee, and who decides", async () => {
+    const { words, buttons, html } = await visitReturn(withFee, "tic_2");
+    expect(words).toContain("You get €50.00 back");
+    expect(words).toContain(
+      "The fee of €5.00 stays with Stagedoor. The organiser must accept.",
+    );
+    expect(buttons).toEqual(["Ask for €50.00 back"]);
+    // Only the two that are still theirs.
+    expect(html.match(/type="checkbox"/g)).toHaveLength(2);
+    expect(html.match(/checked=""/g)).toHaveLength(1);
+  });
+
+  it("gives back the fee too after a change, and nobody decides", async () => {
+    const { words, buttons } = await visitReturn(
+      { ...withFee, refundOption: "atOnce" },
+      "tic_1",
+    );
+    expect(words).toContain("You get €55.00 back");
+    expect(words).toContain("Nobody has to accept it.");
+    expect(buttons).toEqual(["Return 1 ticket"]);
+  });
+
+  it.each([
+    [
+      "open",
+      "Night Owls decides first. Until then your tickets stay valid.",
+      true,
+    ],
+    ["inReview", "Stagedoor checks it too", true],
+    ["approved", "Accepted", false],
+    ["declined", "Declined", false],
+    ["withdrawn", "Taken back", false],
+  ] as const)(
+    "shows a request that is %s",
+    async (requestStatus, news, waits) => {
+      const { words, buttons, rows, html } = await visitOrder({
+        ...withFee,
+        refundRequests: [{ ...request, requestStatus }],
+      });
+      expect(words).toContain(news);
+      expect(words).toContain("1 ticket, €50.00 back");
+      expect(buttons).toEqual(waits ? ["Take back the request"] : []);
+      expect(rows[0]).toBe(
+        `Balcony seat 1 of 4 ${waits ? "Asked back" : "Return"}`,
+      );
+      // So the answer shows without a reload.
+      expect(freshEvery(html)).toBe(waits ? "20" : undefined);
+    },
+  );
+});
+
+const signedIn = (isShared: boolean) => {
+  cookies.set("dashboardSession", "my-account");
+  return backendAnswers({
+    CurrentUser: {
+      currentUser: { isShared, email: "ben@example.com" },
+    },
+    Order: { order: order() },
+    Messages: { messages: [] },
+  });
+};
+const tokenOf = (
+  asked: ReturnType<typeof backendAnswers>,
+  name: string,
+): (string | null)[] =>
+  asked
+    .filter((one) => one.name === name)
+    .map((one) => one.headers.get("authorization"));
+
+describe("the customer with an account", () => {
+  it("pays without typing an address", async () => {
+    const asked = signedIn(false);
+    const { words, html } = shown(await OrderPage(props));
+    expect(tokenOf(asked, "Order")).toEqual(["Bearer my-account"]);
+    expect(words).toContain("The confirmation goes to ben@example.com .");
+    expect(html).not.toContain('type="text"');
+  });
+
+  it("is the guest of this browser while a demo account is used", async () => {
+    const asked = signedIn(true);
+    const { html } = shown(await OrderPage(props));
+    expect(tokenOf(asked, "Order")).toEqual(["Bearer my-token"]);
+    expect(html).toContain('value="guest-abcd"');
+  });
+
+  it("also sees the emails of this browser, where one for a new password comes", async () => {
+    const asked = signedIn(false);
+    await InboxPage();
+    expect(tokenOf(asked, "Messages")).toEqual([
+      "Bearer my-account",
+      "Bearer my-token",
+    ]);
+  });
+
+  it("never becomes the guest when we can't tell who is signed in", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    cookies.set("dashboardSession", "my-account");
+    const asked = backendAnswers({ CurrentUser: "internal" });
+    expect(shown(await OrderPage(props)).words).toContain(
+      "We can't show your order right now.",
+    );
+    expect(tokenOf(asked, "Order")).toEqual([]);
+  });
+});
 
 describe("the confirmation of a paid order", () => {
   it.each(["queued", "sending", "sent"] as const)(
@@ -259,7 +522,7 @@ describe("an order that someone opens with the link", () => {
     } = order(paid);
     const asked = backendAnswers({
       Order: { order: null },
-      LinkedOrder: { linkedOrder: { ...rest, refund } },
+      LinkedOrder: { linkedOrder: { ...rest, refunds: [refund] } },
     });
     const { rows, words, buttons } = shown(await OrderPage(props));
     expect(asked.at(-1)!.headers.get("x-link-code")).toBe("a-code");
@@ -356,7 +619,7 @@ describe("my orders", () => {
   });
 
   it("are none without a session, and when the session is over", async () => {
-    const none = "You have no orders.";
+    const none = "You have no tickets.";
     const asked = backendAnswers({ Orders: "unauthenticated" });
     expect(await wordsOfOrders()).toContain(none);
     cookies.clear();
@@ -415,7 +678,9 @@ describe("the demo inbox", () => {
   it("has no email of someone else", async () => {
     backendAnswers({ Message: { message: null } });
     await expect(EmailPage(props)).rejects.toThrow(/404/);
-    expect(shown(EmailNotFound()).words).toContain("We can't find this email.");
+    expect(shown(await EmailNotFound()).words).toContain(
+      "We can't find this email.",
+    );
   });
 
   it("is empty for someone without a session", async () => {

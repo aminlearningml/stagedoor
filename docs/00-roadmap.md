@@ -48,7 +48,14 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 **An organiser sells**
 - [x] **10. Sign in as an organiser: the backend.** There are demo accounts for an owner and for staff, and each can do and see what their role allows. *Needs 6.*
 - [x] **11. Put a concert on sale: the backend.** An organiser creates a concert, publishes it, and sees how many tickets are sold. The Owner tries it with requests. *Needs 10.*
-- [ ] **13. The dashboard's screens.** Later, when the Owner asks for them. We design them once, for everything the backend can do then. That updates the screens in [RFC-004](rfcs/004-organiser-dashboard.md). Sign-in gets its own security review before they go online. *Needs 8 and 11.*
+
+**The screens for the whole backend** come in four parts, in this order. They take the place of step 13, and also have the screens for steps 14 to 20 of phase 3.
+- [x] **13a. Customers with an account.** Sign in, seats, discount codes, paying and returning tickets, and the shared components for the other parts. *Needs 8, 14, 16 and 17.*
+- [ ] **13b. Organisers sell.** The dashboard, concerts and their tickets, sales, discount codes and refund requests. That updates the screens in [RFC-004](rfcs/004-organiser-dashboard.md). *Needs 13a.*
+- [ ] **13c. Sharing, the team and money.** Tickets for friends, links of an organiser, employees and payouts. *Needs 13b and 20.*
+- [ ] **13d. Admin and Dutch.** The pages for the platform's own people, and every page in Dutch. *Needs 13c.*
+
+Sign-in gets its own security review before the screens go online.
 
 **Why buying comes before the dashboard:** it is the hardest part, and every release ends with a test purchase.
 
@@ -56,7 +63,7 @@ Only a phase that we work on has checkboxes. We write the milestones of the next
 
 **Done when** anyone can buy a ticket and put a made-up concert on sale, online and monitored, without signing up.
 
-### Phase 3: Both sides (now: the backend)
+### Phase 3: Both sides (the backend is done)
 **Goal:** a marketplace complete enough to add MCP to. We build one step after the other, the foundation first.
 
 - [x] **14. Accounts and roles.** Visitors create their own account with a made-up address, reset their password, buy tickets with it, and start their own organiser. The limit on wrong passwords comes first. The platform's own support and admins get their roles here. *Needs 10.*

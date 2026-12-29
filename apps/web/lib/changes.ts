@@ -26,7 +26,10 @@ export async function answerChange(
   } catch (error) {
     // The backend said no, for a reason that the page explains.
     if (error instanceof BackendRefused && error.code !== "internal")
-      return answer({ code: error.code }, 409);
+      return answer(
+        { code: error.code, ...(error.field && { field: error.field }) },
+        409,
+      );
     // Nobody knows whether the change was made. lib/backend.ts logged why.
     return answer({ code: "noAnswer" }, 502);
   }

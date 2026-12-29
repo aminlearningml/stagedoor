@@ -1,19 +1,54 @@
 .drawing {
   display: block;
   width: 100%;
+}
+
+.card {
   height: var(--drawing-height);
-  background: var(--surface);
   border-radius: var(--corner);
 }
 
-.action {
-  fill: var(--action);
+.banner {
+  height: var(--banner-height);
 }
 
-.quiet {
-  fill: var(--text-quiet);
+.wall {
+  fill: var(--wall);
 }
 
-.line {
-  fill: var(--line);
+.door {
+  fill: var(--door);
+}
+
+.beam {
+  fill: var(--door);
+  opacity: 0.4;
+}
+
+.people {
+  fill: var(--crowd);
+}
+
+.petrol {
+  --wall: var(--drawing-petrol);
+  --door: var(--light);
+  --crowd: var(--stage);
+}
+
+.stage {
+  --wall: var(--stage);
+  --door: var(--drawing-sky);
+  --crowd: var(--drawing-petrol);
+}
+
+.light {
+  --wall: var(--light);
+  --door: var(--on-stage);
+  --crowd: var(--drawing-petrol);
+}
+
+.night {
+  --wall: var(--drawing-night);
+  --door: var(--light);
+  --crowd: var(--drawing-petrol);
 }

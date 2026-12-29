@@ -14,35 +14,54 @@ export function TextField({
   label,
   value,
   onChange,
+  type = "text",
+  autoComplete = "off",
   ending,
+  hint,
   error,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** With "password", nobody can read along. */
+  type?: "text" | "password";
+  /** What a browser or a password manager may fill in. "off" is for made-up values. */
+  autoComplete?:
+    "off" | "name" | "username" | "current-password" | "new-password";
   /** A fixed part behind what someone types, such as "@example.com". */
   ending?: string;
+  /** What the value must be, in sight before anything is wrong. */
+  hint?: string;
   /** What is wrong with the value, and what to do about it. */
   error?: string | undefined;
 }) {
   return (
     <AriaTextField
+      type={type}
       value={value}
       onChange={onChange}
       isInvalid={Boolean(error)}
       // The page decides when it is right again. Otherwise the browser blocks the form.
       validationBehavior="aria"
-      // Browsers would fill in or correct what must be typed exactly.
-      autoComplete="off"
+      autoComplete={autoComplete}
+      // Browsers would correct what must be typed exactly.
       autoCorrect="off"
       spellCheck="false"
       className={styles.field}
     >
       <Label className={styles.label}>{label}</Label>
       <Group className={styles.group}>
-        <Input className={styles.input} autoCapitalize="none" />
-        {ending && <Text slot="description">{ending}</Text>}
+        <Input
+          className={styles.input}
+          autoCapitalize={autoComplete === "name" ? "words" : "none"}
+        />
+        {ending && <span className={styles.ending}>{ending}</span>}
       </Group>
+      {hint && !error && (
+        <Text slot="description" className={styles.hint}>
+          {hint}
+        </Text>
+      )}
       <FieldError className={styles.error}>{error}</FieldError>
     </AriaTextField>
   );

@@ -1,8 +1,14 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { graphql } from "../generated/index.ts";
+import type { CurrentUserQuery } from "../generated/graphql.ts";
 import { askBackend, BackendRefused } from "./backend.ts";
 
-const cookieName = "session";
+// Two sessions that never mix (RFC-004, section 6, and RFC-005, section 11). The guest of this
+// browser stays when someone signs in, because their orders and emails depend on it.
+// Never pass a token to the browser's code.
+const guestCookie = "session";
+const accountCookie = "dashboardSession";
 
 const start = graphql(`
   mutation StartGuestSession {
@@ -13,21 +19,43 @@ const start = graphql(`
   }
 `);
 
-/** The token of the visitor's session, if there is one. Never pass it to the browser's code. */
-export async function sessionToken(): Promise<string | undefined> {
-  return (await cookies()).get(cookieName)?.value;
-}
+const who = graphql(`
+  query CurrentUser {
+    currentUser {
+      id
+      name
+      email
+      isShared
+      organizationRole {
+        roleName
+        organizer {
+          id
+          name
+        }
+      }
+      platformRole {
+        roleName
+      }
+    }
+  }
+`);
 
-/** Gives the visitor a session of 7 days, or their own session 7 days again. */
-export async function startSession(isSecure: boolean): Promise<void> {
-  const token = await sessionToken();
-  const { startGuestSession } = await askBackend(
-    start,
-    {},
-    { ...(token && { token }), isChange: true },
-  );
-  (await cookies()).set(cookieName, startGuestSession.token, {
-    expires: new Date(startGuestSession.expires),
+export type Account = NonNullable<CurrentUserQuery["currentUser"]>;
+
+const cookieOf = async (name: string): Promise<string | undefined> =>
+  (await cookies()).get(name)?.value;
+
+export const guestToken = () => cookieOf(guestCookie);
+/** It may be old. findAccount says whose it is. */
+export const accountToken = () => cookieOf(accountCookie);
+
+async function keepSession(
+  name: string,
+  { token, expires }: { token: string; expires: string },
+  isSecure: boolean,
+): Promise<void> {
+  (await cookies()).set(name, token, {
+    expires: new Date(expires),
     // Scripts can't read it, and another site can't send it along with a change.
     httpOnly: true,
     sameSite: "lax",
@@ -36,11 +64,48 @@ export async function startSession(isSecure: boolean): Promise<void> {
   });
 }
 
-/** Asks as this visitor. Someone without a session, or with an old one, has nothing. */
-export async function asVisitor<Answer>(
+export const keepAccountSession = (
+  session: { token: string; expires: string },
+  isSecure: boolean,
+): Promise<void> => keepSession(accountCookie, session, isSecure);
+
+export const forgetAccountSession = async (): Promise<void> => {
+  (await cookies()).delete(accountCookie);
+};
+
+/** Gives the visitor a guest session of 7 days, or their own one 7 days again. */
+export async function startSession(isSecure: boolean): Promise<void> {
+  const token = await guestToken();
+  const { startGuestSession } = await askBackend(
+    start,
+    {},
+    { ...(token && { token }), isChange: true },
+  );
+  await keepSession(guestCookie, startGuestSession, isSecure);
+}
+
+/** Who is signed in, or null. Asked once for each page that we make. */
+export const findAccount = cache(async (): Promise<Account | null> => {
+  const token = await accountToken();
+  if (!token) return null;
+  return (await askBackend(who, {}, { token })).currentUser ?? null;
+});
+
+/** Whether the customer is the guest of this browser. A shared demo account buys nothing. */
+export async function isGuestHere(): Promise<boolean> {
+  const account = await findAccount();
+  return !account || account.isShared;
+}
+
+/** The session of whoever buys here: an own account, or else the guest of this browser. */
+export const customerToken = async (): Promise<string | undefined> =>
+  (await isGuestHere()) ? guestToken() : accountToken();
+
+/** Someone without a session, or with an old one, has nothing. */
+async function askWith<Answer>(
+  token: string | undefined,
   ask: (token: string) => Promise<Answer>,
 ): Promise<Answer | null> {
-  const token = await sessionToken();
   if (!token) return null;
   try {
     return await ask(token);
@@ -50,3 +115,11 @@ export async function asVisitor<Answer>(
     throw error;
   }
 }
+
+export const asCustomer = async <Answer>(
+  ask: (token: string) => Promise<Answer>,
+): Promise<Answer | null> => askWith(await customerToken(), ask);
+
+export const asGuest = async <Answer>(
+  ask: (token: string) => Promise<Answer>,
+): Promise<Answer | null> => askWith(await guestToken(), ask);

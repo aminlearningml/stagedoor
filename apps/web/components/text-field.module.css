@@ -4,7 +4,7 @@
 }
 
 .label {
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-title);
 }
 
 .group {
@@ -33,4 +33,13 @@
 
 .error {
   color: var(--bad);
+}
+
+.ending {
+  color: var(--text-quiet);
+}
+
+.hint {
+  color: var(--text-quiet);
+  font-size: var(--size-14);
 }

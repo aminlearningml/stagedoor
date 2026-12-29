@@ -82,3 +82,19 @@ it("starts a new checkout when a retry finds an order that has ended", async () 
   expect(retry).toBe(first);
   expect(next).not.toBe(first);
 });
+
+it("sends the seats and the code, and keeps the key for them also with spaces", async () => {
+  const seats = [{ offerId: "a", orderQuantity: 1, seatIds: ["sea_1"] }];
+  const store = tab();
+  answerOrder = () => new Response("broken", { status: 502 });
+  await holdTickets("c", seats, store, "TWO WORDS");
+  await holdTickets("c", seats, store, "TWO WORDS");
+  await holdTickets("c", seats, store);
+  const [first, retry, withoutCode] = keys();
+  expect(retry).toBe(first);
+  expect(withoutCode).not.toBe(first);
+  const body = JSON.parse(
+    vi.mocked(fetch).mock.calls[1]![1]!.body as string,
+  ) as object;
+  expect(body).toMatchObject({ orderedItem: seats, discountCode: "TWO WORDS" });
+});

@@ -1,70 +1,165 @@
-import { OrderSummary } from "../../../components/order-summary.tsx";
+import type { ReactNode } from "react";
+import { ItemCard, ItemCards } from "../../../components/item-card.tsx";
+import {
+  OrderSummary,
+  type OrderLine,
+} from "../../../components/order-summary.tsx";
 import { RowList } from "../../../components/row-list.tsx";
 import { Status } from "../../../components/status.tsx";
-import { formatPrice } from "../../../lib/format.ts";
+import { seatWords } from "../../../lib/order-words.ts";
 import type { LinkedOrder, Order } from "../../../lib/orders.ts";
+import type { Words } from "../../../lib/texts/index.ts";
 
-// What the page of an order shows in both cases: for the guest, and for someone with the link.
+// What the page of an order shows in both cases: for the customer, and for someone with the link.
+
+type AnyOrder = Order | LinkedOrder;
+type Ticket = AnyOrder["orderedItem"][number]["tickets"][number];
+
+/** When and where. A postponed concert has no date. */
+export function whenAndWhere(
+  t: Words,
+  { eventStatus, startDate, location }: AnyOrder["musicEvent"],
+): string {
+  const where = `${location.name}, ${location.addressLocality}`;
+  return eventStatus === "postponed"
+    ? `${t.concerts.newDateToCome}. ${where}`
+    : `${t.moment(startDate, location.timeZone)}. ${where}`;
+}
 
 export function Tickets({
+  t,
   orderedItem,
-}: Pick<Order | LinkedOrder, "orderedItem">) {
+  askedIds = new Set(),
+  renderAction,
+}: Pick<AnyOrder, "orderedItem"> & {
+  t: Words;
+  /** The tickets in a request that still waits. */
+  askedIds?: ReadonlySet<string>;
+  /** What someone can do with a ticket that is still theirs. */
+  renderAction?: (ticket: Ticket) => ReactNode;
+}) {
+  const atTheEnd = (ticket: Ticket): ReactNode => {
+    if (ticket.ticketStatus === "cancelled")
+      return <Status tone="quiet">{t.order.ticketReturned}</Status>;
+    if (ticket.ticketStatus === "shared")
+      return <Status tone="quiet">{t.order.ticketShared}</Status>;
+    if (askedIds.has(ticket.id))
+      return <Status tone="warning">{t.order.ticketAsked}</Status>;
+    return renderAction?.(ticket);
+  };
   return (
-    <section aria-label="Your tickets">
-      <RowList
-        rows={orderedItem.flatMap((item) =>
-          item.tickets.map((ticket) => ({
-            id: ticket.id,
-            label: item.name,
-            value: `${ticket.position} of ${item.orderQuantity}`,
-          })),
-        )}
-      />
-    </section>
+    <ItemCards label={t.order.ticketsLabel}>
+      {orderedItem.flatMap((item) =>
+        item.tickets.map((ticket) => (
+          <ItemCard
+            key={ticket.id}
+            name={item.name}
+            detail={
+              ticket.seat
+                ? t.seats.seat(ticket.seat.rowName, ticket.seat.seatNumber)
+                : t.order.position(ticket.position, item.orderQuantity)
+            }
+          >
+            {atTheEnd(ticket)}
+          </ItemCard>
+        )),
+      )}
+    </ItemCards>
   );
 }
 
-export function RefundRow({
-  refund,
+export function Refunds({
+  t,
+  refunds,
 }: {
-  refund: NonNullable<LinkedOrder["refund"]>;
+  t: Words;
+  refunds: LinkedOrder["refunds"];
 }) {
+  if (refunds.length === 0) return null;
   return (
     <RowList
-      rows={[
-        {
-          label: `Refund of ${formatPrice(refund.amountInCents, refund.priceCurrency)}`,
-          value:
-            refund.refundStatus === "complete" ? (
-              <Status tone="good">Sent back</Status>
-            ) : (
-              <Status tone="warning">On its way</Status>
-            ),
-        },
-      ]}
+      rows={refunds.map((refund) => ({
+        id: refund.id,
+        label: t.order.refundOf(
+          t.price(refund.amountInCents, refund.priceCurrency),
+        ),
+        value:
+          refund.refundStatus === "complete" ? (
+            <Status tone="good">{t.order.sentBack}</Status>
+          ) : (
+            <Status tone="warning">{t.order.onItsWay}</Status>
+          ),
+      }))}
     />
   );
 }
 
 export function Summary({
+  t,
   orderedItem,
   priceCurrency,
   totalInCents,
-}: Pick<
-  Order | LinkedOrder,
-  "orderedItem" | "priceCurrency" | "totalInCents"
->) {
+  discountCode,
+}: Pick<AnyOrder, "orderedItem" | "priceCurrency" | "totalInCents"> & {
+  t: Words;
+  discountCode?: string | null | undefined;
+}) {
+  const price = (cents: number) => t.price(cents, priceCurrency);
+  const sum = (field: "discountInCents" | "feeInCents") =>
+    orderedItem.reduce(
+      (total, item) => total + item.orderQuantity * item[field],
+      0,
+    );
+  const discount = sum("discountInCents");
+  const fee = sum("feeInCents");
+  const lines: OrderLine[] = [
+    ...orderedItem.map((item) => ({
+      label: `${item.orderQuantity} × ${item.name}`,
+      detail: seatWords(t, item.seats),
+      price: price(item.orderQuantity * item.originalPriceInCents),
+    })),
+    ...(discount > 0
+      ? [{ label: discountCode ?? t.order.discount, price: price(-discount) }]
+      : []),
+    ...(fee > 0 ? [{ label: t.order.fee, price: price(fee) }] : []),
+  ];
   return (
     <OrderSummary
-      lines={orderedItem.map((item) => ({
-        ticketType: item.name,
-        quantity: item.orderQuantity,
-        price: formatPrice(
-          item.orderQuantity * item.priceInCents,
-          priceCurrency,
-        ),
-      }))}
-      total={formatPrice(totalInCents, priceCurrency)}
+      lines={lines}
+      totalLabel={t.order.total}
+      total={price(totalInCents)}
     />
   );
+}
+
+/** What changed about the concert since the order. Null when the order's own news says it. */
+export function changeWords(
+  t: Words,
+  { lastChange, musicEvent }: Pick<AnyOrder, "lastChange" | "musicEvent">,
+): string[] {
+  if (!lastChange) return [];
+  const { kind, previousStartDate, previousLocation, refundDeadlineDate } =
+    lastChange;
+  const { timeZone, name } = musicEvent.location;
+  // What the organiser changes and what the visitor does are both shown on the venue's clock.
+  const until = refundDeadlineDate
+    ? [t.change.returnBefore(t.moment(refundDeadlineDate, timeZone))]
+    : [];
+  switch (kind) {
+    case "postponed":
+      return [t.change.postponed];
+    case "rescheduled":
+      return [
+        t.change.rescheduled(
+          previousStartDate ? t.moment(previousStartDate, timeZone) : undefined,
+          t.moment(musicEvent.startDate, timeZone),
+        ),
+        ...until,
+      ];
+    case "placeChanged":
+      return [t.change.placeChanged(previousLocation?.name, name), ...until];
+    default:
+      // cancelled: the order is cancelled too, and says so.
+      return [];
+  }
 }

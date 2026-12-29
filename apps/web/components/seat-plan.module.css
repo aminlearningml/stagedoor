@@ -1,0 +1,123 @@
+.whole {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+/* Only the plan moves sideways, never the page. */
+.scroll {
+  overflow: auto;
+  max-height: var(--plan-height);
+  padding-block: var(--space-4);
+}
+
+.plan {
+  display: grid;
+  gap: var(--space-4);
+  width: max-content;
+  min-width: 100%;
+}
+
+.stage {
+  max-width: none;
+  margin-inline-start: var(--space-36);
+  padding: var(--space-8);
+  border-radius: var(--corner);
+  background: var(--stage);
+  color: var(--on-stage);
+  font-size: var(--size-14);
+  text-align: center;
+}
+
+/* Also in sight on a phone, where the middle of the stage is not. */
+.stageName {
+  position: sticky;
+  right: var(--space-56);
+  left: var(--space-56);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--space-36);
+  grid-auto-columns: var(--press-size);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* It stays in sight while the seats move. */
+.rowName {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  background: var(--background);
+  font-weight: var(--weight-title);
+  font-size: var(--size-14);
+}
+
+.seat {
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--press-size);
+  padding: 0;
+  border: 1px solid var(--action);
+  border-radius: var(--corner);
+  background: var(--background);
+  color: var(--action);
+  font: inherit;
+  font-size: var(--size-14);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.seat:focus-visible {
+  outline-offset: 1px;
+}
+
+.seat[aria-pressed="true"],
+.seat[data-look="chosen"] {
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: var(--weight-strong);
+}
+
+.seat[aria-disabled="true"],
+.seat[data-look="taken"] {
+  border-color: var(--line);
+  background: var(--line);
+  color: var(--text-quiet);
+  cursor: not-allowed;
+}
+
+.cross {
+  width: var(--space-16);
+  height: var(--space-16);
+  vertical-align: middle;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-quiet);
+  font-size: var(--size-14);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.legend .seat {
+  width: var(--space-24);
+  height: var(--space-24);
+}

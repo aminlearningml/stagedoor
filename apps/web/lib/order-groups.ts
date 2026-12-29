@@ -1,5 +1,5 @@
-import { ticketCount } from "./order-words.ts";
 import type { OrderPage } from "./orders.ts";
+import type { Words } from "./texts/index.ts";
 
 type ListedOrder = OrderPage["orders"][number];
 
@@ -25,18 +25,21 @@ export function groupByConcert(orders: ListedOrder[]): ListedOrder[][] {
  * Such as "5 tickets paid, 2 tickets held", for a concert with several orders that count. One
  * order says it itself.
  */
-export function concertTotal(group: ListedOrder[]): string | undefined {
+export function concertTotal(
+  t: Words,
+  group: ListedOrder[],
+): string | undefined {
   if (group.filter((order) => !hasEnded(order)).length < 2) return undefined;
   const parts = (
     [
-      ["paid", "paid"],
-      ["paymentDue", "held"],
+      ["paid", t.orders.paid],
+      ["paymentDue", t.orders.held],
     ] as const
-  ).flatMap(([status, word]) => {
+  ).flatMap(([status, say]) => {
     const count = group
       .filter((order) => order.orderStatus === status)
       .reduce((total, order) => total + order.ticketCount, 0);
-    return count > 0 ? [`${ticketCount(count)} ${word}`] : [];
+    return count > 0 ? [say(count)] : [];
   });
   return parts.join(", ");
 }

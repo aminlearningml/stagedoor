@@ -1,15 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConcertDrawing } from "./concert-drawing.tsx";
-import styles from "./concert-row.module.css";
+import styles from "./concert-card.module.css";
 
-/** A list of concerts. */
-export function ConcertList({ children }: { children: ReactNode }) {
-  return <ul className={styles.list}>{children}</ul>;
+/** Concerts next to each other, as many as fit. */
+export function ConcertCards({ children }: { children: ReactNode }) {
+  return <ul className={styles.cards}>{children}</ul>;
 }
 
 /** One concert in a list. All of it leads to the concert. */
-export function ConcertRow({
+export function ConcertCard({
   href,
   seed,
   name,
@@ -25,18 +25,20 @@ export function ConcertRow({
   price?: string;
 }) {
   return (
-    <li className={styles.item}>
-      <Link href={href} className={styles.row}>
-        <span className={styles.picture}>
-          <ConcertDrawing seed={seed} />
-        </span>
+    <li>
+      <Link href={href} className={styles.card}>
+        <ConcertDrawing seed={seed} />
         <span className={styles.text}>
           <strong className={styles.name}>{name}</strong>
           {lines.map((line) => (
-            <span key={line}>{line}</span>
+            <span key={line} className={styles.line}>
+              {line}
+            </span>
           ))}
-          {label}
+        </span>
+        <span className={styles.foot}>
           {price && <span className={styles.price}>{price}</span>}
+          {label}
         </span>
       </Link>
     </li>

@@ -1,7 +1,8 @@
-import { ConcertList, ConcertRow } from "../components/concert-row.tsx";
+import { ConcertCard, ConcertCards } from "../components/concert-card.tsx";
 import { Message } from "../components/message.tsx";
 import { PageFrame } from "../components/page-frame.tsx";
 import { SearchField } from "../components/search-field.tsx";
+import { SearchHero } from "../components/search-hero.tsx";
 import { Status } from "../components/status.tsx";
 import { TextLink } from "../components/text-link.tsx";
 import {
@@ -11,9 +12,10 @@ import {
   type ConcertPage,
 } from "../lib/concert-list.ts";
 import { listLabel } from "../lib/concert-words.ts";
-import { formatDay, formatPrice } from "../lib/format.ts";
 import { BackendRefused } from "../lib/backend.ts";
 import { productName } from "../lib/product.ts";
+import type { Words } from "../lib/texts/index.ts";
+import { words } from "../lib/words.ts";
 
 // Asked on every visit. lib/concert-list.ts decides what is kept, and how long.
 export const dynamic = "force-dynamic";
@@ -27,32 +29,47 @@ const first = (value: string | string[] | undefined): string | undefined =>
 
 export async function generateMetadata({ searchParams }: Props) {
   const search = first((await searchParams)["search"])?.trim();
+  if (!search) return {};
+  const { concerts } = await words();
   // The template of the layout doesn't reach its own page, so "demo" is written here.
-  return search ? { title: `Search: ${search} · ${productName} demo` } : {};
+  return { title: `${concerts.searchTitle(search)} · ${productName} demo` };
 }
 
 export default async function FrontPage({ searchParams }: Props) {
   const parameters = await searchParams;
   const search = first(parameters["search"])?.trim() ?? "";
   const after = first(parameters["after"]);
+  const t = await words();
   return (
-    <PageFrame title="Concerts">
-      <SearchField
-        action="/"
-        name="search"
-        label="Name, artist, venue or city"
-        value={search}
-        submit="Search"
-        maxLength={longestSearch}
-      />
-      {await results(search, after)}
+    <PageFrame
+      width="wide"
+      banner={
+        <SearchHero title={t.concerts.title}>
+          <SearchField
+            action="/"
+            name="search"
+            label={t.concerts.searchLabel}
+            value={search}
+            submit={t.concerts.search}
+            maxLength={longestSearch}
+          />
+        </SearchHero>
+      }
+    >
+      {await results(t, search, after)}
     </PageFrame>
   );
 }
 
-async function results(search: string, after: string | undefined) {
+async function results(t: Words, search: string, after: string | undefined) {
+  const say = (sentence: string) => (
+    <Message>
+      <p>{sentence}</p>
+      <TextLink href="/">{t.nav.allConcerts}</TextLink>
+    </Message>
+  );
   if (Array.from(search).length > longestSearch) {
-    return say("That search is too long. Try fewer words.");
+    return say(t.concerts.tooLong);
   }
   let page: ConcertPage;
   try {
@@ -63,59 +80,54 @@ async function results(search: string, after: string | undefined) {
     const refused =
       error instanceof BackendRefused && error.code === "invalidInput";
     if (refused && (search || after)) {
-      return say("We can't read this address.");
+      return say(t.concerts.unreadable);
     }
-    return say("We can't show the concerts right now. Try again in a minute.");
+    return say(t.concerts.unavailable);
   }
   if (page.musicEvents.length === 0) {
-    return say(
-      search
-        ? `No concerts found for '${search}'. Check the spelling, or search for a city.`
-        : "There are no more concerts.",
-    );
+    return say(search ? t.concerts.nothingFound(search) : t.concerts.noMore);
   }
   return (
     <>
-      <ConcertList>
+      <ConcertCards>
         {page.musicEvents.map((concert) => (
-          <Row key={concert.id} concert={concert} />
+          <Card key={concert.id} t={t} concert={concert} />
         ))}
-      </ConcertList>
+      </ConcertCards>
       {page.nextCursor && (
         <TextLink href={listAddress(search, page.nextCursor)}>
-          Later concerts
+          {t.concerts.later}
         </TextLink>
       )}
-      {(search || after) && <TextLink href="/">All concerts</TextLink>}
+      {(search || after) && <TextLink href="/">{t.nav.allConcerts}</TextLink>}
     </>
   );
 }
 
-const say = (words: string) => (
-  <Message>
-    <p>{words}</p>
-    <TextLink href="/">All concerts</TextLink>
-  </Message>
-);
-
-function Row({ concert }: { concert: ConcertPage["musicEvents"][number] }) {
+function Card({
+  t,
+  concert,
+}: {
+  t: Words;
+  concert: ConcertPage["musicEvents"][number];
+}) {
   const { location, lowPriceInCents, priceCurrency } = concert;
-  const label = listLabel(concert);
+  const label = listLabel(t, concert);
   // The old date of a postponed concert is no longer its date.
   const date =
     concert.eventStatus === "postponed"
-      ? []
-      : [formatDay(concert.startDate, location.timeZone)];
+      ? t.concerts.newDateToCome
+      : t.day(concert.startDate, location.timeZone);
   return (
-    <ConcertRow
+    <ConcertCard
       href={`/concerts/${concert.id}`}
       seed={concert.id}
       name={concert.name}
-      lines={[...date, `${location.name}, ${location.addressLocality}`]}
+      lines={[date, `${location.name}, ${location.addressLocality}`]}
       label={label && <Status tone={label.tone}>{label.words}</Status>}
       {...(lowPriceInCents != null &&
         priceCurrency && {
-          price: `From ${formatPrice(lowPriceInCents, priceCurrency)}`,
+          price: t.concerts.from(t.price(lowPriceInCents, priceCurrency)),
         })}
     />
   );

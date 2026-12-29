@@ -1,7 +1,7 @@
 import { graphql } from "../generated/index.ts";
 import type { MessageQuery, MessagesQuery } from "../generated/graphql.ts";
 import { askBackend } from "./backend.ts";
-import { asVisitor } from "./session.ts";
+import { asCustomer, asGuest, isGuestHere } from "./session.ts";
 
 // Never kept, as with orders: an email belongs to one visitor.
 
@@ -30,10 +30,22 @@ const one = graphql(`
 
 export type Email = NonNullable<MessageQuery["message"]>;
 
-export const findEmails = async (): Promise<MessagesQuery["messages"]> =>
-  (await asVisitor((token) => askBackend(list, {}, { token })))?.messages ?? [];
+/** Asks for the guest of this browser, and for the account that is signed in, if there is one. */
+const asBoth = async <Answer>(ask: (token: string) => Promise<Answer>) => [
+  await asCustomer(ask),
+  // The email for a new password comes only here, never in an account (RFC-005, section 6).
+  (await isGuestHere()) ? null : await asGuest(ask),
+];
+
+export const findEmails = async (): Promise<MessagesQuery["messages"]> => {
+  const answers = await asBoth((token) => askBackend(list, {}, { token }));
+  return answers
+    .flatMap((answer) => answer?.messages ?? [])
+    .toSorted((a, b) => b.dateReceived.localeCompare(a.dateReceived));
+};
 
 /** Null when this visitor got no such email. */
-export const findEmail = async (id: string): Promise<Email | null> =>
-  (await asVisitor((token) => askBackend(one, { id }, { token })))?.message ??
-  null;
+export const findEmail = async (id: string): Promise<Email | null> => {
+  const answers = await asBoth((token) => askBackend(one, { id }, { token }));
+  return answers.find((answer) => answer?.message)?.message ?? null;
+};

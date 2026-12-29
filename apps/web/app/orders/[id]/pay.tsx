@@ -1,101 +1,86 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button } from "../../../components/button.tsx";
-import { Choice, type ChoiceOption } from "../../../components/choice.tsx";
+import { Choice } from "../../../components/choice.tsx";
+import { Form } from "../../../components/form.tsx";
 import { Message } from "../../../components/message.tsx";
 import { TextField } from "../../../components/text-field.tsx";
+import { useWords } from "../../../components/visitor.tsx";
 import type { PaymentOutcome } from "../../../generated/graphql.ts";
-import {
-  addressEnding,
-  isName,
-  nameHint,
-  nameOf,
-} from "../../../lib/email-address.ts";
+import { addressEnding, isName, nameOf } from "../../../lib/email-address.ts";
 import { sendChange } from "../../../lib/send-change.ts";
-import styles from "./pay.module.css";
-
-const outcomes: ChoiceOption<PaymentOutcome>[] = [
-  { value: "succeed", label: "It succeeds" },
-  { value: "decline", label: "It is declined" },
-  { value: "loseAnswer", label: "It succeeds, but its answer gets lost" },
-];
+import { useChange } from "../../use-change.ts";
 
 /** Pays for a held order. There is no card form: the visitor chooses what happens (RFC-002). */
 export function Pay({
   orderId,
   suggestedName,
+  accountEmail,
   total,
 }: {
   orderId: string;
   /** The part of the made-up address before the @. */
   suggestedName: string;
+  /** An account has its address already. Null for a guest. */
+  accountEmail: string | null;
   total: string;
 }) {
+  const { common, pay } = useWords();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const { isPending, answer, change } = useChange();
   const [name, setName] = useState(suggestedName);
   const [outcome, setOutcome] = useState<PaymentOutcome>("succeed");
-  const [code, setCode] = useState<string>();
 
-  const pay = () => {
-    if (isPending) return;
-    if (!isName(nameOf(name))) {
-      setCode("invalidInput");
-      return;
-    }
-    startTransition(async () => {
-      setCode(undefined);
-      const answer = await sendChange(`/api/orders/${orderId}/pay`, {
-        email: nameOf(name) + addressEnding,
+  const send = () =>
+    change(async () => {
+      if (!accountEmail && !isName(nameOf(name)))
+        return { code: "invalidInput", field: "email" };
+      const next = await sendChange(`/api/orders/${orderId}/pay`, {
+        ...(!accountEmail && { email: nameOf(name) + addressEnding }),
         outcome,
       });
-      // orderClosed: it was paid or ended meanwhile, and the page shows which.
-      if (answer.code !== "orderClosed") setCode(answer.code);
       router.refresh();
+      // orderClosed: it was paid or ended meanwhile, and the page shows which.
+      return next.code === "orderClosed" ? undefined : next;
     });
-  };
 
   return (
-    <form
-      aria-label="Pay"
-      className={styles.pay}
-      onSubmit={(event) => {
-        event.preventDefault();
-        pay();
-      }}
-    >
-      <TextField
-        label="Made-up email address"
-        ending={addressEnding}
-        value={name}
-        onChange={setName}
-        error={code === "invalidInput" ? nameHint : undefined}
-      />
-      <p>
-        Try bounce@example.com for an email that can&apos;t be delivered, or
-        slow@example.com for one that takes a minute.
-      </p>
+    <Form label={pay.title} onSubmit={send}>
+      {accountEmail ? (
+        <p>
+          {pay.goesTo} <strong>{accountEmail}</strong>.
+        </p>
+      ) : (
+        <>
+          <TextField
+            label={common.madeUpEmail}
+            ending={addressEnding}
+            value={name}
+            onChange={setName}
+            error={
+              answer.code === "invalidInput" ? common.emailHint : undefined
+            }
+          />
+          <p>{pay.emailTips}</p>
+        </>
+      )}
       <Choice
-        label="No real money moves. What should this payment do?"
-        options={outcomes}
+        label={pay.outcome}
+        options={(["succeed", "decline", "loseAnswer"] as const).map(
+          (value) => ({ value, label: pay[value] }),
+        )}
         value={outcome}
         onChange={setOutcome}
       />
-      <p>
-        <Button type="submit" isPending={isPending}>
-          {isPending ? "Paying" : "Pay"} {total}
-        </Button>
-      </p>
-      {code && code !== "invalidInput" && (
+      <Button type="submit" isWide isPending={isPending}>
+        {isPending ? pay.paying(total) : pay.pay(total)}
+      </Button>
+      {answer.code && answer.code !== "invalidInput" && (
         <Message isAlert>
-          <p>
-            {code === "noAnswer"
-              ? "We didn't get an answer. Try again. You won't be charged twice."
-              : "We couldn't start this payment. Reload the page and try again."}
-          </p>
+          <p>{answer.code === "noAnswer" ? pay.noAnswer : pay.failed}</p>
         </Message>
       )}
-    </form>
+    </Form>
   );
 }

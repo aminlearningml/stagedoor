@@ -4,41 +4,51 @@ import { Status } from "../../../components/status.tsx";
 import { TextLink } from "../../../components/text-link.tsx";
 import { orderLabel } from "../../../lib/order-words.ts";
 import type { LinkedOrder } from "../../../lib/orders.ts";
-import { RefundRow, Summary, Tickets } from "./order-content.tsx";
+import type { Words } from "../../../lib/texts/index.ts";
+import {
+  changeWords,
+  Refunds,
+  Summary,
+  Tickets,
+  whenAndWhere,
+} from "./order-content.tsx";
 
 /** What someone sees who only has the link from the email. There is nothing to change here. */
-export function LinkedOrderPage({ order }: { order: LinkedOrder | null }) {
+export function LinkedOrderPage({
+  t,
+  order,
+}: {
+  t: Words;
+  order: LinkedOrder | null;
+}) {
   if (!order)
     return (
-      <PageFrame title="Your order">
+      <PageFrame title={t.order.title}>
         <Message>
-          <p>
-            This link doesn&apos;t work any more. Open your order in the browser
-            you ordered with, or use the newest email.
-          </p>
+          <p>{t.order.linkDead}</p>
         </Message>
       </PageFrame>
     );
-  const label = orderLabel({ ...order, payment: null });
+  const label = orderLabel(t, { ...order, payment: null });
   return (
-    <PageFrame title="Your order">
-      <h2>{order.musicEvent.name}</h2>
+    <PageFrame title={order.musicEvent.name}>
       <p>
         <Status tone={label.tone}>{label.words}</Status>
       </p>
+      <p>{whenAndWhere(t, order.musicEvent)}</p>
       <Message>
-        <p>
-          You opened this order with the link from the email. Here you can only
-          look at it.
-        </p>
+        <p>{t.order.onlyLook}</p>
+        {changeWords(t, order).map((sentence) => (
+          <p key={sentence}>{sentence}</p>
+        ))}
       </Message>
       {order.orderStatus === "paid" && (
-        <Tickets orderedItem={order.orderedItem} />
+        <Tickets t={t} orderedItem={order.orderedItem} />
       )}
-      {order.refund && <RefundRow refund={order.refund} />}
-      <Summary {...order} />
+      <Refunds t={t} refunds={order.refunds} />
+      <Summary t={t} {...order} />
       <TextLink href={`/concerts/${order.musicEvent.id}`}>
-        Go to the concert
+        {t.order.toConcert}
       </TextLink>
     </PageFrame>
   );

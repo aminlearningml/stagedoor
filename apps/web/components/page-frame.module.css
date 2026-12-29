@@ -1,7 +1,19 @@
-.frame {
+.header,
+.content,
+.footer {
+  box-sizing: border-box;
   max-width: var(--page-width);
   margin: 0 auto;
-  padding: var(--space-16);
+  padding: 0 var(--space-16);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-16);
+  padding-block: var(--space-8);
 }
 
 .home {
@@ -12,21 +24,35 @@
   text-decoration: none;
 }
 
-.content {
-  display: grid;
-  gap: var(--space-16);
-}
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8) var(--space-16);
-}
-
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-8) var(--space-16);
+  gap: 0 var(--space-16);
+}
+
+.onWide {
+  display: var(--on-wide);
+  gap: var(--space-16);
+}
+
+.content {
+  display: grid;
+  gap: var(--space-16);
+  padding-block: var(--space-24) var(--space-56);
+}
+
+.content > * {
+  min-width: 0;
+}
+
+/* One column in the middle, as wide as a form needs. */
+.text {
+  max-width: calc(var(--text-width) + var(--space-16) * 2);
+}
+
+/* The links that the menu has no room for. */
+.footer {
+  display: var(--on-narrow);
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-12);
 }

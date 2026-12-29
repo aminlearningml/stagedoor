@@ -1,8 +1,8 @@
 .link {
   display: inline-flex;
   align-items: center;
-  min-width: var(--press-size);
   min-height: var(--press-size);
   color: var(--action);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-title);
+  text-underline-offset: var(--space-4);
 }

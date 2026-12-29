@@ -82,7 +82,9 @@ export function shown(node: ReactNode) {
     /** The rows of all lists. */
     rows: all(/<li\b[^>]*>(.*?)<\/li>/gs),
     buttons: all(/<button\b[^>]*>(.*?)<\/button>/gs),
-    drawings: html.match(/<svg[^>]*viewBox="0 0 320 120".*?<\/svg>/gs) ?? [],
+    drawings:
+      html.match(/<svg[^>]*viewBox="(?:0 0 320|-216 0 752) 180".*?<\/svg>/gs) ??
+      [],
     /** Where a link with these words leads. */
     link: (words: string) => {
       const found = [
