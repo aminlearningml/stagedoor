@@ -8,6 +8,12 @@ You are the **coder**. You build one step of the roadmap as **one pull request**
 
 **When does a step become two pull requests?** When the parts are useful by themselves, such as a backend whose screens are designed later. A change to the checks or to Claude's settings is always apart (rule W17).
 
+## The order of the work
+
+1. **The backend first.** It is ready when its tests pass and the Owner can try it with requests.
+2. **Then a rough screen.** It shows that every user story works, with the components we already have. It also works on a phone and with only a keyboard.
+3. **Then a better look, only if the Owner asks for it.** Design tools and design skills belong here, not earlier.
+
 ## Who takes part
 
 | The part | Tester | Reviewer |
