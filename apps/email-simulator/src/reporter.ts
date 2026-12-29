@@ -68,7 +68,11 @@ export function createReporter({
         nextAttempts.delete(id);
       } else {
         // As long as it has lasted already, so each wait is twice the one before.
-        const wait = Math.min(Math.max(age, shortestWaitMs), longestWaitMs);
+        const wait = Math.min(
+          Math.max(age, shortestWaitMs),
+          longestWaitMs,
+          giveUpAfterMs - age,
+        );
         nextAttempts.set(id, now() + wait);
       }
     } finally {

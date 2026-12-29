@@ -36,6 +36,32 @@ describe("accepting", () => {
     expect(await simulator.inbox("msg_1-1")).toHaveLength(1);
   });
 
+  it("doesn't start the minute again when a slow email is sent again", async () => {
+    await simulator.send("msg_1-1", { to: "slow@example.com" });
+    simulator.wait(30_000);
+    await simulator.send("msg_1-1", { to: "slow@example.com" });
+    simulator.wait(30_000);
+    expect(await simulator.inbox("msg_1-1")).toHaveLength(1);
+  });
+
+  it("keeps the minute of a slow email after a restart", async () => {
+    await simulator.send("msg_1-1", { to: "slow@example.com" });
+    simulator.wait(30_000);
+    simulator.restart();
+    expect(await simulator.inbox("msg_1-1")).toEqual([]);
+    simulator.wait(30_000);
+    expect(await simulator.inbox("msg_1-1")).toHaveLength(1);
+  });
+
+  it("still ignores a second email with the same ID after a restart", async () => {
+    await simulator.send("msg_1-1");
+    simulator.restart();
+    expect(await simulator.send("msg_1-1", { text: "Another code" })).toBe(200);
+    expect(await simulator.inbox("msg_1-1")).toMatchObject([
+      { text: email.text },
+    ]);
+  });
+
   it("never delivers to bounce@example.com", async () => {
     expect(await simulator.send("msg_1-1", { to: "bounce@example.com" })).toBe(
       200,
@@ -47,6 +73,10 @@ describe("accepting", () => {
   it.each([
     ["a real address", { to: "ana@gmail.com" }],
     ["a second address", { to: "a@evil.org,ana@example.com" }],
+    ["another ending", { to: "ana@example.com.evil.org" }],
+    ["a subdomain", { to: "ana@mail.example.com" }],
+    ["an address of two lines", { to: "ana@evil.org\n@example.com" }],
+    ["no address", { to: undefined }],
     ["a subject of two lines", { subject: "Hi\nBcc: ana@example.com" }],
     ["no text", { text: undefined }],
     ["no HTML", { html: "" }],

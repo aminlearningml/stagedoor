@@ -115,6 +115,58 @@ it("stops after a day, also after a restart", async () => {
   expect(simulator.received).toHaveLength(2);
 });
 
+it("still reports a bounce when the same ID comes again with another address", async () => {
+  await simulator.send("msg_1-1", { to: "bounce@example.com" });
+  await simulator.send("msg_1-1");
+  await simulator.report();
+  await simulator.send("msg_1-1");
+  await simulator.report();
+  expect(await simulator.inbox("msg_1-1")).toEqual([]);
+  expect(
+    simulator.received.map(({ body }) => JSON.parse(body) as object),
+  ).toMatchObject([{ type: "email.bounced", data: { emailId: "msg_1-1" } }]);
+});
+
+it("sends a report once when two rounds run at the same time", async () => {
+  await simulator.send("msg_1-1");
+  await Promise.all([simulator.report(), simulator.report()]);
+  expect(simulator.received).toHaveLength(1);
+});
+
+it("signs a late report with the time of that attempt, so the backend doesn't find it too old", async () => {
+  simulator.backendAnswers(500);
+  await simulator.send("msg_1-1");
+  await simulator.report();
+  simulator.wait(3_600_000);
+  await simulator.report();
+  expect(simulator.received).toHaveLength(2);
+  const { headers, body } = simulator.received[1]!;
+  vi.useFakeTimers({ toFake: ["Date"], now: simulator.now() });
+  try {
+    expect(() =>
+      new Webhook(secret).verify(body, headers as Record<string, string>),
+    ).not.toThrow();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("still reports when the backend comes back after 23 hours", async () => {
+  simulator.backendAnswers(500);
+  await simulator.send("msg_1-1");
+  const minutes = async (count: number) => {
+    for (let minute = 0; minute < count; minute++) {
+      await simulator.report();
+      simulator.wait(60_000);
+    }
+  };
+  await minutes(23 * 60);
+  const missed = simulator.received.length;
+  simulator.backendAnswers(204);
+  await minutes(4 * 60);
+  expect(simulator.received).toHaveLength(missed + 1);
+});
+
 it("leaves no address and no content in the log", async () => {
   simulator.backendAnswers(500);
   await simulator.send("msg_1-1");
