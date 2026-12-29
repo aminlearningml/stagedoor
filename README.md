@@ -13,6 +13,8 @@ You need Docker and Git.
 
 `docker compose up --build` starts everything. Then open http://localhost:3000, which lists the concerts. http://localhost:3000/status shows whether each part works. `docker compose down` stops it all.
 
+While you change the backend or a simulator, use `./dev.sh` instead. The programs then run the code in this folder, and start again when it changes, also after a `git pull`. A new migration or a new Bruno query needs no command. Run `./dev.sh` again after a change to `package.json`, or to see a change to the web app.
+
 ## Try the Backend
 The [Bruno](https://www.usebruno.com/) app sends requests to the backend, without a screen. Start Stagedoor, and open the folder [`bruno/`](bruno/README.md) in Bruno. If a port is taken on your computer, set `WEB_PORT`, `BACKEND_PORT` or `TIME_SKIPPER_PORT`. Bruno needs the last two in the Vars of the collection.
 

@@ -19,7 +19,7 @@ Requests to try the backend without a screen ([ADR-010](../docs/adr/010-tests-an
 2. **Give it a name that says what happens:** "Hold two tickets", or "Refuse 11 tickets" when the backend must say no.
 3. **Add at least one test.** Its name is a sentence about behaviour.
 4. **A new feature gets a new folder.** Copy the first requests, so that it can run by itself. Don't use a value that another folder saved.
-5. **Tell the backend about a new query:** `docker compose up --detach --force-recreate bruno-queries backend`. Write the query on more than one line.
+5. **Tell the backend about a new query.** Under `./dev.sh` it learns it by itself. Else run `docker compose up --detach --force-recreate bruno-queries backend`. Write the query on more than one line.
 
 **Which requests?** The complete flow of the feature and its main errors. All other cases belong in the code and API tests, which are faster.
 
