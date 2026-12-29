@@ -122,6 +122,7 @@ export async function openBoxOffice() {
 
   return {
     url: fresh.url,
+    api: url,
     db,
     sql,
     ask,

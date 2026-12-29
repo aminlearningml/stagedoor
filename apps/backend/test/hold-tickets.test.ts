@@ -18,6 +18,14 @@ const many = <Value>(count: number, make: (index: number) => Value) =>
 const guests = (count: number) =>
   Promise.all(many(count, () => office.guest()));
 
+/** A request with only these headers, for what `ask` doesn't show. */
+const send = (id: string, variables: object, headers: Record<string, string>) =>
+  fetch(office.api, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify({ id, variables }),
+  });
+
 describe("placing an order", () => {
   it("holds the tickets for 10 minutes, for the price of that moment", async () => {
     const concert = await office.concert([5, 5]);
@@ -59,6 +67,52 @@ describe("placing an order", () => {
     );
     expect(code).toBe("invalidInput");
     expect((await concert.left()).types).toEqual([20, 20]);
+  });
+
+  it("takes exactly 10 tickets, of one type or of two together", async () => {
+    const concert = await office.concert([20, 20]);
+    const [one, other] = (await guests(2)) as [string, string];
+    expect((await office.place(one, concert, [10])).order?.ticketCount).toBe(
+      10,
+    );
+    expect((await office.place(other, concert, [4, 6])).order).toMatchObject({
+      ticketCount: 10,
+      totalInCents: 4 * 1050 + 6 * 2100,
+    });
+    expect((await concert.left()).types).toEqual([6, 14]);
+  });
+
+  it("refuses a ticket type that is named twice", async () => {
+    const concert = await office.concert([5]);
+    const [offer] = concert.offers as [string];
+    const twice = { ...concert, offers: [offer, offer] };
+    const { code } = await office.place(await office.guest(), twice, [1, 1]);
+    expect(code).toBe("invalidInput");
+    expect((await concert.left()).types).toEqual([5]);
+  });
+
+  it("leaves no order behind when it is sold out", async () => {
+    const concert = await office.concert([1]);
+    const guest = await office.guest();
+    expect((await office.place(guest, concert, [2])).code).toBe("soldOut");
+    const open = await office.ask("open", guest, { musicEventId: concert.id });
+    expect(open).toMatchObject({ order: null, code: undefined });
+    expect((await office.ask("orders", guest)).orders?.orders).toEqual([]);
+  });
+
+  it("keeps the price, also when the ticket type becomes more expensive", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [2]);
+    await office.sql.query(
+      `update "Offer" set "priceInCents" = 9900 where "musicEventId" = $1`,
+      [concert.uuid],
+    );
+    const later = await office.ask("order", guest, { id: order!.id });
+    expect(later.order).toMatchObject({
+      totalInCents: 2100,
+      orderedItem: [{ orderQuantity: 2, price: "10.50" }],
+    });
   });
 
   it("holds nothing when one of two types has too few left", async () => {
@@ -118,6 +172,19 @@ describe("placing an order", () => {
     const open = await office.ask("open", guest, { musicEventId: one.id });
     expect(open.order?.id).toBe(first.order?.id);
   });
+
+  it("holds once when a guest starts many orders for the last tickets at once", async () => {
+    const concert = await office.concert([2]);
+    const guest = await office.guest();
+    const answers = await Promise.all(
+      many(10, () => office.place(guest, concert, [2])),
+    );
+    const codes = answers.map((answer) => answer.code);
+    expect(codes.filter((code) => code === undefined)).toHaveLength(1);
+    expect(codes.filter((code) => code === "alreadyHolding")).toHaveLength(9);
+    expect(await concert.left()).toEqual({ types: [0], pools: [0] });
+    expect(await concert.mismatches()).toEqual([]);
+  });
 });
 
 describe("a retry", () => {
@@ -144,6 +211,48 @@ describe("a retry", () => {
       "keyReused",
     );
   });
+
+  it("is refused for another concert", async () => {
+    const [one, other] = [await office.concert([5]), await office.concert([5])];
+    const guest = await office.guest();
+    const key = randomUUID();
+    await office.place(guest, one, [1], key);
+    expect((await office.place(guest, other, [1], key)).code).toBe("keyReused");
+    expect((await other.left()).types).toEqual([5]);
+  });
+
+  it("gets the same order when it names the ticket types in another order", async () => {
+    const concert = await office.concert([5, 5]);
+    const guest = await office.guest();
+    const key = randomUUID();
+    const first = await office.place(guest, concert, [1, 2], key);
+    const reversed = { ...concert, offers: concert.offers.toReversed() };
+    const again = await office.place(guest, reversed, [2, 1], key);
+    expect(again.order).toEqual(first.order);
+    expect((await concert.left()).types).toEqual([4, 3]);
+  });
+
+  it.each(["cancelled", "expired"])(
+    "gets its order as it is now when that is %s, and holds nothing",
+    async (orderStatus) => {
+      const concert = await office.concert([5]);
+      const guest = await office.guest();
+      const key = randomUUID();
+      const { order } = await office.place(guest, concert, [2], key);
+      if (orderStatus === "cancelled") await office.cancel(guest, order!.id);
+      else {
+        await office.timeIsUp(concert);
+        await expireLateOrders(office.db);
+      }
+      const again = await office.place(guest, concert, [2], key);
+      expect(again.order).toMatchObject({ id: order!.id, orderStatus });
+      expect((await concert.left()).types).toEqual([5]);
+      // A new checkout has a new key, and holds again.
+      const next = await office.place(guest, concert, [2]);
+      expect(next.order).toMatchObject({ orderStatus: "paymentDue" });
+      expect(next.order?.id).not.toBe(order!.id);
+    },
+  );
 
   it("never holds twice or hears that it is sold out, 20 times at once", async () => {
     const concert = await office.concert([2]);
@@ -220,9 +329,90 @@ describe("letting go", () => {
     // And the guest can hold tickets for this concert again.
     expect((await office.place(guest, concert, [1])).code).toBeUndefined();
   });
+
+  it("still works when the time is up but the job hasn't run", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [2]);
+    await office.timeIsUp(concert);
+    const { order: cancelled } = await office.cancel(guest, order!.id);
+    expect(cancelled?.orderStatus).toBe("cancelled");
+    await expireLateOrders(office.db);
+    const after = await office.ask("order", guest, { id: order!.id });
+    expect(after.order?.orderStatus).toBe("cancelled");
+    expect(await concert.left()).toEqual({ types: [5], pools: [5] });
+  });
+
+  it("still works after the concert is cancelled and hidden", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [2]);
+    await office.sql.query(
+      `update "MusicEvent" set "eventStatus" = 'cancelled', "datePublished" = null
+       where id = $1`,
+      [concert.uuid],
+    );
+    const seen = await office.ask("order", guest, { id: order!.id });
+    expect(seen.order?.musicEvent.name).toBe("Paper Lanterns");
+    expect((await office.cancel(guest, order!.id)).order?.orderStatus).toBe(
+      "cancelled",
+    );
+  });
 });
 
 describe("the job that releases late holds", () => {
+  it("releases the other late holds when one of them fails", async () => {
+    const [broken, fine] = [
+      await office.concert([5]),
+      await office.concert([5]),
+    ];
+    const guest = await office.guest();
+    const stuck = await office.place(guest, broken, [2]);
+    await office.timeIsUp(broken);
+    await office.place(guest, fine, [2]);
+    await office.timeIsUp(fine);
+    const setLeft = (available: number) =>
+      office.sql.query(
+        `update "Stock" set available = $2 where "musicEventId" = $1`,
+        [broken.uuid, available],
+      );
+    // A counter that is already full can't take the tickets back.
+    await setLeft(5);
+    await expireLateOrders(office.db);
+    expect((await fine.left()).types).toEqual([5]);
+    const late = await office.ask("order", guest, { id: stuck.order!.id });
+    expect(late.order?.orderStatus).toBe("paymentDue");
+    // Once it is repaired, the next run does the rest.
+    await setLeft(3);
+    await expireLateOrders(office.db);
+    expect(await broken.left()).toEqual({ types: [5], pools: [5] });
+  });
+
+  it("never lets too many tickets go while others buy them", async () => {
+    const concert = await office.concert([10, 10]);
+    const reversed = { ...concert, offers: concert.offers.toReversed() };
+    await Promise.all(
+      (await guests(10)).map((guest) => office.place(guest, concert, [1, 1])),
+    );
+    await office.timeIsUp(concert);
+    const buyers = await guests(30);
+    const [answers] = await Promise.all([
+      Promise.all(
+        buyers.map((guest, index) =>
+          office.place(guest, index % 2 ? concert : reversed, [1, 1]),
+        ),
+      ),
+      expireLateOrders(office.db),
+      expireLateOrders(office.db),
+    ]);
+    await expireLateOrders(office.db);
+    const codes = answers.map((answer) => answer.code);
+    const held = codes.filter((code) => code === undefined).length;
+    expect(codes.filter((code) => code === "soldOut")).toHaveLength(30 - held);
+    expect((await concert.left()).types).toEqual([10 - held, 10 - held]);
+    expect(await concert.mismatches()).toEqual([]);
+  });
+
   it("leaves a hold alone until its time is up", async () => {
     const concert = await office.concert([5]);
     const guest = await office.guest();
@@ -319,6 +509,120 @@ describe("whose order it is", () => {
     );
   });
 
+  it("answers nothing when the session is over", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [1]);
+    await office.sql.query(`update "Session" set expires = now()`);
+    const answers = await Promise.all([
+      office.place(guest, concert, [1]),
+      office.cancel(guest, order!.id),
+      office.ask("order", guest, { id: order!.id }),
+      office.ask("open", guest, { musicEventId: concert.id }),
+      office.ask("orders", guest),
+    ]);
+    expect(answers.map((answer) => answer.code)).toEqual(
+      many(5, () => "unauthenticated"),
+    );
+    expect((await concert.left()).types).toEqual([4]);
+  });
+
+  it("answers nothing without the app key, also with the owner's session", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [1]);
+    const input = {
+      idempotencyKey: randomUUID(),
+      musicEventId: concert.id,
+      orderedItem: [{ offerId: concert.offers[0], orderQuantity: 1 }],
+    };
+    for (const [id, variables] of [
+      ["place", { input }],
+      ["cancel", { input: { orderId: order!.id } }],
+      ["order", { id: order!.id }],
+      ["open", { musicEventId: concert.id }],
+      ["orders", {}],
+    ] as const) {
+      const response = await send(id, variables, {
+        authorization: `Bearer ${guest}`,
+      });
+      expect(response.status).toBe(401);
+      expect(await response.text()).not.toContain(order!.id);
+    }
+    expect((await concert.left()).types).toEqual([4]);
+  });
+
+  it("is never cached", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [1]);
+    for (const [id, variables] of [
+      ["order", { id: order!.id }],
+      ["open", { musicEventId: concert.id }],
+      ["orders", {}],
+    ] as const) {
+      const response = await send(id, variables, {
+        "x-app-key": "test-app-key",
+        authorization: `Bearer ${guest}`,
+      });
+      expect(await response.text()).toContain(order!.id);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
+  it("keeps the session token out of the logs, also when something breaks", async () => {
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    const [concert, other] = [
+      await office.concert([5]),
+      await office.concert([5]),
+    ];
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [1]);
+    await office.cancel(guest, order!.id);
+    await office.place(guest, other, [1]);
+    await office.timeIsUp(other);
+    await expireLateOrders(office.db);
+    // And when the database fails halfway.
+    await office.sql.query(
+      `alter table "Reservation" add constraint broken check (false) not valid`,
+    );
+    try {
+      const failed = await office.place(guest, concert, [1]);
+      expect(failed.code).toBe("internal");
+    } finally {
+      await office.sql.query(
+        `alter table "Reservation" drop constraint broken`,
+      );
+    }
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain(guest);
+    expect(await concert.left()).toEqual({ types: [5], pools: [5] });
+  });
+
+  it("goes on in a session that gets 7 more days", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { order } = await office.place(guest, concert, [1]);
+    const response = await send(
+      "start",
+      {},
+      { "x-app-key": "test-app-key", authorization: `Bearer ${guest}` },
+    );
+    expect(response.status).toBe(200);
+    const { orders } = await office.ask("orders", guest);
+    expect(orders?.orders.map((one) => one.id)).toEqual([order!.id]);
+  });
+
+  it("lists 20 orders unless asked otherwise", async () => {
+    const guest = await office.guest();
+    for (const _ of many(21, () => null))
+      await office.place(guest, await office.concert([5]), [1]);
+    const { orders } = await office.ask("orders", guest);
+    expect(orders?.orders).toHaveLength(20);
+    expect(orders?.nextCursor).not.toBeNull();
+  });
+
   it("lists a guest's orders in pages, the newest first", async () => {
     const guest = await office.guest();
     const ids: string[] = [];
@@ -355,5 +659,25 @@ describe("the database", () => {
       await expect(office.sql.query(statement)).rejects.toMatchObject({
         constraint,
       });
+  });
+
+  it("refuses the same key twice, and a second unpaid order for a concert", async () => {
+    const concert = await office.concert([5]);
+    await office.place(await office.guest(), concert, [1]);
+    const copy = (key: string, orderStatus: string, dateClosed: string) =>
+      office.sql.query(
+        `insert into "Order" ("customerId", "organizerId", "musicEventId", "idempotencyKey",
+           "requestHash", "ticketCount", "totalInCents", "priceCurrency", "orderStatus", "dateClosed")
+         select "customerId", "organizerId", "musicEventId", ${key},
+           "requestHash", "ticketCount", "totalInCents", "priceCurrency", '${orderStatus}', ${dateClosed}
+         from "Order" where "musicEventId" = $1`,
+        [concert.uuid],
+      );
+    await expect(
+      copy(`"idempotencyKey"`, "cancelled", "now()"),
+    ).rejects.toMatchObject({ constraint: "Order_customerId_idempotencyKey" });
+    await expect(copy("'another'", "paymentDue", "null")).rejects.toMatchObject(
+      { constraint: "Order_unpaid" },
+    );
   });
 });
