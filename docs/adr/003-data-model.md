@@ -53,7 +53,7 @@ Most names come from [schema.org](https://schema.org/), as our [conventions](../
 | **Her payment arrives after that?** | She gets a full Refund |
 | **She clicks twice?** | The second click finds the first Order |
 | **She has no account?** | She is a User of the kind "guest". A link in her email opens the order again |
-| **The email doesn't arrive?** | The Message says "bounced". Support corrects the address and sends it again |
+| **The email doesn't arrive?** | The Message says "bounced". She corrects the address on the order page and sends it again. From Phase 3, Support can do that too |
 | **The concert is cancelled?** | Sales stop, holds are released, tickets are cancelled, and every payment is refunded once |
 | **The concert moves?** | Tickets stay valid, and everyone with an order gets a Message |
 
@@ -96,7 +96,7 @@ The [complete design](../research/complete-data-model.md) lists the fields of th
 | **Payment** | open → complete, declined or cancelled |
 | **Refund** | open → complete, or open → failed → open when we try again |
 | **Ticket** | valid → cancelled. From Phase 3 also valid → used |
-| **Message** | queued → sending → sent → delivered or bounced. After too many attempts: failed |
+| **Message** | queued → sending → sent → delivered or bounced. After too many attempts: failed. Bounced or failed → queued when it is sent again |
 | **Organization** | pending → active → suspended → active. A pending organiser can prepare a concert, but not sell |
 
 **The status decides, not the clock.** A hold that is late but not yet released still has its tickets, so paying for it is safe.
