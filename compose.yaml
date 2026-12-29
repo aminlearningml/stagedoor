@@ -14,8 +14,9 @@ x-database-url: &database-url postgres://postgres@database/postgres
 x-web-app-key: &web-app-key only-for-your-own-computer
 
 # Signs the reports of the email simulator (ADR-006). Also no secret: it says "only for your
-# own computer" in base64, which Standard Webhooks asks for.
-x-email-webhook-secret: &email-webhook-secret whsec_b25seSBmb3IgeW91ciBvd24gY29tcHV0ZXI=
+# own computer" in base64, which Standard Webhooks asks for. It has no "whsec_" in front, which is
+# optional and makes it look like a real Stripe key.
+x-email-webhook-secret: &email-webhook-secret b25seSBmb3IgeW91ciBvd24gY29tcHV0ZXI=
 
 # A certificate for a machine behind its own proxy. Without one, it is the empty file
 # no-extra-ca.crt: Docker asks for permission to read a file outside the repo.
