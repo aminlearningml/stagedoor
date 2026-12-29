@@ -32,9 +32,11 @@
 | :--- | :--- |
 | **Marketplace** | The ticketing system: customers on one side, organisers on the other. |
 | **Guest, account** | A guest buys without signing up. An account has a name, an address and a password. |
-| **Owner of an organiser, staff** | The people who work for an organiser. Staff can do less. Without "of an organiser", Owner is the person of this project. |
-| **Companion** | Someone who goes to a concert with the customer. A companion doesn't work for an organiser. Later, companions can split a payment. |
+| **Owner of an organiser, event manager** | The people who work for an organiser. An event manager is an employee who creates and publishes concerts. Only the owner sees the income and manages the team. Older pages say "staff". Without "of an organiser", Owner is the person of this project. |
+| **Companion** | Someone who goes to a concert with the customer. A companion doesn't work for an organiser. The customer can send them a ticket, to pay or as a gift. |
 | **Support, admin** | The people who work for Stagedoor itself. |
+| **Fee, payout** | The fee is what Stagedoor earns on a ticket. A payout is the organiser's money, sent after the concert. Both are simulated. |
+| **Promotion** | A lower fee that Stagedoor gives for all concerts in a period. |
 | **Lab** | One problem or possible feature that visitors can play with, apart from the marketplace. |
 | **Post** | The story of one piece of work, for visitors. |
 
