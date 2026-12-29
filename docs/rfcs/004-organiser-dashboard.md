@@ -491,6 +491,8 @@ The user types times on the clock of the venue. The web app turns them into UTC 
 ## 10. How We Test It
 We need no new type of test. The levels are those of [ADR-010](../adr/010-tests-and-requests.md).
 
+**There are no browser tests in these steps.** The Owner decided this on 29 December 2026, to deliver faster while the screens still change. The cost: no test notices a problem with focus, with only a keyboard or on a phone. The coder tries that by hand before opening pull request 3, and says there what was tried.
+
 | Risk | Test | Level |
 | :--- | :--- | :--- |
 | Someone sees or changes a concert of another organiser | Every query and change of this RFC with the ID of a concert, a ticket type and an organiser of someone else | API |
@@ -515,7 +517,8 @@ We need no new type of test. The levels are those of [ADR-010](../adr/010-tests-
 | Signing in sends someone to another site | Return addresses such as `//evil.example`, `/dashboard/../orders` and `/\evil.example` | Code |
 | A time is wrong | Venues in three time zones, and both clock changes | Code |
 | All programs together | Sign in, make, publish, buy as a guest, pay, see it sold, pause | Requests |
-| It doesn't work for everyone | One journey: the owner signs in, makes and publishes a concert, and a guest buys a ticket in a second browser. One as staff. On a phone, with only a keyboard, and with axe. The guest's own orders are still there after signing in and out | Browser |
+| A page shows the wrong thing | What each page shows for the owner, for staff, for a draft, a published concert and an example, and for each error of section 9 | Code |
+| Signing in or out touches the guest's session | The routes of the web app set and remove only `dashboardSession`, with the settings of section 6 | Code |
 
 ## 11. How We Build It
 
