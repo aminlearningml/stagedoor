@@ -7,10 +7,15 @@ import {
   it,
   vi,
 } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
 import { connectDatabase } from "../src/database.ts";
 import { openJobSender, startJobs } from "../src/jobs.ts";
+import { addPlaces } from "../src/modules/catalog/index.ts";
 import { findLinkUser } from "../src/modules/identity/index.ts";
+import { sendDueMessages } from "../src/modules/notifications/index.ts";
 import { openBoxOffice, type EmailAnswer } from "./box-office.ts";
+import { fakeEmails } from "./fake-emails.ts";
+import { freshDatabase } from "./fresh-database.ts";
 
 let office: Awaited<ReturnType<typeof openBoxOffice>>;
 const log = vi.spyOn(console, "log");
@@ -34,13 +39,22 @@ beforeEach(async () => {
 afterAll(() => office.close());
 
 async function paidOrder(
-  options: { email?: string; name?: string; guest?: string } = {},
+  options: {
+    email?: string;
+    name?: string;
+    guest?: string;
+    quantities?: number[];
+  } = {},
 ) {
-  const concert = await office.concert([5], {
-    musicEvent: { name: options.name ?? "The Late Trams" },
-  });
+  const quantities = options.quantities ?? [2];
+  const concert = await office.concert(
+    quantities.map(() => 5),
+    {
+      musicEvent: { name: options.name ?? "The Late Trams" },
+    },
+  );
   const guest = options.guest ?? (await office.guest());
-  const id = (await office.place(guest, concert, [2])).order!.id;
+  const id = (await office.place(guest, concert, quantities)).order!.id;
   await office.pay(
     guest,
     id,
@@ -82,6 +96,21 @@ const inbox = async (token: string | undefined) => {
 };
 const linked = async (id: string, code?: string, token?: string) =>
   (await office.ask("linkedOrder", token, { id }, code)).data?.["linkedOrder"];
+
+const oneLine = (words: string) => words.replaceAll(/\s+/g, " ").trim();
+
+/** Every row that opening a link could touch. */
+const everything = async () => {
+  const { rows } = await office.sql.query<Record<string, unknown>>(
+    `select (select json_agg(t order by id) from "GuestAccessToken" t) as links,
+       (select json_agg(o order by id) from "Order" o) as orders,
+       (select json_agg(m order by id) from "Message" m) as messages,
+       (select json_agg(h order by id) from "MessageHistory" h) as history,
+       (select json_agg(u order by id) from "User" u) as users,
+       (select json_agg(s order by id) from "Session" s) as sessions`,
+  );
+  return rows;
+};
 
 describe("sending", () => {
   it("puts the email in the inbox, and hears that it arrived", async () => {
@@ -214,6 +243,81 @@ describe("sending", () => {
     );
     expect(rows).toEqual([{ messageStatus: "queued", attempts: 1 }]);
   });
+
+  it("starts when the job finds out that the order was paid", async () => {
+    const concert = await office.concert([5]);
+    const guest = await office.guest();
+    const { id } = (await office.place(guest, concert, [1])).order!;
+    const before = office.requested.length;
+    await office.pay(guest, id, "loseAnswer");
+    expect(office.requested).toHaveLength(before);
+    await office.waitAMinute();
+    await office.runJob();
+    expect(office.requested).toHaveLength(before + 1);
+    await office.sendNow(office.requested.at(-1)!);
+    expect((await inbox(guest)).emails).toHaveLength(1);
+  });
+
+  it("sends the emails that were saved before this step existed", async () => {
+    const fresh = await freshDatabase();
+    const database = connectDatabase(fresh.url);
+    const run = (statement: string) => database.db.execute(statement);
+    try {
+      await run("drop schema public cascade; create schema public");
+      const folder = new URL("../migrations/", import.meta.url);
+      const files = readdirSync(folder)
+        .filter((name) => name.endsWith(".sql"))
+        .toSorted();
+      const step = files.findIndex((name) => name.startsWith("0005_"));
+      const migrate = async (names: string[]) => {
+        for (const name of names)
+          await run(readFileSync(new URL(name, folder), "utf8"));
+      };
+      await migrate(files.slice(0, step));
+      await run(
+        `with n as (insert into "Notification" ("recipientUserId", template, "subjectId")
+           values (uuidv7(), 'orderPaid', uuidv7()) returning id)
+         insert into "Message" ("notificationId", channel, "toRecipient")
+         select id, 'email', 'guest-7f3a@example.com' from n`,
+      );
+      await migrate(files.slice(step));
+      const emails = fakeEmails();
+      await sendDueMessages(database.db, emails, async () => async () => ({
+        subject: "Your tickets",
+        html: "<p>Your tickets</p>",
+        text: "Your tickets",
+      }));
+      expect([...emails.accepted.values()]).toMatchObject([
+        { to: "guest-7f3a@example.com" },
+      ]);
+    } finally {
+      await database.close();
+      await fresh.drop();
+    }
+  });
+});
+
+it("refuses a fifth send, an unknown status and the same report twice, in the database", async () => {
+  const order = await paidOrder();
+  const change = (what: string) =>
+    office.sql.query(`update "Message" set ${what} where id = $1`, [
+      order.messageId,
+    ]);
+  await change(`"sendNumber" = 4`);
+  await expect(change(`"sendNumber" = 5`)).rejects.toThrow(
+    "Message_sendNumber",
+  );
+  await expect(change(`"messageStatus" = 'opened'`)).rejects.toThrow(
+    "violates check constraint",
+  );
+  const report = () =>
+    office.sql.query(
+      `insert into "MessageHistory" ("messageId", "sendNumber", kind, "providerEventId")
+       values ($1, 1, 'delivered', $2)`,
+      [order.messageId, `twice-${order.messageId}`],
+    );
+  await report();
+  await expect(report()).rejects.toThrow("MessageHistory_providerEventId");
 });
 
 it("saves the job in the transaction that asks for it, and the worker does it", async () => {
@@ -270,6 +374,81 @@ This is a demo. The concert is made up, and no ticket was really sold.`,
     expect(html).toContain(`/open?code=${order.code()}"`);
   });
 
+  it("gives the day and time of a venue in another time zone", async () => {
+    const order = await paidOrder();
+    const [placeId] = await addPlaces(office.db, [
+      {
+        name: "The Loft",
+        streetAddress: "Street 2",
+        addressLocality: "New York",
+        addressCountry: "US",
+        timeZone: "America/New_York",
+        maximumAttendeeCapacity: 100,
+      },
+    ]);
+    // Already Sunday in UTC, and in winter.
+    await office.sql.query(
+      `update "MusicEvent" set "placeId" = $2, "startDate" = '2027-12-12T01:00:00Z', "doorTime" = '2027-12-12T00:00:00Z' where id = $1`,
+      [order.concert.uuid, placeId],
+    );
+    await order.send();
+    expect(office.emails.accepted.get(order.emailId())!.text).toContain(
+      "Saturday 11 December 2027, 20:00, The Loft, New York. Doors open at 19:00.",
+    );
+  });
+
+  it("says the same as HTML and as plain text, for each ticket type", async () => {
+    const order = await paidOrder({ quantities: [2, 1] });
+    await order.send();
+    const { text, html } = office.emails.accepted.get(order.emailId())!;
+    expect(text).toContain("You paid €42.00 for 3 tickets.");
+    expect(text).toContain("2 × Type 1, €21.00\n1 × Type 2, €21.00");
+    const shown = oneLine(
+      html
+        .replace(/<head>.*<\/head>/s, "")
+        .replaceAll("<br>", " ")
+        .replaceAll(/<[^>]*>/g, ""),
+    );
+    // The address of the link is behind its words in the HTML.
+    expect(shown).toBe(oneLine(text.replace(/: https:\S+/, "")));
+  });
+
+  it("counts one ticket as one", async () => {
+    const order = await paidOrder({ quantities: [1] });
+    await order.send();
+    expect(office.emails.accepted.get(order.emailId())!.text).toContain(
+      "You paid €10.50 for 1 ticket. ",
+    );
+  });
+
+  it("shows a ticket type and a venue that are HTML as text", async () => {
+    const order = await paidOrder();
+    const [placeId] = await addPlaces(office.db, [
+      {
+        name: "<script>venue()</script>",
+        streetAddress: "Street 3",
+        addressLocality: "<b>Utrecht</b>",
+        addressCountry: "NL",
+        timeZone: "Europe/Amsterdam",
+        maximumAttendeeCapacity: 100,
+      },
+    ]);
+    await office.sql.query(
+      `update "MusicEvent" set "placeId" = $2 where id = $1`,
+      [order.concert.uuid, placeId],
+    );
+    await office.sql.query(
+      `update "OrderItem" set name = '<script>type()</script>' where "orderId" = $1`,
+      [order.id.slice(4)],
+    );
+    await order.send();
+    const { html } = office.emails.accepted.get(order.emailId())!;
+    expect(html).not.toMatch(/<script|<b>/);
+    for (const name of ["venue()", "type()"])
+      expect(html).toContain(`&lt;script&gt;${name}&lt;/script&gt;`);
+    expect(html).toContain("&lt;b&gt;Utrecht&lt;/b&gt;");
+  });
+
   it("shows a name that is a piece of HTML as text, and keeps the subject on one line", async () => {
     const name = `<img src=x onerror="alert(1)">\r\nBcc: ana@example.com & 'co'`;
     const order = await paidOrder({ name });
@@ -313,6 +492,16 @@ describe("a report", () => {
       { method: "POST", body: "{}" },
     );
     expect(response.status).toBe(401);
+  });
+
+  it("still counts when it is 4 minutes old", async () => {
+    const order = await paidOrder();
+    await order.send();
+    const time = new Date(Date.now() - 4 * 60_000);
+    expect(
+      await office.report(order.emailId(), "email.delivered", { time }),
+    ).toBe(204);
+    expect(await order.status()).toBe("delivered");
   });
 
   it("counts once when it comes twice, also at the same time", async () => {
@@ -392,6 +581,75 @@ describe("sending again", () => {
       reportId: "late",
     });
     expect(await order.status()).toBe("sent");
+  });
+
+  it("works after the attempts ran out, and starts with new ones", async () => {
+    const order = await paidOrder();
+    office.emails.isDown = true;
+    for (let attempt = 1; attempt <= 8; attempt++) {
+      await order.send();
+      await office.waitForNextAttempt();
+    }
+    expect(await order.status()).toBe("failed");
+    const { code } = await office.resend(
+      order.guest,
+      order.id,
+      "ana@example.com",
+    );
+    expect(code).toBeUndefined();
+    await order.send();
+    expect(await order.status()).toBe("queued");
+    office.emails.isDown = false;
+    await office.waitForNextAttempt();
+    await office.sendDue();
+    expect((await inbox(order.guest)).emails).toMatchObject([
+      { toRecipient: "ana@example.com" },
+    ]);
+  });
+
+  it.each([
+    ["is accepted", false],
+    ["gets no answer", true],
+  ])(
+    "isn't disturbed when the email before it %s only after that",
+    async (_what, losesAnswers) => {
+      const order = await paidOrder({ email: "bounce@example.com" });
+      office.emails.losesAnswers = losesAnswers;
+      office.emails.beforeAnswer = async () => {
+        office.emails.beforeAnswer = async () => {};
+        await office.report(order.emailId(), "email.bounced");
+        await office.resend(order.guest, order.id, "ana@example.com");
+      };
+      await order.send();
+      expect(await order.confirmation()).toEqual({
+        toRecipient: "ana@example.com",
+        messageStatus: "queued",
+        isResendable: false,
+      });
+      office.emails.losesAnswers = false;
+      // At once, without waiting for a next attempt.
+      await order.send();
+      expect((await inbox(order.guest)).emails).toMatchObject([
+        { toRecipient: "ana@example.com" },
+      ]);
+      expect(await linked(order.id, order.code())).toBeNull();
+      expect(await linked(order.id, order.code(2))).toBeTruthy();
+    },
+  );
+
+  it("saves a late report about the email before it, and changes nothing", async () => {
+    const order = await bouncedOrder();
+    await office.resend(order.guest, order.id, "ana@example.com");
+    await office.report(order.emailId(), "email.delivered", {
+      reportId: `late-${order.emailId()}`,
+    });
+    expect(await order.status()).toBe("queued");
+    expect(await order.history()).toEqual([
+      "attempted",
+      "accepted",
+      "bounced",
+      "delivered",
+    ]);
   });
 
   it("counts a double click once", async () => {
@@ -504,6 +762,51 @@ describe("the link", () => {
         refund: null,
         orderedItem: [{ tickets: [{}, {}] }],
       });
+  });
+
+  it("works in the browser of another guest, who keeps their own orders", async () => {
+    const order = await paidOrder();
+    await order.send();
+    const other = await paidOrder();
+    expect(await linked(order.id, order.code(), other.guest)).toMatchObject({
+      id: order.id,
+    });
+    const { orders } = await office.ask(
+      "orders",
+      other.guest,
+      { first: 5 },
+      order.code(),
+    );
+    expect(orders!.orders.map(({ id }) => id)).toEqual([other.id]);
+    const { data } = await office.ask(
+      "order",
+      other.guest,
+      { id: order.id },
+      order.code(),
+    );
+    expect(data?.["order"]).toBeNull();
+  });
+
+  it("shows a refund if there is one", async () => {
+    const order = await paidOrder();
+    await order.send();
+    await office.sql.query(
+      `insert into "Refund" ("paymentId", "amountInCents", "refundStatus", "dateCompleted")
+       select id, "amountInCents", 'complete', now() from "Payment" where "orderId" = $1`,
+      [order.id.slice(4)],
+    );
+    expect(await linked(order.id, order.code())).toMatchObject({
+      refund: { amount: "21.00" },
+    });
+  });
+
+  it("changes nothing in the database when it is opened", async () => {
+    const order = await paidOrder();
+    await order.send();
+    const before = await everything();
+    expect(await linked(order.id, order.code())).toBeTruthy();
+    expect(await linked(order.id, "a".repeat(43))).toBeNull();
+    expect(await everything()).toEqual(before);
   });
 
   it("opens only its own order, and nothing without a code", async () => {
